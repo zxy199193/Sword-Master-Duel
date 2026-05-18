@@ -351,7 +351,9 @@ public class RestUIManager : MonoBehaviour
             return;
         }
 
-        if (profile.currentHp > 5)
+        int hpCost = Mathf.FloorToInt(profile.GetFinalMaxLife() * 0.2f);
+
+        if (profile.currentHp > hpCost)
         {
             if (transitionUI != null)
             {
@@ -365,7 +367,7 @@ public class RestUIManager : MonoBehaviour
                     resultDesc = "瀑布冥想：什么也没发生...";
                     effectCallback = () => {
                         profile.currentRestDays -= 1;
-                        profile.ConsumeHpSafely(5);
+                        profile.ConsumeHpSafely(hpCost);
                     };
                 }
                 else if (roll < 70) // 40%
@@ -383,7 +385,7 @@ public class RestUIManager : MonoBehaviour
                     resultDesc = $"瀑布冥想：{attrName} +1";
                     effectCallback = () => {
                         profile.currentRestDays -= 1;
-                        profile.ConsumeHpSafely(5);
+                        profile.ConsumeHpSafely(hpCost);
                         attrAction?.Invoke();
                     };
                 }
@@ -396,7 +398,7 @@ public class RestUIManager : MonoBehaviour
                         resultDesc = $"瀑布冥想：[{target.skillData.skillName}] 升到了 Lv.2";
                         effectCallback = () => {
                             profile.currentRestDays -= 1;
-                            profile.ConsumeHpSafely(5);
+                            profile.ConsumeHpSafely(hpCost);
                             target.level++;
                         };
                     }
@@ -405,7 +407,7 @@ public class RestUIManager : MonoBehaviour
                         resultDesc = "瀑布冥想：什么也没发生...";
                         effectCallback = () => {
                             profile.currentRestDays -= 1;
-                            profile.ConsumeHpSafely(5);
+                            profile.ConsumeHpSafely(hpCost);
                         };
                     }
                 }
@@ -418,7 +420,7 @@ public class RestUIManager : MonoBehaviour
                         resultDesc = $"瀑布冥想：[{target.skillData.skillName}] 升到了 Lv.3";
                         effectCallback = () => {
                             profile.currentRestDays -= 1;
-                            profile.ConsumeHpSafely(5);
+                            profile.ConsumeHpSafely(hpCost);
                             target.level++;
                         };
                     }
@@ -427,7 +429,7 @@ public class RestUIManager : MonoBehaviour
                         resultDesc = "瀑布冥想：什么也没发生...";
                         effectCallback = () => {
                             profile.currentRestDays -= 1;
-                            profile.ConsumeHpSafely(5);
+                            profile.ConsumeHpSafely(hpCost);
                         };
                     }
                 }
@@ -442,10 +444,10 @@ public class RestUIManager : MonoBehaviour
             {
                 // 无过渡逻辑（原逻辑）
                 profile.currentRestDays -= 1;
-                profile.ConsumeHpSafely(5);
+                profile.ConsumeHpSafely(hpCost);
                 
                 int roll = Random.Range(0, 100);
-                if (roll < 30) Debug.Log("瀑布冥想：消耗1天、5生命，什么也没发生...");
+                if (roll < 30) Debug.Log($"瀑布冥想：消耗1天、{hpCost}生命，什么也没发生...");
                 else if (roll < 70) // 40%
                 {
                     int attr = Random.Range(0, 4);

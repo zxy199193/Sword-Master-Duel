@@ -393,7 +393,7 @@ public class ShopListUI : MonoBehaviour
                 else if (equip.equipType == EquipmentType.Armor && profile.equippedArmor == null) canEquip = true;
                 else if (equip.equipType == EquipmentType.Accessory) 
                 {
-                    for(int i = 0; i < 3; i++) {
+                    for(int i = 0; i < 2; i++) {
                         if (i >= profile.equippedAccessories.Count || profile.equippedAccessories[i] == null) {
                             accIndex = i;
                             break;

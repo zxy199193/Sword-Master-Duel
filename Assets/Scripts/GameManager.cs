@@ -990,7 +990,7 @@ public class GameManager : MonoBehaviour
             else if (equip.equipType == EquipmentType.Accessory)
             {
                 int emptyIdx = -1;
-                for (int i = 0; i < 3; i++)
+                for (int i = 0; i < 2; i++)
                 {
                     if (i >= playerProfile.equippedAccessories.Count || playerProfile.equippedAccessories[i] == null)
                     {

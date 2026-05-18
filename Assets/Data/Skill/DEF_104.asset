@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   skillName: "\u683C\u6321"
   description: "\u9632\u5FA1\u6548\u679C\u4E2D\u7B49"
-  skillIcon: {fileID: 21300000, guid: 19104db2d1d1d624e960854822af3022, type: 3}
+  skillIcon: {fileID: 21300000, guid: 5854903684c037345b3f9c35522f9882, type: 3}
   skillType: 1
   animationTriggerName: 
   staminaCosts: 010000000100000000000000
@@ -39,6 +39,7 @@ MonoBehaviour:
     actionTime: 0
     sections: []
   castEffectPrefab: {fileID: 0}
+  castSoundEffect: {fileID: 0}
   effects: []
   references:
     version: 2

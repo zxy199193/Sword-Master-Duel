@@ -670,6 +670,12 @@ public class BattleManager : MonoBehaviour
             if (pHasSelfSub) ExecuteSecondaryAction(playerEntity, enemyEntity, currentPlayerSubSkill);
             if (eHasSelfSub) ExecuteSecondaryAction(enemyEntity, playerEntity, currentEnemySubSkill);
             yield return new WaitForSeconds(0.5f);
+
+            if (playerEntity.currentBasicLife <= 0 || enemyEntity.currentBasicLife <= 0)
+            {
+                ChangeState(new BattleEndState(this));
+                yield break;
+            }
         }
 
         // 阶段 B：双方防守/闪避主技能（同时显示）
@@ -687,6 +693,12 @@ public class BattleManager : MonoBehaviour
             if (pDefends) ApplyNonAttackSkills(playerEntity, currentPlayerSkill);
             if (eDefends) ApplyNonAttackSkills(enemyEntity,  currentEnemySkill);
             yield return new WaitForSeconds(0.5f);
+
+            if (playerEntity.currentBasicLife <= 0 || enemyEntity.currentBasicLife <= 0)
+            {
+                ChangeState(new BattleEndState(this));
+                yield break;
+            }
         }
 
         // 阶段 C：双方有害副技能（同时显示）
@@ -700,6 +712,12 @@ public class BattleManager : MonoBehaviour
             if (pHasHarmSub) ExecuteSecondaryAction(playerEntity, enemyEntity, currentPlayerSubSkill);
             if (eHasHarmSub) ExecuteSecondaryAction(enemyEntity, playerEntity, currentEnemySubSkill);
             yield return new WaitForSeconds(0.5f);
+
+            if (playerEntity.currentBasicLife <= 0 || enemyEntity.currentBasicLife <= 0)
+            {
+                ChangeState(new BattleEndState(this));
+                yield break;
+            }
         }
 
         isPlayerAttackResolved = false;
@@ -831,6 +849,14 @@ public class BattleManager : MonoBehaviour
         Debug.Log("[Combat] 双方回合结束。");
         playerEntity.RecoverStamina();
         enemyEntity.RecoverStamina();
+
+        // 再次检查是否有角色因为每回合开始/结束结算的负面状态（如中毒、诅咒等）死亡
+        if (playerEntity.currentBasicLife <= 0 || enemyEntity.currentBasicLife <= 0)
+        {
+            ChangeState(new BattleEndState(this));
+            return;
+        }
+
         ChangeState(new PreparationState(this));
     }
 
