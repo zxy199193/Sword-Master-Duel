@@ -268,6 +268,23 @@ public class LevelUIManager : MonoBehaviour
                 }
             }
         }
+        else if (entry.rewardType == LevelExtraRewardEntry.RewardType.Skill && entry.skill != null)
+        {
+            if (shopSkillPrefab != null)
+            {
+                GameObject go = Instantiate(shopSkillPrefab, targetRoot);
+                RoleSkillItemUI skillUI = go.GetComponent<RoleSkillItemUI>();
+                if (skillUI != null)
+                {
+                    SkillSlot fakeSlot = new SkillSlot { skillData = entry.skill, level = entry.skillLevel, quantity = entry.quantity };
+                    skillUI.Setup(fakeSlot, false, false, null, null);
+                    if (skillUI.selectBtn != null) skillUI.selectBtn.gameObject.SetActive(false);
+                    if (skillUI.unequipBtn != null) skillUI.unequipBtn.gameObject.SetActive(false);
+                    if (skillUI.buyBtn != null) skillUI.buyBtn.gameObject.SetActive(false);
+                    if (skillUI.ownedBadge != null) skillUI.ownedBadge.SetActive(false);
+                }
+            }
+        }
     }
 
     private void OnStartBattleClicked(bool isGroupA)

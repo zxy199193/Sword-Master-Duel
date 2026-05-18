@@ -200,7 +200,7 @@ public class RestUIManager : MonoBehaviour
         
         if (remainingDays > 0)
         {
-            int healAmountPerDay = Mathf.FloorToInt(profile.baseMaxLife * 0.4f);
+            int healAmountPerDay = Mathf.FloorToInt(profile.GetFinalMaxLife() * 0.4f);
             int totalHeal = healAmountPerDay * remainingDays;
             
             profile.currentRestDays = 0;
@@ -249,7 +249,7 @@ public class RestUIManager : MonoBehaviour
         var profile = GameManager.Instance.playerProfile;
         if (profile.currentRestDays >= 1)
         {
-            int healAmount = Mathf.FloorToInt(profile.baseMaxLife * 0.4f);
+            int healAmount = Mathf.FloorToInt(profile.GetFinalMaxLife() * 0.4f);
             string desc = $"恢复了 {healAmount} 点生命值";
 
             if (transitionUI != null)
@@ -258,7 +258,7 @@ public class RestUIManager : MonoBehaviour
                 {
                     profile.currentRestDays -= 1;
                     profile.currentHp = Mathf.Min(profile.currentHp + healAmount, profile.GetFinalMaxLife());
-                    Debug.Log($"家里休息：消耗1天，恢复40%基础生命值 ({healAmount}点)。");
+                    Debug.Log($"家里休息：消耗1天，恢复40%最大生命值 ({healAmount}点)。");
                     RefreshPlayerStatusUI();
                 });
             }

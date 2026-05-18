@@ -115,7 +115,14 @@ public class SkillItemUI : MonoBehaviour
 
         if (showModified && boundCaster != null)
         {
-            // 修正伤害：(基础 + 每3点力量+1) × 武器倍率 × 力量百分比增幅，取整
+            float rawBaseDamage = boundSlot.skillData.GetBasicDamage(boundSlot.level);
+
+            // 1. 力量加成
+            int finalStr = boundCaster.GetFinalStrength();
+            int strengthFlatBonus = finalStr / 4;               // 每4点力量 +1 基础伤害
+            float strengthPercentBonus = 1f + 0.03f * finalStr; // 每点力量 +3% 技能伤害
+
+            // 2. 武器攻击倍率
             float weaponFactor = 1.0f;
             if (boundCaster.isPlayer && GameManager.Instance != null)
             {
@@ -127,10 +134,28 @@ public class SkillItemUI : MonoBehaviour
                 var equip = boundCaster.roleData?.equippedWeapon;
                 if (equip != null) weaponFactor = equip.atkFactor;
             }
-            int finalStr = boundCaster.GetFinalStrength();
-            int strengthFlatBonus = finalStr / 4;               // 每4点力量 +1 基础伤害
-            float strengthPercentBonus = 1f + 0.03f * finalStr; // 每点力量 +3% 技能伤害
-            int modifiedDamage = Mathf.RoundToInt((baseDamage + strengthFlatBonus) * weaponFactor * strengthPercentBonus);
+
+            // 磨刀石效果：锐化状态增加 0.5 倍率
+            if (boundCaster.activeStatuses.ContainsKey(StatusType.Sharpened))
+            {
+                weaponFactor += 0.5f;
+            }
+
+            // 3. 装备提供的攻击类型加成 (Attack Type Bonus)
+            int attackTypeBonus = 0;
+            if (boundManager != null)
+            {
+                attackTypeBonus = boundManager.GetSkillTypeBonus(boundCaster, SkillType.Attack);
+            }
+
+            // 4. 状态增益 (Excited / Enraged)
+            int excitedBonus = boundCaster.activeStatuses.ContainsKey(StatusType.Excited) ? 6 : 0;
+            int enragedBonus = boundCaster.activeStatuses.ContainsKey(StatusType.Enraged) ? 10 : 0;
+
+            // 5. 综合计算 (保留 float 精度到最后一步取整)
+            float totalBaseDamage = rawBaseDamage + strengthFlatBonus + attackTypeBonus + excitedBonus + enragedBonus;
+            int modifiedDamage = Mathf.RoundToInt(totalBaseDamage * weaponFactor * strengthPercentBonus);
+
             SetNodeText(damageNode, damageText, modifiedDamage.ToString());
 
             // 修正体力：走 GetActualSkillCost 逻辑

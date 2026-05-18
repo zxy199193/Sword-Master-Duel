@@ -248,11 +248,31 @@ public class PlayerProfile
         }
         return cap;
     }
+
+    public bool HasSkill(SkillData skillData)
+    {
+        if (skillData == null) return false;
+        if (equippedAttackSkills != null && equippedAttackSkills.Exists(s => s != null && s.skillData == skillData)) return true;
+        if (equippedDefendSkills != null && equippedDefendSkills.Exists(s => s != null && s.skillData == skillData)) return true;
+        if (equippedSpecialSkills != null && equippedSpecialSkills.Exists(s => s != null && s.skillData == skillData)) return true;
+        if (storageSkillsAndItems != null && storageSkillsAndItems.Exists(s => s != null && s.skillData == skillData)) return true;
+        return false;
+    }
 }
 
 public class GameManager : MonoBehaviour
 {
     public static GameManager Instance { get; private set; }
+
+    private EquipmentData defaultEquippedWeapon;
+    private EquipmentData defaultEquippedArmor;
+    private List<EquipmentData> defaultEquippedAccessories = new List<EquipmentData>();
+    private List<SkillSlot> defaultEquippedAttackSkills = new List<SkillSlot>();
+    private List<SkillSlot> defaultEquippedDefendSkills = new List<SkillSlot>();
+    private List<SkillSlot> defaultEquippedSpecialSkills = new List<SkillSlot>();
+    private List<SkillSlot> defaultEquippedItems = new List<SkillSlot>();
+    private List<EquipmentData> defaultStorageEquipments = new List<EquipmentData>();
+    private List<SkillSlot> defaultStorageSkillsAndItems = new List<SkillSlot>();
 
     [Header("主菜单 UI (Main Menu UI)")]
     public GameObject mainMenuPanel;
@@ -334,6 +354,34 @@ public class GameManager : MonoBehaviour
     {
         InitializeDataDictionaries();
 
+        // 捕获初始默认玩家配置以供重置新游戏使用
+        if (playerProfile != null)
+        {
+            defaultEquippedWeapon = playerProfile.equippedWeapon;
+            defaultEquippedArmor = playerProfile.equippedArmor;
+            
+            if (playerProfile.equippedAccessories != null)
+                defaultEquippedAccessories = new List<EquipmentData>(playerProfile.equippedAccessories);
+                
+            if (playerProfile.equippedAttackSkills != null)
+                defaultEquippedAttackSkills = DeepCopySkillSlotList(playerProfile.equippedAttackSkills);
+                
+            if (playerProfile.equippedDefendSkills != null)
+                defaultEquippedDefendSkills = DeepCopySkillSlotList(playerProfile.equippedDefendSkills);
+                
+            if (playerProfile.equippedSpecialSkills != null)
+                defaultEquippedSpecialSkills = DeepCopySkillSlotList(playerProfile.equippedSpecialSkills);
+                
+            if (playerProfile.equippedItems != null)
+                defaultEquippedItems = DeepCopySkillSlotList(playerProfile.equippedItems);
+                
+            if (playerProfile.storageEquipments != null)
+                defaultStorageEquipments = new List<EquipmentData>(playerProfile.storageEquipments);
+                
+            if (playerProfile.storageSkillsAndItems != null)
+                defaultStorageSkillsAndItems = DeepCopySkillSlotList(playerProfile.storageSkillsAndItems);
+        }
+
         if (startNewGameBtn != null)
         {
             startNewGameBtn.onClick.AddListener(() => {
@@ -366,6 +414,21 @@ public class GameManager : MonoBehaviour
 
     public void StartNewGame()
     {
+        // 恢复初始装备与技能库以彻底重置角色状态
+        if (playerProfile != null)
+        {
+            playerProfile.equippedWeapon = defaultEquippedWeapon;
+            playerProfile.equippedArmor = defaultEquippedArmor;
+            playerProfile.equippedAccessories = new List<EquipmentData>(defaultEquippedAccessories);
+            playerProfile.equippedAttackSkills = DeepCopySkillSlotList(defaultEquippedAttackSkills);
+            playerProfile.equippedDefendSkills = DeepCopySkillSlotList(defaultEquippedDefendSkills);
+            playerProfile.equippedSpecialSkills = DeepCopySkillSlotList(defaultEquippedSpecialSkills);
+            playerProfile.equippedItems = DeepCopySkillSlotList(defaultEquippedItems);
+            playerProfile.storageEquipments = new List<EquipmentData>(defaultStorageEquipments);
+            playerProfile.storageSkillsAndItems = DeepCopySkillSlotList(defaultStorageSkillsAndItems);
+            playerProfile.hasMassageBuff = false;
+        }
+
         playerProfile.level = 1;
         playerProfile.currentExp = 0;
         playerProfile.unallocatedPoints = 4;
@@ -593,7 +656,24 @@ public class GameManager : MonoBehaviour
             LevelExtraRewardEntry extra = null;
             if (config.rewardPool != null && config.rewardPool.Count > 0)
             {
-                extra = config.rewardPool[Random.Range(0, config.rewardPool.Count)];
+                // 过滤已拥有的技能
+                List<LevelExtraRewardEntry> validPool = new List<LevelExtraRewardEntry>();
+                foreach (var entry in config.rewardPool)
+                {
+                    if (entry == null) continue;
+                    if (entry.rewardType == LevelExtraRewardEntry.RewardType.Skill && entry.skill != null)
+                    {
+                        if (playerProfile.HasSkill(entry.skill)) continue;
+                    }
+                    validPool.Add(entry);
+                }
+
+                if (validPool.Count == 0)
+                {
+                    validPool = new List<LevelExtraRewardEntry>(config.rewardPool);
+                }
+
+                extra = validPool[Random.Range(0, validPool.Count)];
                 AwardLevelReward(extra);
             }
 
@@ -687,22 +767,40 @@ public class GameManager : MonoBehaviour
             return;
         }
 
+        // 过滤掉玩家已经持有的技能
+        List<LevelExtraRewardEntry> validPool = new List<LevelExtraRewardEntry>();
+        foreach (var entry in pool)
+        {
+            if (entry == null) continue;
+            if (entry.rewardType == LevelExtraRewardEntry.RewardType.Skill && entry.skill != null)
+            {
+                if (playerProfile.HasSkill(entry.skill)) continue;
+            }
+            validPool.Add(entry);
+        }
+
+        // 如果全部被过滤了，则退回原池避免越界
+        if (validPool.Count == 0)
+        {
+            validPool = new List<LevelExtraRewardEntry>(pool);
+        }
+
         // A 组：从完整池随机
-        int idxA = Random.Range(0, pool.Count);
-        currentGroupAExtraReward = pool[idxA];
+        int idxA = Random.Range(0, validPool.Count);
+        currentGroupAExtraReward = validPool[idxA];
 
         // B 组：从剩余项目中随机（池只有1项则与 A 相同）
-        if (pool.Count >= 2)
+        if (validPool.Count >= 2)
         {
             // 构建不包含 A 那项的候选列表
-            List<LevelExtraRewardEntry> remaining = new List<LevelExtraRewardEntry>(pool);
+            List<LevelExtraRewardEntry> remaining = new List<LevelExtraRewardEntry>(validPool);
             remaining.RemoveAt(idxA);
             int idxB = Random.Range(0, remaining.Count);
             currentGroupBExtraReward = remaining[idxB];
         }
         else
         {
-            currentGroupBExtraReward = pool[0];
+            currentGroupBExtraReward = validPool[0];
         }
 
         Debug.Log($"<color=orange>[奖励抽签] A组额外奖励: {currentGroupAExtraReward?.GetDisplayName() ?? "无"}</color>");
@@ -1061,6 +1159,13 @@ public class GameManager : MonoBehaviour
                 }
             }
         }
+        else if (extra.rewardType == LevelExtraRewardEntry.RewardType.Skill && extra.skill != null)
+        {
+            SkillData skill = extra.skill;
+            int level = extra.skillLevel;
+            playerProfile.storageSkillsAndItems.Add(new SkillSlot { skillData = skill, level = level, quantity = 1 });
+            Debug.Log($"<color=lime>[奖励结算] 获得技能奖励：{skill.skillName} (Lv.{level})，已放入仓库</color>");
+        }
     }
 
     public void EnterLevelNodeUIFromRest()
@@ -1275,13 +1380,20 @@ public class GameManager : MonoBehaviour
     private LevelExtraRewardSaveData ToSaveData(LevelExtraRewardEntry entry)
     {
         if (entry == null) return null;
+        string nameStr = "";
+        if (entry.rewardType == LevelExtraRewardEntry.RewardType.Equipment)
+            nameStr = entry.equipment != null ? entry.equipment.name : "";
+        else if (entry.rewardType == LevelExtraRewardEntry.RewardType.Item)
+            nameStr = entry.item != null ? entry.item.name : "";
+        else if (entry.rewardType == LevelExtraRewardEntry.RewardType.Skill)
+            nameStr = entry.skill != null ? entry.skill.name : "";
+
         return new LevelExtraRewardSaveData
         {
             rewardType = (int)entry.rewardType,
-            assetName = entry.rewardType == LevelExtraRewardEntry.RewardType.Equipment 
-                ? (entry.equipment != null ? entry.equipment.name : "")
-                : (entry.item != null ? entry.item.name : ""),
-            quantity = entry.quantity
+            assetName = nameStr,
+            quantity = entry.quantity,
+            skillLevel = entry.skillLevel
         };
     }
 
@@ -1291,17 +1403,23 @@ public class GameManager : MonoBehaviour
         var entry = new LevelExtraRewardEntry
         {
             rewardType = (LevelExtraRewardEntry.RewardType)sd.rewardType,
-            quantity = sd.quantity
+            quantity = sd.quantity,
+            skillLevel = sd.skillLevel
         };
         if (entry.rewardType == LevelExtraRewardEntry.RewardType.Equipment)
         {
             allEquipsDict.TryGetValue(sd.assetName, out var eq);
             entry.equipment = eq;
         }
-        else
+        else if (entry.rewardType == LevelExtraRewardEntry.RewardType.Item)
         {
             allSkillsDict.TryGetValue(sd.assetName, out var sk);
             entry.item = sk;
+        }
+        else if (entry.rewardType == LevelExtraRewardEntry.RewardType.Skill)
+        {
+            allSkillsDict.TryGetValue(sd.assetName, out var sk);
+            entry.skill = sk;
         }
         return entry;
     }
@@ -1638,6 +1756,27 @@ public class GameManager : MonoBehaviour
         Debug.Log("<color=red>[Editor] Save data cleared successfully!</color>");
     }
 #endif
+
+    private List<SkillSlot> DeepCopySkillSlotList(List<SkillSlot> src)
+    {
+        if (src == null) return new List<SkillSlot>();
+        List<SkillSlot> copy = new List<SkillSlot>();
+        foreach (var slot in src)
+        {
+            if (slot == null)
+            {
+                copy.Add(null);
+                continue;
+            }
+            copy.Add(new SkillSlot
+            {
+                skillData = slot.skillData,
+                level = slot.level,
+                quantity = slot.quantity
+            });
+        }
+        return copy;
+    }
 }
 
 [System.Serializable]
@@ -1709,4 +1848,10 @@ public class LevelExtraRewardSaveData
     public int rewardType;
     public string assetName;
     public int quantity;
+    public int skillLevel;
+}
+
+public class GameManagerHelpers
+{
+    // 占位类
 }

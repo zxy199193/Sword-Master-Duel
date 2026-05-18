@@ -7,9 +7,9 @@ using UnityEngine;
 [System.Serializable]
 public class LevelExtraRewardEntry
 {
-    public enum RewardType { Equipment, Item }
+    public enum RewardType { Equipment, Item, Skill }
 
-    [Tooltip("奖励类型：装备 or 道具")]
+    [Tooltip("奖励类型：装备 or 道具 or 技能")]
     public RewardType rewardType;
 
     [Tooltip("装备奖励（rewardType = Equipment 时有效）")]
@@ -18,7 +18,13 @@ public class LevelExtraRewardEntry
     [Tooltip("道具奖励（rewardType = Item 时有效）")]
     public SkillData item;
 
-    [Tooltip("数量（装备固定填1，道具可多件）")]
+    [Tooltip("技能奖励（rewardType = Skill 时有效）")]
+    public SkillData skill;
+
+    [Tooltip("技能等级（rewardType = Skill 时有效）")]
+    [Range(1, 3)] public int skillLevel = 1;
+
+    [Tooltip("数量（装备/技能固定填1，道具可多件）")]
     [Range(1, 99)] public int quantity = 1;
 
     // ──────────────────────────────────────────────
@@ -29,6 +35,7 @@ public class LevelExtraRewardEntry
     {
         if (rewardType == RewardType.Equipment && equipment != null) return equipment.icon;
         if (rewardType == RewardType.Item && item != null) return item.skillIcon;
+        if (rewardType == RewardType.Skill && skill != null) return skill.skillIcon;
         return null;
     }
 
@@ -36,6 +43,7 @@ public class LevelExtraRewardEntry
     {
         if (rewardType == RewardType.Equipment && equipment != null) return equipment.equipName;
         if (rewardType == RewardType.Item && item != null) return item.skillName;
+        if (rewardType == RewardType.Skill && skill != null) return $"{skill.skillName} (Lv.{skillLevel})";
         return "未知奖励";
     }
 }

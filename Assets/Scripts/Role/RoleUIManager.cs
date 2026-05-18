@@ -78,6 +78,14 @@ public class RoleUIManager : MonoBehaviour
     [Tooltip("负重说明弹窗内的关闭按钮")]
     public Button loadInfoCloseBtn;
 
+    [Header("UI 引用 - 帮助说明弹窗 (装备/道具/技能)")]
+    [Tooltip("点击后弹出帮助说明弹窗的按钮")]
+    public Button helpInfoBtn;
+    [Tooltip("帮助说明弹窗根节点")]
+    public GameObject helpInfoPanel;
+    [Tooltip("帮助说明弹窗内的关闭按钮")]
+    public Button helpInfoCloseBtn;
+
     public Button closeBtn;
 
     // ==========================================
@@ -102,6 +110,7 @@ public class RoleUIManager : MonoBehaviour
         // 面板隐藏时同步关闭所有子弹窗，防止残留
         if (attrInfoPanel != null) attrInfoPanel.SetActive(false);
         if (loadInfoPanel != null) loadInfoPanel.SetActive(false);
+        if (helpInfoPanel != null) helpInfoPanel.SetActive(false);
     }
 
     // ==========================================
@@ -122,6 +131,10 @@ public class RoleUIManager : MonoBehaviour
         // 负重说明弹窗
         if (loadInfoBtn)      loadInfoBtn.onClick.AddListener(() => loadInfoPanel?.SetActive(true));
         if (loadInfoCloseBtn) loadInfoCloseBtn.onClick.AddListener(() => loadInfoPanel?.SetActive(false));
+
+        // 帮助说明弹窗
+        if (helpInfoBtn)      helpInfoBtn.onClick.AddListener(() => helpInfoPanel?.SetActive(true));
+        if (helpInfoCloseBtn) helpInfoCloseBtn.onClick.AddListener(() => helpInfoPanel?.SetActive(false));
 
         if (weaponSlot != null && weaponSlot.slotBtn != null) weaponSlot.slotBtn.onClick.AddListener(OnWeaponSlotClicked);
         if (armorSlot != null && armorSlot.slotBtn != null) armorSlot.slotBtn.onClick.AddListener(OnArmorSlotClicked);
@@ -451,7 +464,14 @@ public class RoleUIManager : MonoBehaviour
         if (index < profile.equippedItems.Count)
         {
             SkillSlot currentItem = profile.equippedItems[index];
-            if (currentItem != null) { profile.storageSkillsAndItems.Add(currentItem); profile.equippedItems[index] = null; }
+            if (currentItem != null)
+            {
+                if (currentItem.quantity > 0)
+                {
+                    profile.storageSkillsAndItems.Add(currentItem);
+                }
+                profile.equippedItems[index] = null;
+            }
         }
         RefreshAllUI();
     }

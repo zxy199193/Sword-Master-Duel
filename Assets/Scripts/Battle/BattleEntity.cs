@@ -379,18 +379,20 @@ public class BattleEntity : MonoBehaviour
         float speedReduction = mentality * 0.03f; // 每点精神减慢3%
         float mentalMultiplier = Mathf.Max(0.2f, 1.0f - speedReduction);
 
-        float statusMultiplier = 1.0f;
-        if (activeStatuses.ContainsKey(StatusType.Tension)) statusMultiplier += 0.3f;
-        if (activeStatuses.ContainsKey(StatusType.Focus)) statusMultiplier -= 0.3f;
-        if (activeStatuses.ContainsKey(StatusType.Enraged)) statusMultiplier += 0.6f;
+        float baseSpeed = globalBaseSpeed * mentalMultiplier;
+
+        // 紧张/集中由原百分比增减改为固定数值增减
+        if (activeStatuses.ContainsKey(StatusType.Tension)) baseSpeed += 20f;
+        if (activeStatuses.ContainsKey(StatusType.Focus)) baseSpeed -= 20f;
+        if (activeStatuses.ContainsKey(StatusType.Enraged)) baseSpeed += 60f;
 
         if (activeStatuses.ContainsKey(StatusType.Dizzy))
         {
             float dizzyFluctuation = (Mathf.PerlinNoise(Time.time * 12f, 0f) - 0.5f) * 2.0f;
-            statusMultiplier += dizzyFluctuation;
+            baseSpeed += dizzyFluctuation * 100f;
         }
 
-        return globalBaseSpeed * mentalMultiplier * statusMultiplier;
+        return Mathf.Max(10f, baseSpeed);
     }
 
     public GlobalBattleRules.LoadWeightState GetEffectiveLoadState()
@@ -398,7 +400,7 @@ public class BattleEntity : MonoBehaviour
         if (isPlayer && GameManager.Instance != null)
         {
             int currentLoad = GameManager.Instance.playerProfile.GetCurrentLoadWeight();
-            if (activeStatuses.ContainsKey(StatusType.Frozen)) currentLoad += 6;
+            if (activeStatuses.ContainsKey(StatusType.Frozen)) currentLoad += 15; // 结冰增加15重量
             if (activeStatuses.ContainsKey(StatusType.Lightweight)) currentLoad -= 20;
             
             int maxLoad = GameManager.Instance.playerProfile.GetMaxLoad();
@@ -417,7 +419,7 @@ public class BattleEntity : MonoBehaviour
         if (isPlayer && GameManager.Instance != null)
         {
             int currentLoad = GameManager.Instance.playerProfile.GetCurrentLoadWeight();
-            if (activeStatuses.ContainsKey(StatusType.Frozen)) currentLoad += 6;
+            if (activeStatuses.ContainsKey(StatusType.Frozen)) currentLoad += 15; // 结冰增加15重量
             if (activeStatuses.ContainsKey(StatusType.Lightweight)) currentLoad -= 20;
             int maxLoad = GameManager.Instance.playerProfile.GetMaxLoad();
             return maxLoad > 0 ? (float)currentLoad / maxLoad : 0f;

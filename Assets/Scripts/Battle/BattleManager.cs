@@ -344,7 +344,25 @@ public class BattleManager : MonoBehaviour
         {
             if (slot.quantity <= 0) return;
             slot.quantity--;
-            if (slot.sourceSlot != null) slot.sourceSlot.quantity--;
+            if (slot.sourceSlot != null)
+            {
+                slot.sourceSlot.quantity--;
+                
+                // 当已装备的道具持有数量为 0 时，自动卸下该道具
+                if (slot.sourceSlot.quantity <= 0)
+                {
+                    if (GameManager.Instance != null && GameManager.Instance.playerProfile != null)
+                    {
+                        var profile = GameManager.Instance.playerProfile;
+                        int idx = profile.equippedItems.IndexOf(slot.sourceSlot);
+                        if (idx != -1)
+                        {
+                            profile.equippedItems[idx] = null;
+                            Debug.Log($"<color=orange>[自动卸下] 道具 {slot.skillData.skillName} 的数量已为0，已自动从装备栏卸下。</color>");
+                        }
+                    }
+                }
+            }
         }
 
         if (slot.skillData.castEffectPrefab != null)

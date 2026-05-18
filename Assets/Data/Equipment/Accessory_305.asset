@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Accessory_305
   m_EditorClassIdentifier: 
   equipName: "\u8FBE\u4EBA\u62A4\u7B26"
-  description: "\u653B\u51FB\u62DB\u5F0F\u4F24\u5BB3+2\uFF0C\u9632\u5FA1\u62DB\u62DB\u5F0F\u6548\u679C+2\uFF0C\u95EA\u907F\u62DB\u5F0F\u6548\u679C+12\n"
+  description: "\u653B\u51FB\u62DB\u5F0F\u4F24\u5BB3+2\uFF0C\u9632\u5FA1\u62DB\u62DB\u5F0F\u6548\u679C+2\uFF0C\u95EA\u907F\u62DB\u5F0F\u6548\u679C+6\n"
   icon: {fileID: 604552080, guid: 27cdbee8e60245d438e99d571a430410, type: 3}
   equipType: 2
   quality: 2
@@ -45,7 +45,7 @@ MonoBehaviour:
       data:
         triggerTiming: 0
         targetSkillType: 2
-        bonusValue: 12
+        bonusValue: 6
     - rid: 2591120646924664837
       type: {class: GlobalBattleRules/SkillTypeModifierEquipEffect, ns: , asm: Assembly-CSharp}
       data:
