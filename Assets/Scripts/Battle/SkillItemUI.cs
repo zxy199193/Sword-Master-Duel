@@ -22,6 +22,14 @@ public class SkillItemUI : MonoBehaviour
     public GameObject staminaPureNode; // 统一的所有技能体力节点
     public Text staminaPureText;
 
+    [Header("Stamina Icons Display (New)")]
+    [Tooltip("体力图标预制体")]
+    public GameObject staminaIconPrefab;
+    [Tooltip("放置体力图标的指定容器节点")]
+    public Transform staminaIconsContainer;
+    [Tooltip("消耗体力为 0 时显示的文本节点 (如写有 '无消耗' 的 GameObject)")]
+    public GameObject noStaminaCostNode;
+
     public GameObject hitAmendIconNode; // 命中修正节点
     public Text hitAmendIconText;
 
@@ -41,7 +49,7 @@ public class SkillItemUI : MonoBehaviour
     private Action<SkillSlot> onSelectedCallback;
     private Action<SkillSlot> onCanceledCallback;
 
-    public void Init(SkillSlot slot, BattleEntity caster, Action<SkillSlot> onSelect, Action<SkillSlot> onCancel, bool isSelected, BattleManager manager = null)
+    public void Init(SkillSlot slot, BattleEntity caster, Action<SkillSlot> onSelect, Action<SkillSlot> onCancel, bool isSelected, BattleManager manager = null, bool hideButtons = false)
     {
         boundSlot = slot;
         boundCaster = caster;
@@ -60,15 +68,26 @@ public class SkillItemUI : MonoBehaviour
             levelText.text = $"Lv.{slot.level}";
         }
 
-        selectButton.onClick.RemoveAllListeners();
-        selectButton.onClick.AddListener(OnSelectClicked);
-        selectButton.gameObject.SetActive(!isSelected);
-
-        if (cancelButton != null)
+        if (hideButtons)
         {
-            cancelButton.onClick.RemoveAllListeners();
-            cancelButton.onClick.AddListener(OnCancelClicked);
-            cancelButton.gameObject.SetActive(isSelected);
+            if (selectButton != null) selectButton.gameObject.SetActive(false);
+            if (cancelButton != null) cancelButton.gameObject.SetActive(false);
+        }
+        else
+        {
+            if (selectButton != null)
+            {
+                selectButton.onClick.RemoveAllListeners();
+                selectButton.onClick.AddListener(OnSelectClicked);
+                selectButton.gameObject.SetActive(!isSelected);
+            }
+
+            if (cancelButton != null)
+            {
+                cancelButton.onClick.RemoveAllListeners();
+                cancelButton.onClick.AddListener(OnCancelClicked);
+                cancelButton.gameObject.SetActive(isSelected);
+            }
         }
 
         var tooltipTrigger = GetComponent<SkillTooltipTrigger>();
@@ -167,7 +186,7 @@ public class SkillItemUI : MonoBehaviour
             SetNodeText(damageNode, damageText, baseDamage.ToString());
         }
 
-        SetNodeText(staminaPureNode, staminaPureText, staminaCost.ToString());
+        UpdateStaminaDisplay(staminaCost);
         DrawMiniHitBar(boundSlot);
     }
 
@@ -190,7 +209,7 @@ public class SkillItemUI : MonoBehaviour
             SetNodeText(defendNode, defendText, baseDefend.ToString());
         }
 
-        SetNodeText(staminaPureNode, staminaPureText, staminaCost.ToString());
+        UpdateStaminaDisplay(staminaCost);
         SetNodeText(hitAmendIconNode, hitAmendIconText, $"+{boundSlot.skillData.GetHitAmend(boundSlot.level)}");
     }
 
@@ -206,7 +225,7 @@ public class SkillItemUI : MonoBehaviour
             hitAmend = hitAmend - Mathf.FloorToInt(boundCaster.GetFinalMentality() / 4f) * 3f - agileBonus;
         }
 
-        SetNodeText(staminaPureNode, staminaPureText, staminaCost.ToString());
+        UpdateStaminaDisplay(staminaCost);
         SetNodeText(hitAmendIconNode, hitAmendIconText, hitAmend.ToString());
     }
 
@@ -217,7 +236,7 @@ public class SkillItemUI : MonoBehaviour
         if (showModified && boundCaster != null && boundManager != null)
             staminaCost = boundManager.GetActualSkillCost(boundCaster, boundSlot);
 
-        SetNodeText(staminaPureNode, staminaPureText, staminaCost.ToString());
+        UpdateStaminaDisplay(staminaCost);
 
         int baseDur = boundSlot.skillData.GetBaseDuration(boundSlot.level);
         int extraDur = boundCaster != null ? Mathf.FloorToInt(boundCaster.GetFinalMentality() / 8f) : 0;
@@ -237,10 +256,61 @@ public class SkillItemUI : MonoBehaviour
         if (damageNode) damageNode.SetActive(false);
         if (defendNode) defendNode.SetActive(false);
         if (staminaPureNode) staminaPureNode.SetActive(false);
+        if (staminaIconsContainer) staminaIconsContainer.gameObject.SetActive(false);
+        if (noStaminaCostNode) noStaminaCostNode.SetActive(false);
         if (hitAmendIconNode) hitAmendIconNode.SetActive(false);
         if (durationNode) durationNode.SetActive(false);
         if (quantityNode) quantityNode.SetActive(false);
         if (miniHitBarRoot) miniHitBarRoot.SetActive(false);
+    }
+
+    private void UpdateStaminaDisplay(int staminaCost)
+    {
+        if (staminaIconPrefab == null || staminaIconsContainer == null)
+        {
+            if (noStaminaCostNode != null) noStaminaCostNode.SetActive(false);
+            if (staminaPureText != null) staminaPureText.gameObject.SetActive(true);
+            SetNodeText(staminaPureNode, staminaPureText, staminaCost.ToString());
+            return;
+        }
+
+        // 清理旧图标
+        foreach (Transform child in staminaIconsContainer)
+        {
+            Destroy(child.gameObject);
+        }
+
+        if (staminaCost > 0)
+        {
+            if (staminaPureNode != null) staminaPureNode.SetActive(true);
+            if (staminaIconsContainer != null) staminaIconsContainer.gameObject.SetActive(true);
+            if (noStaminaCostNode != null) noStaminaCostNode.SetActive(false);
+            if (staminaPureText != null) staminaPureText.gameObject.SetActive(false);
+
+            for (int i = 0; i < staminaCost; i++)
+            {
+                Instantiate(staminaIconPrefab, staminaIconsContainer);
+            }
+        }
+        else
+        {
+            if (staminaPureNode != null) staminaPureNode.SetActive(true);
+            if (staminaIconsContainer != null) staminaIconsContainer.gameObject.SetActive(false);
+            
+            if (noStaminaCostNode != null)
+            {
+                noStaminaCostNode.SetActive(true);
+                if (staminaPureText != null) staminaPureText.gameObject.SetActive(false);
+            }
+            else
+            {
+                if (staminaPureText != null)
+                {
+                    staminaPureText.gameObject.SetActive(true);
+                    staminaPureText.text = "无消耗";
+                }
+            }
+        }
     }
 
     private void SetNodeText(GameObject node, Text textComp, string value)

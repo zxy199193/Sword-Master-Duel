@@ -621,8 +621,8 @@ public class ApplyStatusOnBeingHitEffect : SkillEffect
 
         if (dur > 0)
         {
-            // 给防御方（自己）上状态
-            defender.AddStatus(statusType, dur);
+            // 给防御方（自己）上状态，传入攻击方作为source以供加护等效果判定
+            defender.AddStatus(statusType, dur, attacker);
 
             string statusName = statusType.ToString();
             switch (statusType)
@@ -826,7 +826,8 @@ public static class GlobalBattleRules
         public override int Execute(BattleEntity wearer, BattleEntity opponent, SectionLevel? hitLevel, BattleManager manager)
         {
             BattleEntity target = applyToSelf ? wearer : opponent;
-            target.AddStatus(statusType, duration);
+            // 传入装备穿戴者 wearer 作为 source 以便加护免疫过滤
+            target.AddStatus(statusType, duration, wearer);
             manager.SpawnGeneralPopup(target.isPlayer, $"[{statusType}]");
             return 0; // 状态附加不直接修改当下的伤害数字
         }
@@ -912,7 +913,8 @@ public static class GlobalBattleRules
         public int duration = 1;
         public override int Execute(BattleEntity wearer, BattleEntity opponent, SectionLevel? hitLevel, BattleManager manager)
         {
-            wearer.AddStatus(statusType, duration);
+            // 传入 wearer 作为 source 参数
+            wearer.AddStatus(statusType, duration, wearer);
             manager.SpawnGeneralPopup(wearer.isPlayer, $"<color=#00FFFF>闪避反制![{statusType}]</color>");
             return 0;
         }

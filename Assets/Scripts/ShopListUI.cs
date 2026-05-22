@@ -72,7 +72,7 @@ public class ShopListUI : MonoBehaviour
         gameObject.SetActive(true); 
         titleText.text = "道场 - 招式学习 (耗时1天)"; 
         if (refreshArea) refreshArea.SetActive(false);
-        if (randomContentRoot) randomContentRoot.gameObject.SetActive(true);
+        if (randomContentRoot) randomContentRoot.gameObject.SetActive(false);
         RefreshGoldText();
         ClearList();
         
@@ -97,40 +97,6 @@ public class ShopListUI : MonoBehaviour
                             profile.currentRestDays -= 1;
                             TryAutoEquipSkill(skill, profile, () => restUIManager.RefreshPlayerStatusUI());
                             Debug.Log($"购买并尝试装备招式: {skill.skillName}");
-                            OpenLearnSkill();
-                            restUIManager.RefreshPlayerStatusUI();
-                        });
-                    }
-                    else
-                    {
-                        profile.currentRestDays -= 1;
-                        TryAutoEquipSkill(skill, profile, () => restUIManager.RefreshPlayerStatusUI());
-                        OpenLearnSkill();
-                        restUIManager.RefreshPlayerStatusUI();
-                    }
-                }
-            });
-        }
-
-        // 随机招式
-        foreach (var skill in GameManager.Instance.randDojoSkills)
-        {
-            bool isOwned = HasSkill(skill, profile);
-            SkillSlot tempSlot = new SkillSlot { skillData = skill, level = 1, quantity = 1 };
-            bool canAfford = !isOwned && profile.totalGold >= skill.price && profile.currentRestDays >= 1;
-
-            CreateSkillUI(tempSlot, skill.price, "学习", canAfford, isOwned, randomContentRoot, () =>
-            {
-                if (profile.currentRestDays >= 1 && profile.ConsumeGold(skill.price))
-                {
-                    string desc = $"掌握了新招式: {skill.skillName}";
-                    if (restUIManager.transitionUI != null)
-                    {
-                        restUIManager.transitionUI.ShowTransition(desc, () =>
-                        {
-                            profile.currentRestDays -= 1;
-                            TryAutoEquipSkill(skill, profile, () => restUIManager.RefreshPlayerStatusUI());
-                            Debug.Log($"购买并尝试装备招式(随机): {skill.skillName}");
                             OpenLearnSkill();
                             restUIManager.RefreshPlayerStatusUI();
                         });
@@ -254,7 +220,7 @@ public class ShopListUI : MonoBehaviour
         {
             refreshArea.SetActive(false); // 暂时隐藏刷新功能
         }
-        if (randomContentRoot) randomContentRoot.gameObject.SetActive(true);
+        if (randomContentRoot) randomContentRoot.gameObject.SetActive(false);
         RefreshGoldText();
         ClearList();
         var profile = GameManager.Instance.playerProfile;
@@ -263,31 +229,25 @@ public class ShopListUI : MonoBehaviour
         if (category == ShopCategory.Item)
         {
             foreach (var item in GameManager.Instance.permItems) CreateSkillShopUI(item, profile, permanentContentRoot, category);
-            foreach (var item in GameManager.Instance.randItems) CreateSkillShopUI(item, profile, randomContentRoot, category);
         }
         else
         {
             List<EquipmentData> perm = new List<EquipmentData>();
-            List<EquipmentData> rand = new List<EquipmentData>();
 
             switch (category)
             {
                 case ShopCategory.Weapon:
                     perm = GameManager.Instance.permWeapons;
-                    rand = GameManager.Instance.randWeapons;
                     break;
                 case ShopCategory.Armor:
                     perm = GameManager.Instance.permArmors;
-                    rand = GameManager.Instance.randArmors;
                     break;
                 case ShopCategory.Accessory:
                     perm = GameManager.Instance.permAccessories;
-                    rand = GameManager.Instance.randAccessories;
                     break;
             }
 
             foreach (var item in perm) CreateEquipShopUI(item, profile, permanentContentRoot, category);
-            foreach (var item in rand) CreateEquipShopUI(item, profile, randomContentRoot, category);
         }
 
         ForceRefreshLayout();
@@ -355,7 +315,7 @@ public class ShopListUI : MonoBehaviour
         bool canAfford = profile.totalGold >= skill.price && (skill.skillType != SkillType.Item || currentCount < maxCapacity);
         string btnText = (skill.skillType == SkillType.Item && currentCount >= maxCapacity) ? "已满" : "购买";
 
-        SkillSlot tempSlot = new SkillSlot { skillData = skill, level = 1, quantity = 0 };
+        SkillSlot tempSlot = new SkillSlot { skillData = skill, level = 1, quantity = (skill.skillType == SkillType.Item ? currentCount : 1) };
         CreateSkillUI(tempSlot, skill.price, btnText, canAfford, false, targetRoot, () =>
         {
             if (profile.ConsumeGold(skill.price))

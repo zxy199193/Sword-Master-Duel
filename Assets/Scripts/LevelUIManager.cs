@@ -60,6 +60,14 @@ public class LevelUIManager : MonoBehaviour
     public RoleUIManager roleUIManager;
     public Text attrPointsText;
 
+    [Header("剩余天数未用完提示面板")]
+    public GameObject restDaysWarningPanel;
+    public Text restDaysWarningText;
+    public Button oneClickRestBtn;
+    public Button returnToRestFromWarningBtn;
+    public Button cancelRestWarningBtn;
+
+    private bool pendingGroupIsA;
     private bool canHideTooltipThisFrame = false;
 
     // ==========================================
@@ -88,6 +96,18 @@ public class LevelUIManager : MonoBehaviour
             // 移除旧的背景按钮逻辑，改为 Update 全局检测
             rewardTooltipPanel.SetActive(false);
         }
+
+        if (oneClickRestBtn != null)
+            oneClickRestBtn.onClick.AddListener(OnConfirmOneClickRest);
+
+        if (returnToRestFromWarningBtn != null)
+            returnToRestFromWarningBtn.onClick.AddListener(OnReturnToRestClicked);
+
+        if (cancelRestWarningBtn != null)
+            cancelRestWarningBtn.onClick.AddListener(OnCancelWarningClicked);
+
+        if (restDaysWarningPanel != null)
+            restDaysWarningPanel.SetActive(false);
     }
 
     private void OnDestroy()
@@ -289,11 +309,64 @@ public class LevelUIManager : MonoBehaviour
 
     private void OnStartBattleClicked(bool isGroupA)
     {
-        GameManager.Instance.SelectGroupAndStartCombat(isGroupA);
+        var profile = GameManager.Instance.playerProfile;
+        bool isFirstLevel = GameManager.Instance != null && GameManager.Instance.currentMainLevelIndex == 0;
+        if (profile != null && profile.currentRestDays > 0 && !isFirstLevel)
+        {
+            if (restDaysWarningPanel != null)
+            {
+                pendingGroupIsA = isGroupA;
+                restDaysWarningPanel.SetActive(true);
+                if (restDaysWarningText != null)
+                {
+                    restDaysWarningText.text = $"休息日还剩{profile.currentRestDays}天，是否选择睡觉然后开始决斗？";
+                }
+            }
+            else
+            {
+                Debug.LogWarning($"当前仍有 {profile.currentRestDays} 天休息时间未消耗！但 LevelUIManager 未绑定 restDaysWarningPanel。强制返回休息场景以消耗天数。");
+                OnReturnToRestClicked();
+            }
+        }
+        else
+        {
+            GameManager.Instance.SelectGroupAndStartCombat(isGroupA);
+        }
+    }
+
+    private void OnConfirmOneClickRest()
+    {
+        if (restDaysWarningPanel != null)
+            restDaysWarningPanel.SetActive(false);
+
+        var profile = GameManager.Instance.playerProfile;
+        int remainingDays = profile.currentRestDays;
+        
+        if (remainingDays > 0)
+        {
+            int healAmountPerDay = Mathf.FloorToInt(profile.GetFinalMaxLife() * 0.4f);
+            int totalHeal = healAmountPerDay * remainingDays;
+            
+            profile.currentRestDays = 0;
+            profile.currentHp = Mathf.Min(profile.currentHp + totalHeal, profile.GetFinalMaxLife());
+            
+            Debug.Log($"一键休息：消耗了{remainingDays}天，恢复了{totalHeal}点生命。");
+        }
+
+        GameManager.Instance.SelectGroupAndStartCombat(pendingGroupIsA);
+    }
+
+    private void OnCancelWarningClicked()
+    {
+        if (restDaysWarningPanel != null)
+            restDaysWarningPanel.SetActive(false);
     }
 
     private void OnReturnToRestClicked()
     {
+        if (restDaysWarningPanel != null)
+            restDaysWarningPanel.SetActive(false);
+
         gameObject.SetActive(false);
         GameManager.Instance.EnterRestFromLevelUI();
     }

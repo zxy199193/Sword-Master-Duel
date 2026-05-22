@@ -20,6 +20,12 @@ public class HitBarManager : MonoBehaviour
     public Text speedText;
     public Text slowdownText;
 
+    [Header("Defense Modifiers (New)")]
+    public GameObject defenseDamageNode;
+    public Text defenseDamageText;
+    public GameObject hitWidthAmendNode;
+    public Text hitWidthAmendText;
+
     [Header("Hit Section Generator")]
     public GameObject sectionPrefab;
     public Transform sectionsRoot;
@@ -53,8 +59,11 @@ public class HitBarManager : MonoBehaviour
     private float currentSmokeAlpha = 30f;
     private bool smokeFadingDown = true;
 
+    private BattleManager battleManager;
+
     private void Awake()
     {
+        battleManager = FindObjectOfType<BattleManager>();
         if (slashButton != null)
         {
             slashButton.onClick.AddListener(OnSlashClicked);
@@ -143,10 +152,10 @@ public class HitBarManager : MonoBehaviour
         }
 
         float displaySpeed = currentCaster != null ? currentCaster.GetFinalHitBarSpeed(GlobalBattleRules.globalHitBarBaseSpeed) : GlobalBattleRules.globalHitBarBaseSpeed;
-        if (speedText != null) speedText.text = $"速度: {Mathf.RoundToInt(displaySpeed)}";
+        if (speedText != null) speedText.text = Mathf.RoundToInt(displaySpeed).ToString();
         
         float currentSlowdown = currentCaster != null ? currentCaster.GetFinalHitBarSlowdown(GlobalBattleRules.globalHitBarBaseSlowdown) : GlobalBattleRules.globalHitBarBaseSlowdown;
-        if (slowdownText != null) slowdownText.text = $"刹车: {Mathf.RoundToInt(currentSlowdown)}";
+        if (slowdownText != null) slowdownText.text = Mathf.RoundToInt(currentSlowdown).ToString();
 
         UpdateSliderUI();
     }
@@ -182,7 +191,7 @@ public class HitBarManager : MonoBehaviour
 
         if (skillInfoUI != null && skillSlot != null && caster != null)
         {
-            skillInfoUI.Init(skillSlot, caster, null, null, false);
+            skillInfoUI.Init(skillSlot, caster, null, null, false, hideButtons: true);
             if (skillInfoUI.miniHitBarRoot != null)
             {
                 skillInfoUI.miniHitBarRoot.SetActive(false);
@@ -192,6 +201,48 @@ public class HitBarManager : MonoBehaviour
         if (slashButton != null)
         {
             slashButton.gameObject.SetActive(!isAIPlay);
+        }
+
+        // 动态获取对方（防守方）的实体与本回合招式以展示修正节点
+        BattleEntity opponent = null;
+        SkillSlot opponentSkill = null;
+        if (battleManager != null)
+        {
+            opponent = (caster == battleManager.playerEntity) 
+                ? battleManager.enemyEntity 
+                : battleManager.playerEntity;
+
+            if (opponent != null)
+            {
+                opponentSkill = (opponent == battleManager.playerEntity)
+                    ? battleManager.currentPlayerSkill
+                    : battleManager.currentEnemySkill;
+            }
+        }
+
+        // 伤害修正展示：仅在对方使用防御招式时显示防御伤害减免
+        if (defenseDamageNode != null)
+        {
+            bool isDefending = opponentSkill != null && opponentSkill.skillData != null && opponentSkill.skillData.skillType == SkillType.Defend;
+            defenseDamageNode.SetActive(isDefending);
+            if (isDefending && opponent != null && defenseDamageText != null)
+            {
+                int val = Mathf.RoundToInt(opponent.tempDamageReduction);
+                defenseDamageText.text = val > 0 ? $"-{val}" : val.ToString();
+            }
+        }
+
+        // 命中区间修正展示：当对方使用防御招式或闪避招式时显示命中区间修正值
+        if (hitWidthAmendNode != null)
+        {
+            bool isDefOrDodge = opponentSkill != null && opponentSkill.skillData != null && 
+                               (opponentSkill.skillData.skillType == SkillType.Defend || opponentSkill.skillData.skillType == SkillType.Dodge);
+            hitWidthAmendNode.SetActive(isDefOrDodge);
+            if (isDefOrDodge && opponent != null && hitWidthAmendText != null)
+            {
+                int val = Mathf.RoundToInt(opponent.tempHitWidthModifier);
+                hitWidthAmendText.text = val > 0 ? $"+{val}" : val.ToString();
+            }
         }
 
         CreateSectionsUI();

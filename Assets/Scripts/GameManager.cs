@@ -258,6 +258,15 @@ public class PlayerProfile
         if (storageSkillsAndItems != null && storageSkillsAndItems.Exists(s => s != null && s.skillData == skillData)) return true;
         return false;
     }
+
+    public bool HasEquipment(EquipmentData equipData)
+    {
+        if (equipData == null) return false;
+        if (equippedWeapon == equipData || equippedArmor == equipData) return true;
+        if (equippedAccessories != null && equippedAccessories.Contains(equipData)) return true;
+        if (storageEquipments != null && storageEquipments.Contains(equipData)) return true;
+        return false;
+    }
 }
 
 public class GameManager : MonoBehaviour
@@ -645,6 +654,9 @@ public class GameManager : MonoBehaviour
         {
             SavePlayerBattleState();
             
+            // 任务战斗结束自动恢复护甲耐久（额外生命值）
+            playerProfile.currentExtraLife = playerProfile.equippedArmor != null ? playerProfile.equippedArmor.durability : 0;
+            
             var config = taskDatabase.GetConfig(currentTaskDifficulty);
             int oldLevel = playerProfile.level;
             int oldExp = playerProfile.currentExp;
@@ -656,7 +668,7 @@ public class GameManager : MonoBehaviour
             LevelExtraRewardEntry extra = null;
             if (config.rewardPool != null && config.rewardPool.Count > 0)
             {
-                // 过滤已拥有的技能
+                // 过滤已拥有的技能与装备
                 List<LevelExtraRewardEntry> validPool = new List<LevelExtraRewardEntry>();
                 foreach (var entry in config.rewardPool)
                 {
@@ -664,6 +676,10 @@ public class GameManager : MonoBehaviour
                     if (entry.rewardType == LevelExtraRewardEntry.RewardType.Skill && entry.skill != null)
                     {
                         if (playerProfile.HasSkill(entry.skill)) continue;
+                    }
+                    if (entry.rewardType == LevelExtraRewardEntry.RewardType.Equipment && entry.equipment != null)
+                    {
+                        if (playerProfile.HasEquipment(entry.equipment)) continue;
                     }
                     validPool.Add(entry);
                 }
@@ -688,9 +704,10 @@ public class GameManager : MonoBehaviour
         }
         else
         {
-            // 失败：保留1点生命回到休息区
+            // 失败：保留1点生命回到休息区，同时恢复护甲耐久
             playerProfile.currentHp = 1;
             playerProfile.currentStamina = 0;
+            playerProfile.currentExtraLife = playerProfile.equippedArmor != null ? playerProfile.equippedArmor.durability : 0;
             Debug.Log("任务失败：玩家重伤返回休息区。");
             EnterRestUI();
         }
@@ -767,7 +784,7 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-        // 过滤掉玩家已经持有的技能
+        // 过滤掉玩家已经持有的技能与装备
         List<LevelExtraRewardEntry> validPool = new List<LevelExtraRewardEntry>();
         foreach (var entry in pool)
         {
@@ -775,6 +792,10 @@ public class GameManager : MonoBehaviour
             if (entry.rewardType == LevelExtraRewardEntry.RewardType.Skill && entry.skill != null)
             {
                 if (playerProfile.HasSkill(entry.skill)) continue;
+            }
+            if (entry.rewardType == LevelExtraRewardEntry.RewardType.Equipment && entry.equipment != null)
+            {
+                if (playerProfile.HasEquipment(entry.equipment)) continue;
             }
             validPool.Add(entry);
         }
@@ -809,7 +830,27 @@ public class GameManager : MonoBehaviour
 
     private void RefreshShopAndDojo()
     {
-        if (restUIManager == null || restUIManager.currentShopConfig == null) return;
+        if (restUIManager == null)
+        {
+            restUIManager = FindObjectOfType<RestUIManager>(true);
+            if (restUIManager != null)
+            {
+                Debug.Log("[RefreshShopAndDojo] restUIManager was null, successfully found it using FindObjectOfType.");
+            }
+        }
+
+        if (restUIManager == null)
+        {
+            Debug.LogError("[RefreshShopAndDojo] restUIManager is null! Cannot refresh shop and dojo.");
+            return;
+        }
+
+        if (restUIManager.currentShopConfig == null)
+        {
+            Debug.LogError("[RefreshShopAndDojo] restUIManager.currentShopConfig is null! Cannot refresh shop and dojo.");
+            return;
+        }
+
         var shopConfig = restUIManager.currentShopConfig;
         var dojo = shopConfig.dojoSkillShop;
 
@@ -818,11 +859,13 @@ public class GameManager : MonoBehaviour
             ? new List<SkillData>(dojo.permanentSkills)
             : new List<SkillData>();
 
-        // 2. 道场随机招式（每大关刷新，ensureDifferent = false，因为是整体重刷）
-        randDojoSkills = RollRandomSkills(dojo.randomSkillsPool, randDojoSkills, dojo.randomCount, false);
+        // 2. 道场随机招式（每大关刷新，设置为 true 确保大关刷新后玩家看到不同的商品）
+        randDojoSkills = RollRandomSkills(dojo.randomSkillsPool, randDojoSkills, 2, true);
 
-        // 3. 刷新所有分类商店
-        RefreshAllCategorizedShops(false);
+        // 3. 刷新所有分类商店 (设置为 true 确保大关刷新后武器/防具/饰品/道具发生变化)
+        RefreshAllCategorizedShops(true);
+
+        Debug.Log($"[RefreshShopAndDojo] Refreshed Shop & Dojo items for level index: {currentMainLevelIndex}. RandWeapons: {randWeapons.Count}, RandArmors: {randArmors.Count}, RandAccessories: {randAccessories.Count}, RandItems: {randItems.Count}");
     }
 
     public bool ManualRefreshShop()
@@ -844,19 +887,19 @@ public class GameManager : MonoBehaviour
 
         // 武器
         permWeapons = new List<EquipmentData>(config.weaponShop.permanentEquips);
-        randWeapons = RollRandomEquips(config.weaponShop.randomEquipsPool, randWeapons, config.weaponShop.randomCount, ensureDifferent);
+        randWeapons = RollRandomEquips(config.weaponShop.randomEquipsPool, randWeapons, 2, ensureDifferent);
 
         // 防具
         permArmors = new List<EquipmentData>(config.armorShop.permanentEquips);
-        randArmors = RollRandomEquips(config.armorShop.randomEquipsPool, randArmors, config.armorShop.randomCount, ensureDifferent);
+        randArmors = RollRandomEquips(config.armorShop.randomEquipsPool, randArmors, 2, ensureDifferent);
 
         // 饰品
         permAccessories = new List<EquipmentData>(config.accessoryShop.permanentEquips);
-        randAccessories = RollRandomEquips(config.accessoryShop.randomEquipsPool, randAccessories, config.accessoryShop.randomCount, ensureDifferent);
+        randAccessories = RollRandomEquips(config.accessoryShop.randomEquipsPool, randAccessories, 2, ensureDifferent);
 
         // 道具
         permItems = new List<SkillData>(config.itemShop.permanentItems);
-        randItems = RollRandomSkills(config.itemShop.randomItemsPool, randItems, config.itemShop.randomCount, ensureDifferent);
+        randItems = RollRandomSkills(config.itemShop.randomItemsPool, randItems, 2, ensureDifferent);
         
         Debug.Log("所有分类商店商品已刷新 (直接类型)");
     }
@@ -864,9 +907,24 @@ public class GameManager : MonoBehaviour
     private List<EquipmentData> RollRandomEquips(List<EquipmentData> pool, List<EquipmentData> current, int count, bool ensureDifferent)
     {
         if (pool == null || pool.Count == 0) return new List<EquipmentData>();
-        List<EquipmentData> workingPool = new List<EquipmentData>(pool);
-        int finalCount = Mathf.Min(count, pool.Count);
-        if (ensureDifferent && pool.Count > finalCount)
+        
+        // 过滤掉玩家已持有的装备
+        List<EquipmentData> workingPool = new List<EquipmentData>();
+        foreach (var eq in pool)
+        {
+            if (eq == null) continue;
+            if (playerProfile != null && playerProfile.HasEquipment(eq)) continue;
+            workingPool.Add(eq);
+        }
+
+        // 若所有装备都已持有，fallback 恢复使用 pool 的所有非空元素，保证有货可卖
+        if (workingPool.Count == 0)
+        {
+            workingPool = pool.FindAll(eq => eq != null);
+        }
+
+        int finalCount = Mathf.Min(count, workingPool.Count);
+        if (ensureDifferent && workingPool.Count > finalCount)
         {
             foreach (var item in current) workingPool.Remove(item);
         }
@@ -883,9 +941,27 @@ public class GameManager : MonoBehaviour
     private List<SkillData> RollRandomSkills(List<SkillData> pool, List<SkillData> current, int count, bool ensureDifferent)
     {
         if (pool == null || pool.Count == 0) return new List<SkillData>();
-        List<SkillData> workingPool = new List<SkillData>(pool);
-        int finalCount = Mathf.Min(count, pool.Count);
-        if (ensureDifferent && pool.Count > finalCount)
+        
+        // 过滤掉已持有的技能（注意：道具允许重复，所以不予过滤）
+        List<SkillData> workingPool = new List<SkillData>();
+        foreach (var skill in pool)
+        {
+            if (skill == null) continue;
+            if (skill.skillType != SkillType.Item && playerProfile != null && playerProfile.HasSkill(skill))
+            {
+                continue;
+            }
+            workingPool.Add(skill);
+        }
+
+        // 若所有技能都已持有，fallback 恢复使用 pool 的所有非空元素，保证有货可卖
+        if (workingPool.Count == 0)
+        {
+            workingPool = pool.FindAll(s => s != null);
+        }
+
+        int finalCount = Mathf.Min(count, workingPool.Count);
+        if (ensureDifferent && workingPool.Count > finalCount)
         {
             foreach (var item in current) workingPool.Remove(item);
         }
@@ -1163,8 +1239,49 @@ public class GameManager : MonoBehaviour
         {
             SkillData skill = extra.skill;
             int level = extra.skillLevel;
-            playerProfile.storageSkillsAndItems.Add(new SkillSlot { skillData = skill, level = level, quantity = 1 });
-            Debug.Log($"<color=lime>[奖励结算] 获得技能奖励：{skill.skillName} (Lv.{level})，已放入仓库</color>");
+            
+            bool equipped = false;
+            List<SkillSlot> targetList = null;
+
+            if (skill.skillType == SkillType.Attack)
+            {
+                targetList = playerProfile.equippedAttackSkills;
+            }
+            else if (skill.skillType == SkillType.Defend || skill.skillType == SkillType.Dodge)
+            {
+                targetList = playerProfile.equippedDefendSkills;
+            }
+            else if (skill.skillType == SkillType.Special)
+            {
+                targetList = playerProfile.equippedSpecialSkills;
+            }
+
+            if (targetList != null)
+            {
+                int emptyIdx = -1;
+                for (int i = 0; i < 4; i++)
+                {
+                    if (i >= targetList.Count || targetList[i] == null || targetList[i].skillData == null)
+                    {
+                        emptyIdx = i;
+                        break;
+                    }
+                }
+
+                if (emptyIdx != -1)
+                {
+                    while (targetList.Count <= emptyIdx) targetList.Add(null);
+                    targetList[emptyIdx] = new SkillSlot { skillData = skill, level = level, quantity = 1 };
+                    equipped = true;
+                    Debug.Log($"<color=lime>[奖励结算] 自动装备技能到槽位{emptyIdx + 1}：{skill.skillName} (Lv.{level})</color>");
+                }
+            }
+
+            if (!equipped)
+            {
+                playerProfile.storageSkillsAndItems.Add(new SkillSlot { skillData = skill, level = level, quantity = 1 });
+                Debug.Log($"<color=yellow>[奖励结算] 槽位已满，{skill.skillName} (Lv.{level}) 放入仓库</color>");
+            }
         }
     }
 

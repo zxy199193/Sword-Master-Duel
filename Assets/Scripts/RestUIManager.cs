@@ -14,6 +14,7 @@ public class RestUIManager : MonoBehaviour
 
     [Header("UI References - Shop/Dojo Systems")]
     public ShopListUI shopListUI;
+    public TravelMerchantUI travelMerchantUI;
 
     [Header("UI References - Role System")]
     public Button openRolePanelBtn;
@@ -36,11 +37,13 @@ public class RestUIManager : MonoBehaviour
     public GameObject boardPanel;
     public Button bgMaskBtn;
 
-    [Header("UI References - Continue Confirm")]
-    public GameObject continueConfirmPanel;
-    public Text continueConfirmText;
-    public Button confirmContinueBtn;
-    public Button cancelContinueBtn;
+    [Header("UI References - Panel Close Buttons")]
+    public Button homeCloseBtn;
+    public Button dojoCloseBtn;
+    public Button shopCloseBtn;
+    public Button tavernCloseBtn;
+    public Button mountainCloseBtn;
+    public Button boardCloseBtn;
 
     [Header("UI References - Home Actions")]
     public Button restBtn;
@@ -56,6 +59,8 @@ public class RestUIManager : MonoBehaviour
     public Button buyArmorBtn;
     public Button buyAccessoryBtn;
     public Button buyItemBtn;
+    [Header("UI References - Travel Merchant")]
+    public Button travelMerchantBtn;
 
     [Header("UI References - Tavern & Board")]
     public Button drinkBtn;
@@ -108,6 +113,11 @@ public class RestUIManager : MonoBehaviour
         if (upgradeSkillBtn) upgradeSkillBtn.onClick.AddListener(() => shopListUI.OpenUpgradeSkill());
         if (masterSkillBtn) masterSkillBtn.onClick.AddListener(() => shopListUI.OpenMasterSkill());
 
+        if (travelMerchantUI) travelMerchantUI.Init(this);
+        if (travelMerchantBtn) travelMerchantBtn.onClick.AddListener(() => {
+            if (travelMerchantUI) travelMerchantUI.OpenMerchant();
+        });
+
 
         // 原有的分类按钮也全部指向统一商店的不同分类
         if (buyWeaponBtn) buyWeaponBtn.onClick.AddListener(() => shopListUI.OpenShop(ShopCategory.Weapon));
@@ -116,14 +126,18 @@ public class RestUIManager : MonoBehaviour
         if (buyItemBtn) buyItemBtn.onClick.AddListener(() => shopListUI.OpenShop(ShopCategory.Item));
 
         if (continueBtn) continueBtn.onClick.AddListener(OnContinueClicked);
-        if (confirmContinueBtn) confirmContinueBtn.onClick.AddListener(OnConfirmContinue);
-        if (cancelContinueBtn) cancelContinueBtn.onClick.AddListener(OnCancelContinue);
         
+        if (homeCloseBtn) homeCloseBtn.onClick.AddListener(CloseSubPanel);
+        if (dojoCloseBtn) dojoCloseBtn.onClick.AddListener(CloseSubPanel);
+        if (shopCloseBtn) shopCloseBtn.onClick.AddListener(CloseSubPanel);
+        if (tavernCloseBtn) tavernCloseBtn.onClick.AddListener(CloseSubPanel);
+        if (mountainCloseBtn) mountainCloseBtn.onClick.AddListener(CloseSubPanel);
+        if (boardCloseBtn) boardCloseBtn.onClick.AddListener(CloseSubPanel);
+
         if (roleUIManager) roleUIManager.OnCloseCallback += RefreshPlayerStatusUI;
 
         // Hide panels by default
         OpenPanel(null);
-        if (continueConfirmPanel) continueConfirmPanel.SetActive(false);
     }
 
     // ==========================================
@@ -177,45 +191,7 @@ public class RestUIManager : MonoBehaviour
 
     private void OnContinueClicked()
     {
-        var profile = GameManager.Instance.playerProfile;
-        if (profile.currentRestDays > 0)
-        {
-            if (continueConfirmPanel) 
-            {
-                continueConfirmPanel.SetActive(true);
-                if (continueConfirmText) continueConfirmText.text = $"距离决斗还有{profile.currentRestDays}天，是否【休息】到决斗？";
-            }
-            else ProceedToNextLevel();
-        }
-        else
-        {
-            ProceedToNextLevel();
-        }
-    }
-
-    private void OnConfirmContinue()
-    {
-        var profile = GameManager.Instance.playerProfile;
-        int remainingDays = profile.currentRestDays;
-        
-        if (remainingDays > 0)
-        {
-            int healAmountPerDay = Mathf.FloorToInt(profile.GetFinalMaxLife() * 0.4f);
-            int totalHeal = healAmountPerDay * remainingDays;
-            
-            profile.currentRestDays = 0;
-            profile.currentHp = Mathf.Min(profile.currentHp + totalHeal, profile.GetFinalMaxLife());
-            
-            Debug.Log($"一键休息：消耗了{remainingDays}天，恢复了{totalHeal}点生命。");
-        }
-
-        if (continueConfirmPanel) continueConfirmPanel.SetActive(false);
         ProceedToNextLevel();
-    }
-
-    private void OnCancelContinue()
-    {
-        if (continueConfirmPanel) continueConfirmPanel.SetActive(false);
     }
 
     private void ProceedToNextLevel()
@@ -233,8 +209,8 @@ public class RestUIManager : MonoBehaviour
     public void OnOpenRolePanelClicked()
     {
         CloseSubPanel();
-        if (continueConfirmPanel) continueConfirmPanel.SetActive(false);
         if (shopListUI) shopListUI.CloseList();
+        if (travelMerchantUI) travelMerchantUI.CloseList();
 
         if (roleUIManager != null) roleUIManager.ShowPanel();
         else Debug.LogWarning("未绑定 RoleUIManager，无法打开角色面板！");

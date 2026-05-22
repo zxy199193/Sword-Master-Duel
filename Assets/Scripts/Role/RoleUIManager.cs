@@ -388,7 +388,11 @@ public class RoleUIManager : MonoBehaviour
         PlayerProfile profile = GameManager.Instance.playerProfile;
         UnequipEquipment(type);
         if (type == EquipmentType.Weapon) profile.equippedWeapon = newItem;
-        else if (type == EquipmentType.Armor) profile.equippedArmor = newItem;
+        else if (type == EquipmentType.Armor)
+        {
+            profile.equippedArmor = newItem;
+            profile.currentExtraLife = newItem != null ? newItem.durability : 0;
+        }
         profile.storageEquipments.Remove(newItem);
         RefreshAllUI();
     }
@@ -398,7 +402,12 @@ public class RoleUIManager : MonoBehaviour
         PlayerProfile profile = GameManager.Instance.playerProfile;
         EquipmentData currentEquip = null;
         if (type == EquipmentType.Weapon) { currentEquip = profile.equippedWeapon; profile.equippedWeapon = null; }
-        else if (type == EquipmentType.Armor) { currentEquip = profile.equippedArmor; profile.equippedArmor = null; }
+        else if (type == EquipmentType.Armor)
+        {
+            currentEquip = profile.equippedArmor;
+            profile.equippedArmor = null;
+            profile.currentExtraLife = 0;
+        }
         if (currentEquip != null) profile.storageEquipments.Add(currentEquip);
         RefreshAllUI();
     }

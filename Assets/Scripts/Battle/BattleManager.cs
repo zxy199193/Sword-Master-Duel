@@ -126,7 +126,7 @@ public class BattleManager : MonoBehaviour
         }
         else if (enemyEntity.runtimeSkills != null && enemyEntity.runtimeSkills.Count > 0)
         {
-            float hpPercentage = (float)enemyEntity.currentBasicLife / enemyEntity.roleData.maxBasicLife;
+            float hpPercentage = (float)enemyEntity.currentBasicLife / enemyEntity.GetFinalMaxLife();
 
             // 1. 扁平化阶段判定 (0: 100-75%, 1: 75-50%, 2: 50-25%, 3: 25-0%)
             int phaseIndex = 0;

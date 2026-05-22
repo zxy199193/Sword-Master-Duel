@@ -27,6 +27,15 @@ public class RoleSkillItemUI : MonoBehaviour
     public Text defendText;
     public GameObject staminaPureNode;
     public Text staminaPureText;
+
+    [Header("Stamina Icons Display (New)")]
+    [Tooltip("体力图标预制体")]
+    public GameObject staminaIconPrefab;
+    [Tooltip("放置体力图标的指定容器节点")]
+    public Transform staminaIconsContainer;
+    [Tooltip("消耗体力为 0 时显示的文本节点 (如写有 '无消耗' 的 GameObject)")]
+    public GameObject noStaminaCostNode;
+
     public GameObject hitAmendIconNode;
     public Text hitAmendIconText;
     public GameObject durationNode;
@@ -170,25 +179,25 @@ public class RoleSkillItemUI : MonoBehaviour
     private void SetupAttackSkill(SkillSlot slot, int effLevel)
     {
         SetNodeText(damageNode, damageText, slot.skillData.GetBasicDamage(effLevel).ToString());
-        SetNodeText(staminaPureNode, staminaPureText, GetEffectiveCost(slot, effLevel).ToString());
+        UpdateStaminaDisplay(GetEffectiveCost(slot, effLevel));
     }
 
     private void SetupDefendSkill(SkillSlot slot, int effLevel)
     {
         SetNodeText(defendNode, defendText, slot.skillData.GetBasicDefend(effLevel).ToString());
-        SetNodeText(staminaPureNode, staminaPureText, GetEffectiveCost(slot, effLevel).ToString());
+        UpdateStaminaDisplay(GetEffectiveCost(slot, effLevel));
         SetNodeText(hitAmendIconNode, hitAmendIconText, $"+{slot.skillData.GetHitAmend(effLevel)}");
     }
 
     private void SetupDodgeSkill(SkillSlot slot, int effLevel)
     {
-        SetNodeText(staminaPureNode, staminaPureText, GetEffectiveCost(slot, effLevel).ToString());
+        UpdateStaminaDisplay(GetEffectiveCost(slot, effLevel));
         SetNodeText(hitAmendIconNode, hitAmendIconText, slot.skillData.GetHitAmend(effLevel).ToString());
     }
 
     private void SetupSpecialSkill(SkillSlot slot, int effLevel)
     {
-        SetNodeText(staminaPureNode, staminaPureText, GetEffectiveCost(slot, effLevel).ToString());
+        UpdateStaminaDisplay(GetEffectiveCost(slot, effLevel));
         int baseDur = slot.skillData.GetBaseDuration(effLevel);
         int extraDur = 0;
 
@@ -212,6 +221,8 @@ public class RoleSkillItemUI : MonoBehaviour
         if (damageNode) damageNode.SetActive(false);
         if (defendNode) defendNode.SetActive(false);
         if (staminaPureNode) staminaPureNode.SetActive(false);
+        if (staminaIconsContainer) staminaIconsContainer.gameObject.SetActive(false);
+        if (noStaminaCostNode) noStaminaCostNode.SetActive(false);
         if (hitAmendIconNode) hitAmendIconNode.SetActive(false);
         if (durationNode) durationNode.SetActive(false);
         if (quantityNode) quantityNode.SetActive(false);
@@ -223,6 +234,55 @@ public class RoleSkillItemUI : MonoBehaviour
         {
             node.SetActive(true);
             textComp.text = value;
+        }
+    }
+
+    private void UpdateStaminaDisplay(int staminaCost)
+    {
+        if (staminaIconPrefab == null || staminaIconsContainer == null)
+        {
+            if (noStaminaCostNode != null) noStaminaCostNode.SetActive(false);
+            if (staminaPureText != null) staminaPureText.gameObject.SetActive(true);
+            SetNodeText(staminaPureNode, staminaPureText, staminaCost.ToString());
+            return;
+        }
+
+        // 清理旧图标
+        foreach (Transform child in staminaIconsContainer)
+        {
+            Destroy(child.gameObject);
+        }
+
+        if (staminaCost > 0)
+        {
+            if (staminaPureNode != null) staminaPureNode.SetActive(true);
+            if (staminaIconsContainer != null) staminaIconsContainer.gameObject.SetActive(true);
+            if (noStaminaCostNode != null) noStaminaCostNode.SetActive(false);
+            if (staminaPureText != null) staminaPureText.gameObject.SetActive(false);
+
+            for (int i = 0; i < staminaCost; i++)
+            {
+                Instantiate(staminaIconPrefab, staminaIconsContainer);
+            }
+        }
+        else
+        {
+            if (staminaPureNode != null) staminaPureNode.SetActive(true);
+            if (staminaIconsContainer != null) staminaIconsContainer.gameObject.SetActive(false);
+            
+            if (noStaminaCostNode != null)
+            {
+                noStaminaCostNode.SetActive(true);
+                if (staminaPureText != null) staminaPureText.gameObject.SetActive(false);
+            }
+            else
+            {
+                if (staminaPureText != null)
+                {
+                    staminaPureText.gameObject.SetActive(true);
+                    staminaPureText.text = "无消耗";
+                }
+            }
         }
     }
 
