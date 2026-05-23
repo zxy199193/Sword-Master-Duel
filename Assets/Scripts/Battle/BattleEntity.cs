@@ -34,6 +34,7 @@ public class BattleEntity : MonoBehaviour
     public float tempHitWidthModifier = 0;
     public bool isImmuneToSubSkills = false;
     public bool hasTakenDamageThisBattle = false;
+    [HideInInspector] public bool hasUsedAttackSkillInThisBattle = false;
     private HashSet<GlobalBattleRules.ApplyStatusOnLowHealthEquipEffect> triggeredLowHealthEffects = new HashSet<GlobalBattleRules.ApplyStatusOnLowHealthEquipEffect>();
 
     [Header("Status System")]
@@ -58,6 +59,7 @@ public class BattleEntity : MonoBehaviour
         isPlayer = playerFlag;
         staminaMaxPenalty = 0;
         hasTakenDamageThisBattle = false;
+        hasUsedAttackSkillInThisBattle = false;
         triggeredLowHealthEffects.Clear();
 
         if (animator != null && roleData.animatorController != null)

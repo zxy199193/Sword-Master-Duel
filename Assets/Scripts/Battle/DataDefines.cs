@@ -525,8 +525,8 @@ public class HeavyLoadExtraDamageEffect : SkillEffect
             int bonus = heavyLoadDamages.Length > 0 ? heavyLoadDamages[idx] : 0;
             if (bonus > 0)
             {
-                manager.SpawnGeneralPopup(caster.isPlayer, "<color=#FF8C00>狮子斩!</color>");
-                Debug.Log($"[{caster.roleData.roleName}] 触发狮子斩！当前负重比 {ratio:P0}，额外增加 {bonus} 点基础伤害！");
+                manager.SpawnGeneralPopup(caster.isPlayer, "<color=#FF8C00>重量增伤!</color>");
+                Debug.Log($"[{caster.roleData.roleName}] 触发重量增伤！当前负重比 {ratio:P0}，额外增加 {bonus} 点基础伤害！");
             }
             return bonus;
         }
@@ -1049,6 +1049,42 @@ public static class GlobalBattleRules
     {
         [Tooltip("使用造成伤害的道具时伤害增加量")]
         public int damageBoost = 5;
+
+        public override int Execute(BattleEntity wearer, BattleEntity opponent, SectionLevel? hitLevel, BattleManager manager) { return 0; }
+    }
+
+    [Serializable]
+    public class RestoreHpOnBattleStartEquipEffect : EquipEffect
+    {
+        [Tooltip("战斗开始时恢复的基础生命值数量")]
+        public int restoreAmount = 3;
+
+        public override int Execute(BattleEntity wearer, BattleEntity opponent, SectionLevel? hitLevel, BattleManager manager)
+        {
+            if (triggerTiming == EquipTriggerTiming.OnBattleStart)
+            {
+                int oldHp = wearer.currentBasicLife;
+                wearer.currentBasicLife = Mathf.Min(wearer.currentBasicLife + restoreAmount, wearer.GetFinalMaxLife());
+                int hpGained = wearer.currentBasicLife - oldHp;
+                if (hpGained > 0)
+                {
+                    wearer.OnHpChanged?.Invoke();
+                    if (manager != null)
+                    {
+                        manager.SpawnRecoverPopup(wearer.isPlayer, $"<color=lime>生命 +{hpGained}</color>", true);
+                    }
+                    Debug.Log($"[装备特效] 战斗开始恢复基础生命值: {hpGained}");
+                }
+            }
+            return 0;
+        }
+    }
+
+    [Serializable]
+    public class FirstAttackSkillCostReductionEquipEffect : EquipEffect
+    {
+        [Tooltip("首个攻击招式的体力消耗减少量")]
+        public int costReduction = 2;
 
         public override int Execute(BattleEntity wearer, BattleEntity opponent, SectionLevel? hitLevel, BattleManager manager) { return 0; }
     }

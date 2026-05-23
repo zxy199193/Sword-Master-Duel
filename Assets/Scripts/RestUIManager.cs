@@ -71,6 +71,24 @@ public class RestUIManager : MonoBehaviour
 
     [Header("UI References - Mountain Actions")]
     public Button waterfallBtn;
+    public Button templeBtn;
+
+    [Header("UI References - Task Board Rewards")]
+    public Transform easyRewardParent;
+    public Transform mediumRewardParent;
+    public Transform hardRewardParent;
+    public Transform extremeRewardParent;
+    public GameObject rewardItemPrefab;
+
+    [Header("UI References - Task Reward Tooltips")]
+    public GameObject rewardTooltipPanel; // 背景挡板，点击关闭
+    public Transform tooltipRoot; // 浮窗挂点 (已弃用，保留作Fallback)
+    public Transform easyTooltipRoot;     // 简单难度浮窗挂点
+    public Transform mediumTooltipRoot;   // 中等难度浮窗挂点
+    public Transform hardTooltipRoot;     // 困难难度浮窗挂点
+    public Transform extremeTooltipRoot;  // 极难难度浮窗挂点
+    public GameObject shopEquipPrefab; // 从商店复用的预制体
+    public GameObject shopSkillPrefab; // 从商店复用的预制体
 
     [Header("UI References - Flow Control")]
     public Button continueBtn;
@@ -98,7 +116,9 @@ public class RestUIManager : MonoBehaviour
         if (restBtn) restBtn.onClick.AddListener(OnRestClicked);
         if (workoutBtn) workoutBtn.onClick.AddListener(OnWorkoutClicked);
         if (waterfallBtn) waterfallBtn.onClick.AddListener(OnWaterfallClicked);
+        if (templeBtn) templeBtn.onClick.AddListener(OnTempleClicked);
         if (drinkBtn) drinkBtn.onClick.AddListener(OnDrinkClicked);
+        if (rewardTooltipPanel != null) rewardTooltipPanel.SetActive(false);
         
         if (taskEasyBtn) taskEasyBtn.onClick.AddListener(() => OnTaskDifficultyClicked(TaskDifficulty.Easy));
         if (taskMediumBtn) taskMediumBtn.onClick.AddListener(() => OnTaskDifficultyClicked(TaskDifficulty.Medium));
@@ -187,6 +207,11 @@ public class RestUIManager : MonoBehaviour
         if (tavernPanel) tavernPanel.SetActive(tavernPanel == targetPanel);
         if (mountainPanel) mountainPanel.SetActive(mountainPanel == targetPanel);
         if (boardPanel) boardPanel.SetActive(boardPanel == targetPanel);
+
+        if (targetPanel == boardPanel)
+        {
+            RefreshTaskBoardUI();
+        }
     }
 
     private void OnContinueClicked()
@@ -289,6 +314,12 @@ public class RestUIManager : MonoBehaviour
 
     private void OnTaskDifficultyClicked(TaskDifficulty difficulty)
     {
+        if (GameManager.Instance == null) return;
+        if (difficulty == TaskDifficulty.Easy && GameManager.Instance.isEasyTaskCompleted) return;
+        if (difficulty == TaskDifficulty.Medium && GameManager.Instance.isMediumTaskCompleted) return;
+        if (difficulty == TaskDifficulty.Hard && GameManager.Instance.isHardTaskCompleted) return;
+        if (difficulty == TaskDifficulty.Extreme && GameManager.Instance.isExtremeTaskCompleted) return;
+
         var profile = GameManager.Instance.playerProfile;
         if (profile.currentRestDays < 1)
         {
@@ -451,6 +482,64 @@ public class RestUIManager : MonoBehaviour
         else Debug.Log("生命体征过低，无法承受瀑布的冲击！");
     }
 
+    private void OnTempleClicked()
+    {
+        var profile = GameManager.Instance.playerProfile;
+        if (profile.currentRestDays < 1)
+        {
+            Debug.Log("天数不足，无法访问遗忘神庙！");
+            return;
+        }
+
+        if (profile.totalGold < 100)
+        {
+            Debug.Log("金币不足，无法访问遗忘神庙！");
+            return;
+        }
+
+        int returnedPoints = profile.vitality + profile.endurance + profile.baseStrength + profile.baseMentality;
+        string desc = $"遗忘神庙：洗去了凡尘的记忆。\n返还了 {returnedPoints} 点属性点！";
+
+        if (transitionUI != null)
+        {
+            transitionUI.ShowTransition(desc, () =>
+            {
+                profile.currentRestDays -= 1;
+                profile.ConsumeGold(100);
+                profile.vitality = 0;
+                profile.endurance = 0;
+                profile.baseStrength = 0;
+                profile.baseMentality = 0;
+                profile.unallocatedPoints += returnedPoints;
+
+                if (profile.currentHp > profile.GetFinalMaxLife())
+                    profile.currentHp = profile.GetFinalMaxLife();
+                if (profile.currentStamina > profile.GetFinalMaxStamina())
+                    profile.currentStamina = profile.GetFinalMaxStamina();
+
+                Debug.Log($"遗忘神庙：消耗1天，100金币。返还 {returnedPoints} 点自由属性点。");
+                RefreshPlayerStatusUI();
+            });
+        }
+        else
+        {
+            profile.currentRestDays -= 1;
+            profile.ConsumeGold(100);
+            profile.vitality = 0;
+            profile.endurance = 0;
+            profile.baseStrength = 0;
+            profile.baseMentality = 0;
+            profile.unallocatedPoints += returnedPoints;
+
+            if (profile.currentHp > profile.GetFinalMaxLife())
+                profile.currentHp = profile.GetFinalMaxLife();
+            if (profile.currentStamina > profile.GetFinalMaxStamina())
+                profile.currentStamina = profile.GetFinalMaxStamina();
+
+            RefreshPlayerStatusUI();
+        }
+    }
+
     private System.Collections.Generic.List<SkillSlot> GetUpgradableSkills(PlayerProfile profile, int levelReq)
     {
         var list = new System.Collections.Generic.List<SkillSlot>();
@@ -461,5 +550,162 @@ public class RestUIManager : MonoBehaviour
 
         list.RemoveAll(s => s == null || s.skillData == null || s.skillData.skillType == SkillType.Item || s.level != levelReq);
         return list;
+    }
+
+    private bool canHideTooltipThisFrame = false;
+
+    private void ClearAllTooltips()
+    {
+        if (easyTooltipRoot != null) { foreach (Transform child in easyTooltipRoot) Destroy(child.gameObject); }
+        if (mediumTooltipRoot != null) { foreach (Transform child in mediumTooltipRoot) Destroy(child.gameObject); }
+        if (hardTooltipRoot != null) { foreach (Transform child in hardTooltipRoot) Destroy(child.gameObject); }
+        if (extremeTooltipRoot != null) { foreach (Transform child in extremeTooltipRoot) Destroy(child.gameObject); }
+        if (tooltipRoot != null) { foreach (Transform child in tooltipRoot) Destroy(child.gameObject); }
+    }
+
+    private void Update()
+    {
+        if (rewardTooltipPanel != null && rewardTooltipPanel.activeSelf)
+        {
+            if (Input.GetMouseButtonDown(0))
+            {
+                if (canHideTooltipThisFrame)
+                {
+                    if (!IsPointerOverTooltip())
+                    {
+                        rewardTooltipPanel.SetActive(false);
+                        ClearAllTooltips();
+                        canHideTooltipThisFrame = false;
+                    }
+                }
+            }
+        }
+    }
+
+    public void RefreshTaskBoardUI()
+    {
+        if (GameManager.Instance == null) return;
+
+        SpawnTaskRewardItem(easyRewardParent, GameManager.Instance.taskEasyReward, easyTooltipRoot);
+        SpawnTaskRewardItem(mediumRewardParent, GameManager.Instance.taskMediumReward, mediumTooltipRoot);
+        SpawnTaskRewardItem(hardRewardParent, GameManager.Instance.taskHardReward, hardTooltipRoot);
+        SpawnTaskRewardItem(extremeRewardParent, GameManager.Instance.taskExtremeReward, extremeTooltipRoot);
+
+        if (taskEasyBtn) taskEasyBtn.interactable = !GameManager.Instance.isEasyTaskCompleted;
+        if (taskMediumBtn) taskMediumBtn.interactable = !GameManager.Instance.isMediumTaskCompleted;
+        if (taskHardBtn) taskHardBtn.interactable = !GameManager.Instance.isHardTaskCompleted;
+        if (taskExtremeBtn) taskExtremeBtn.interactable = !GameManager.Instance.isExtremeTaskCompleted;
+    }
+
+    private void SpawnTaskRewardItem(Transform parent, LevelExtraRewardEntry entry, Transform targetTooltipRoot)
+    {
+        if (parent == null) return;
+
+        // 清理旧内容
+        foreach (Transform child in parent)
+            Destroy(child.gameObject);
+
+        if (entry == null || rewardItemPrefab == null) return;
+
+        // 实例化并初始化
+        GameObject go = Instantiate(rewardItemPrefab, parent);
+        LevelRewardItemUI ui = go.GetComponent<LevelRewardItemUI>();
+        if (ui != null)
+            ui.Setup(entry, true, (e, b) => OnRewardItemClicked(e, targetTooltipRoot));
+    }
+
+    private void OnRewardItemClicked(LevelExtraRewardEntry entry, Transform targetTooltipRoot)
+    {
+        Transform activeRoot = targetTooltipRoot != null ? targetTooltipRoot : tooltipRoot;
+        if (entry == null || rewardTooltipPanel == null || activeRoot == null) return;
+
+        canHideTooltipThisFrame = false;
+        rewardTooltipPanel.SetActive(true);
+        StartCoroutine(EnableHideTooltipNextFrame());
+
+        ClearAllTooltips();
+
+        if (entry.rewardType == LevelExtraRewardEntry.RewardType.Equipment && entry.equipment != null)
+        {
+            if (shopEquipPrefab != null)
+            {
+                GameObject go = Instantiate(shopEquipPrefab, activeRoot);
+                EquipItemUI equipUI = go.GetComponent<EquipItemUI>();
+                if (equipUI != null)
+                {
+                    equipUI.Setup(entry.equipment, false, false, null, null);
+                    if (equipUI.selectBtn != null) equipUI.selectBtn.gameObject.SetActive(false);
+                    if (equipUI.unequipBtn != null) equipUI.unequipBtn.gameObject.SetActive(false);
+                    if (equipUI.buyBtn != null) equipUI.buyBtn.gameObject.SetActive(false);
+                    if (equipUI.ownedBadge != null) equipUI.ownedBadge.SetActive(false);
+                }
+            }
+        }
+        else if (entry.rewardType == LevelExtraRewardEntry.RewardType.Item && entry.item != null)
+        {
+            if (shopSkillPrefab != null)
+            {
+                GameObject go = Instantiate(shopSkillPrefab, activeRoot);
+                RoleSkillItemUI skillUI = go.GetComponent<RoleSkillItemUI>();
+                if (skillUI != null)
+                {
+                    SkillSlot fakeSlot = new SkillSlot { skillData = entry.item, level = 1, quantity = entry.quantity };
+                    skillUI.Setup(fakeSlot, false, false, null, null);
+                    if (skillUI.selectBtn != null) skillUI.selectBtn.gameObject.SetActive(false);
+                    if (skillUI.unequipBtn != null) skillUI.unequipBtn.gameObject.SetActive(false);
+                    if (skillUI.buyBtn != null) skillUI.buyBtn.gameObject.SetActive(false);
+                    if (skillUI.ownedBadge != null) skillUI.ownedBadge.SetActive(false);
+                }
+            }
+        }
+        else if (entry.rewardType == LevelExtraRewardEntry.RewardType.Skill && entry.skill != null)
+        {
+            if (shopSkillPrefab != null)
+            {
+                GameObject go = Instantiate(shopSkillPrefab, activeRoot);
+                RoleSkillItemUI skillUI = go.GetComponent<RoleSkillItemUI>();
+                if (skillUI != null)
+                {
+                    SkillSlot fakeSlot = new SkillSlot { skillData = entry.skill, level = entry.skillLevel, quantity = entry.quantity };
+                    skillUI.Setup(fakeSlot, false, false, null, null);
+                    if (skillUI.selectBtn != null) skillUI.selectBtn.gameObject.SetActive(false);
+                    if (skillUI.unequipBtn != null) skillUI.unequipBtn.gameObject.SetActive(false);
+                    if (skillUI.buyBtn != null) skillUI.buyBtn.gameObject.SetActive(false);
+                    if (skillUI.ownedBadge != null) skillUI.ownedBadge.SetActive(false);
+                }
+            }
+        }
+    }
+
+    private System.Collections.IEnumerator EnableHideTooltipNextFrame()
+    {
+        yield return null;
+        canHideTooltipThisFrame = true;
+    }
+
+    private bool IsPointerOverTooltip()
+    {
+        if (easyTooltipRoot != null && easyTooltipRoot.childCount > 0 && IsPointerOverObject(easyTooltipRoot.gameObject)) return true;
+        if (mediumTooltipRoot != null && mediumTooltipRoot.childCount > 0 && IsPointerOverObject(mediumTooltipRoot.gameObject)) return true;
+        if (hardTooltipRoot != null && hardTooltipRoot.childCount > 0 && IsPointerOverObject(hardTooltipRoot.gameObject)) return true;
+        if (extremeTooltipRoot != null && extremeTooltipRoot.childCount > 0 && IsPointerOverObject(extremeTooltipRoot.gameObject)) return true;
+        if (tooltipRoot != null && tooltipRoot.childCount > 0 && IsPointerOverObject(tooltipRoot.gameObject)) return true;
+        return false;
+    }
+
+    private bool IsPointerOverObject(GameObject go)
+    {
+        if (go == null) return false;
+        var ped = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+        ped.position = Input.mousePosition;
+        var results = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+        if (UnityEngine.EventSystems.EventSystem.current != null)
+            UnityEngine.EventSystems.EventSystem.current.RaycastAll(ped, results);
+        foreach (var r in results)
+        {
+            if (r.gameObject == go || r.gameObject.transform.IsChildOf(go.transform))
+                return true;
+        }
+        return false;
     }
 }

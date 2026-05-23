@@ -8539,7 +8539,7 @@ MonoBehaviour:
     - skillData: {fileID: 11400000, guid: c8c81fcc60cc9ce4694de3d313541bf2, type: 2}
       level: 1
       quantity: 0
-    - skillData: {fileID: 11400000, guid: 4597856bd55ad134da929ecf55e0d3c4, type: 2}
+    - skillData: {fileID: 0}
       level: 1
       quantity: 0
     equippedDefendSkills:
@@ -8562,7 +8562,7 @@ MonoBehaviour:
     equippedItems:
     - skillData: {fileID: 11400000, guid: daf250b8dd2f3b044bef75c6db978564, type: 2}
       level: 0
-      quantity: 1
+      quantity: 2
     storageEquipments: []
     storageSkillsAndItems: []
     hasMassageBuff: 0
@@ -8604,6 +8604,38 @@ MonoBehaviour:
     quantity: 1
   isDoingTask: 0
   currentTaskDifficulty: 0
+  taskEasyReward:
+    rewardType: 0
+    equipment: {fileID: 0}
+    item: {fileID: 0}
+    skill: {fileID: 0}
+    skillLevel: 1
+    quantity: 1
+  taskMediumReward:
+    rewardType: 0
+    equipment: {fileID: 0}
+    item: {fileID: 0}
+    skill: {fileID: 0}
+    skillLevel: 1
+    quantity: 1
+  taskHardReward:
+    rewardType: 0
+    equipment: {fileID: 0}
+    item: {fileID: 0}
+    skill: {fileID: 0}
+    skillLevel: 1
+    quantity: 1
+  taskExtremeReward:
+    rewardType: 0
+    equipment: {fileID: 0}
+    item: {fileID: 0}
+    skill: {fileID: 0}
+    skillLevel: 1
+    quantity: 1
+  isEasyTaskCompleted: 0
+  isMediumTaskCompleted: 0
+  isHardTaskCompleted: 0
+  isExtremeTaskCompleted: 0
   isReturnedFromLevelSelect: 0
   currentDojoSkills: []
   randDojoSkills: []
@@ -8885,7 +8917,7 @@ Animator:
   m_GameObject: {fileID: 1139714222}
   m_Enabled: 1
   m_Avatar: {fileID: 0}
-  m_Controller: {fileID: 9100000, guid: 9b3927e934df3244ab83488ba12acc64, type: 2}
+  m_Controller: {fileID: 9100000, guid: 8be3e744fa6f9764aa0c1f98b53ac65b, type: 2}
   m_CullingMode: 0
   m_UpdateMode: 0
   m_ApplyRootMotion: 0
@@ -12460,6 +12492,14 @@ PrefabInstance:
     - target: {fileID: 6534061881032585767, guid: 13c6ac57241713e40b832035b3d2b3ce, type: 3}
       propertyPath: m_SizeDelta.y
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6739991122980541395, guid: 13c6ac57241713e40b832035b3d2b3ce, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 18
+      objectReference: {fileID: 0}
+    - target: {fileID: 6739991122980541395, guid: 13c6ac57241713e40b832035b3d2b3ce, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 40
       objectReference: {fileID: 0}
     - target: {fileID: 6876592334791995684, guid: 13c6ac57241713e40b832035b3d2b3ce, type: 3}
       propertyPath: m_SizeDelta.x

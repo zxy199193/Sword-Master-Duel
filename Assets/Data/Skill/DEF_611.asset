@@ -13,19 +13,19 @@ MonoBehaviour:
   m_Name: DEF_611
   m_EditorClassIdentifier: 
   skillName: "\u8981\u5BB3\u9632\u5FA1"
-  description: "\u9632\u5FA1\u6548\u679C\u8F83\u5C0F\uFF0C\u5982\u679C\u6ED1\u5757\u505C\u5728\u5927\u4E8E\u7B49\u4E8ELv.3\u7684\u547D\u4E2D\u533A\u95F4\uFF0C\u9632\u5FA1\u6548\u679C\u63D0\u5347\uFF088/10/13\uFF09"
+  description: "\u9632\u5FA1\u6548\u679C\u8F83\u5C0F\uFF0C\u5982\u679C\u6ED1\u5757\u505C\u5728\u5927\u4E8E\u7B49\u4E8ELv.3\u7684\u547D\u4E2D\u533A\u95F4\uFF0C\u9632\u5FA1\u6548\u679C\u63D0\u5347\uFF084/6/9\uFF09"
   skillIcon: {fileID: 21300000, guid: 9a631880c314d1442895b51341f8d52a, type: 3}
   skillType: 1
   animationTriggerName: 
-  staminaCosts: 010000000100000000000000
+  staminaCosts: 020000000200000001000000
   basicDamages:
   - 0
   - 0
   - 0
   basicDefends:
+  - 2
   - 4
-  - 6
-  - 9
+  - 7
   hitAmends:
   - 15
   - 13
@@ -48,5 +48,5 @@ MonoBehaviour:
     - rid: 2591120559595585537
       type: {class: CriticalDefenseEffect, ns: , asm: Assembly-CSharp}
       data:
-        extraDefends: 080000000a0000000d000000
+        extraDefends: 040000000600000009000000
         minTriggerLevel: 3

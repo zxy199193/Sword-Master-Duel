@@ -12,16 +12,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8e36239bdf90eef4b9aeb698d13592be, type: 3}
   m_Name: Player
   m_EditorClassIdentifier: 
-  roleName: Dabbido
+  roleName: "\u4F60"
   roleDescription: 
   roleModel: {fileID: 0}
   animatorController: {fileID: 9100000, guid: c7585f21c8cf4694fa2ea901d88545e7, type: 2}
   maxBasicLife: 5
   maxStamina: 5
-  vitality: 1
-  endurance: 1
-  strength: 1
-  mentality: 1
+  vitality: 3
+  endurance: 3
+  strength: 3
+  mentality: 3
   staminaRecoverPerTurn: 2
   equippedWeapon: {fileID: 0}
   equippedArmor: {fileID: 0}

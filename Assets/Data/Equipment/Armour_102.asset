@@ -12,9 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b1c18f77113ee6c43b287b2cfa33d68f, type: 3}
   m_Name: Armour_102
   m_EditorClassIdentifier: 
-  equipName: "\u9053\u670D"
-  description: "\u5BF9\u65B9\u653B\u51FB\u843D\u7A7A\u65F6\u6062\u590D1\u70B9\u4F53\u529B\u503C\r"
-  icon: {fileID: -221037617, guid: afbeca0211254f34ebf4c367b23bed3d, type: 3}
+  equipName: "\u5192\u9669\u5957\u88C5"
+  description: "\u6BCF\u573A\u6218\u6597\u5F00\u59CB\u6062\u590D3\u70B9\u57FA\u7840\u751F\u547D\u503C"
+  icon: {fileID: -204820611, guid: afbeca0211254f34ebf4c367b23bed3d, type: 3}
   equipType: 1
   quality: 0
   weight: 5
@@ -26,14 +26,14 @@ MonoBehaviour:
   bonusStrength: 0
   bonusMentality: 0
   atkFactor: 0
-  durability: 5
+  durability: 8
   equipEffects:
-  - rid: 186583002561642505
+  - rid: 186583261930586113
   references:
     version: 2
     RefIds:
-    - rid: 186583002561642505
-      type: {class: GlobalBattleRules/RecoverStaminaOnEvadeEquipEffect, ns: , asm: Assembly-CSharp}
+    - rid: 186583261930586113
+      type: {class: GlobalBattleRules/RestoreHpOnBattleStartEquipEffect, ns: , asm: Assembly-CSharp}
       data:
-        triggerTiming: 4
-        recoverAmount: 1
+        triggerTiming: 0
+        restoreAmount: 3

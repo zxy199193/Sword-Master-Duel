@@ -12,12 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b1c18f77113ee6c43b287b2cfa33d68f, type: 3}
   m_Name: Armour_201
   m_EditorClassIdentifier: 
-  equipName: "\u6D6A\u5BA2\u5957\u88C5"
-  description: "\u5BF9\u65B9\u653B\u51FB\u843D\u7A7A\u65F6\u6062\u590D1\u70B9\u4F53\u529B\u503C\uFF0C\u540C\u65F6\u8FDB\u5165\u3010\u96C6\u4E2D\u3011\u72B6\u6001\uFF0C\u6301\u7EED2\u56DE\u5408\r"
-  icon: {fileID: 346488146, guid: afbeca0211254f34ebf4c367b23bed3d, type: 3}
+  equipName: "\u52C7\u8005\u5957\u88C5"
+  description: "\u6BCF\u573A\u6218\u6597\u7B2C\u4E00\u4E2A\u4F7F\u7528\u7684\u653B\u51FB\u62DB\u5F0F\u4F53\u529B\u6D88\u8017-2"
+  icon: {fileID: 1694834608, guid: afbeca0211254f34ebf4c367b23bed3d, type: 3}
   equipType: 1
   quality: 1
-  weight: 8
+  weight: 10
   price: 60
   bonusLife: 0
   bonusStamina: 0
@@ -26,21 +26,14 @@ MonoBehaviour:
   bonusStrength: 0
   bonusMentality: 0
   atkFactor: 0
-  durability: 12
+  durability: 18
   equipEffects:
-  - rid: 186583002561642506
-  - rid: 186583002561642507
+  - rid: 186583261930586114
   references:
     version: 2
     RefIds:
-    - rid: 186583002561642506
-      type: {class: GlobalBattleRules/RecoverStaminaOnEvadeEquipEffect, ns: , asm: Assembly-CSharp}
+    - rid: 186583261930586114
+      type: {class: GlobalBattleRules/FirstAttackSkillCostReductionEquipEffect, ns: , asm: Assembly-CSharp}
       data:
-        triggerTiming: 4
-        recoverAmount: 1
-    - rid: 186583002561642507
-      type: {class: GlobalBattleRules/ApplyStatusOnEvadeEquipEffect, ns: , asm: Assembly-CSharp}
-      data:
-        triggerTiming: 4
-        statusType: 1
-        duration: 2
+        triggerTiming: 0
+        costReduction: 2

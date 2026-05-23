@@ -18,10 +18,10 @@ MonoBehaviour:
   animatorController: {fileID: 9100000, guid: a4a759a93f25652418484bfa9bb006fa, type: 2}
   maxBasicLife: 5
   maxStamina: 5
-  vitality: 6
-  endurance: 6
-  strength: 8
-  mentality: 20
+  vitality: 9
+  endurance: 9
+  strength: 9
+  mentality: 18
   staminaRecoverPerTurn: 2
   equippedWeapon: {fileID: 11400000, guid: 7c82af4ac0bcc46499bcd8d6ca318685, type: 2}
   equippedArmor: {fileID: 11400000, guid: f30acaabf5db4bf4abee9cfba545c88c, type: 2}
@@ -43,22 +43,22 @@ MonoBehaviour:
       skillData: {fileID: 11400000, guid: 56110b0a913fda24a9abb3f143d74b8e, type: 2}
       level: 2
       quantity: 0
-    phaseWeights: 0a000000ffffffffffffffffffffffff
+    phaseWeights: 14000000ffffffffffffffffffffffff
   - skillSlot:
       skillData: {fileID: 11400000, guid: 5ac0a60a5cdb50544bd2cc6d2173cdb6, type: 2}
       level: 2
-      quantity: 20
-    phaseWeights: 0a000000ffffffffffffffffffffffff
+      quantity: 0
+    phaseWeights: 14000000ffffffffffffffffffffffff
   - skillSlot:
       skillData: {fileID: 11400000, guid: 8046ae447ea2a124abc8447e31372e38, type: 2}
       level: 2
       quantity: 0
-    phaseWeights: 0a000000ffffffffffffffffffffffff
+    phaseWeights: 14000000ffffffffffffffffffffffff
   - skillSlot:
       skillData: {fileID: 11400000, guid: 80d288ecacf6be647b32fe2b9b5da4b8, type: 2}
       level: 2
       quantity: 0
-    phaseWeights: 0a000000ffffffffffffffffffffffff
+    phaseWeights: 14000000ffffffffffffffffffffffff
   - skillSlot:
       skillData: {fileID: 11400000, guid: 309fbf6a33108a940a6a8b1fe7845098, type: 2}
       level: 0
@@ -68,19 +68,19 @@ MonoBehaviour:
       skillData: {fileID: 11400000, guid: c22af5460d2101f4d922e5f7fe0642fd, type: 2}
       level: 0
       quantity: 4
-    phaseWeights: 0a000000ffffffffffffffffffffffff
+    phaseWeights: 14000000ffffffffffffffffffffffff
   - skillSlot:
       skillData: {fileID: 11400000, guid: c3b1a4ffab296d242a24a9456d1a781d, type: 2}
       level: 0
       quantity: 4
-    phaseWeights: 0a000000ffffffffffffffffffffffff
+    phaseWeights: 14000000ffffffffffffffffffffffff
   - skillSlot:
       skillData: {fileID: 11400000, guid: 590d0c02ae448ff4095ea9b1192253e6, type: 2}
       level: 0
       quantity: 4
-    phaseWeights: 0a000000ffffffffffffffffffffffff
+    phaseWeights: 14000000ffffffffffffffffffffffff
   subSkillProbabilities:
-  - 0.5
+  - 0.7
   - -1
   - -1
   - -1

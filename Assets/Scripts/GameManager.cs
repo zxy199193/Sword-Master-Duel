@@ -322,6 +322,14 @@ public class GameManager : MonoBehaviour
     [Header("任务系统 (Task System)")]
     [HideInInspector] public bool isDoingTask = false;
     [HideInInspector] public TaskDifficulty currentTaskDifficulty;
+    [HideInInspector] public LevelExtraRewardEntry taskEasyReward;
+    [HideInInspector] public LevelExtraRewardEntry taskMediumReward;
+    [HideInInspector] public LevelExtraRewardEntry taskHardReward;
+    [HideInInspector] public LevelExtraRewardEntry taskExtremeReward;
+    [HideInInspector] public bool isEasyTaskCompleted = false;
+    [HideInInspector] public bool isMediumTaskCompleted = false;
+    [HideInInspector] public bool isHardTaskCompleted = false;
+    [HideInInspector] public bool isExtremeTaskCompleted = false;
 
     /// <summary>
     /// 玩家从关卡选择界面返回休息场景时为 true，
@@ -440,7 +448,7 @@ public class GameManager : MonoBehaviour
 
         playerProfile.level = 1;
         playerProfile.currentExp = 0;
-        playerProfile.unallocatedPoints = 4;
+        playerProfile.unallocatedPoints = 0;
         playerProfile.totalGold = 0;
 
         if (playerProfile.playerRoleAsset != null)
@@ -469,9 +477,14 @@ public class GameManager : MonoBehaviour
 
         currentMainLevelIndex = 0;
         currentNodeIndex = 0;
+        isEasyTaskCompleted = false;
+        isMediumTaskCompleted = false;
+        isHardTaskCompleted = false;
+        isExtremeTaskCompleted = false;
 
         RollEnemiesForCurrentLevel();
         RefreshShopAndDojo();
+        RollTaskRewards();
         EnterLevelNodeUI();
     }
 
@@ -488,6 +501,10 @@ public class GameManager : MonoBehaviour
     {
         currentMainLevelIndex++;
         currentNodeIndex = 0;
+        isEasyTaskCompleted = false;
+        isMediumTaskCompleted = false;
+        isHardTaskCompleted = false;
+        isExtremeTaskCompleted = false;
 
         if (currentMainLevelIndex >= allLevels.Count) return;
 
@@ -654,6 +671,11 @@ public class GameManager : MonoBehaviour
         {
             SavePlayerBattleState();
             
+            if (currentTaskDifficulty == TaskDifficulty.Easy) isEasyTaskCompleted = true;
+            else if (currentTaskDifficulty == TaskDifficulty.Medium) isMediumTaskCompleted = true;
+            else if (currentTaskDifficulty == TaskDifficulty.Hard) isHardTaskCompleted = true;
+            else if (currentTaskDifficulty == TaskDifficulty.Extreme) isExtremeTaskCompleted = true;
+            
             // 任务战斗结束自动恢复护甲耐久（额外生命值）
             playerProfile.currentExtraLife = playerProfile.equippedArmor != null ? playerProfile.equippedArmor.durability : 0;
             
@@ -664,34 +686,19 @@ public class GameManager : MonoBehaviour
             playerProfile.totalGold += config.goldReward;
             playerProfile.AddExp(config.expReward);
 
-            // 抽取随机奖励
+            // 抽取随机奖励（已预先确定并存储在 GameManager 中）
             LevelExtraRewardEntry extra = null;
-            if (config.rewardPool != null && config.rewardPool.Count > 0)
+            if (currentTaskDifficulty == TaskDifficulty.Easy) { extra = taskEasyReward; taskEasyReward = null; }
+            else if (currentTaskDifficulty == TaskDifficulty.Medium) { extra = taskMediumReward; taskMediumReward = null; }
+            else if (currentTaskDifficulty == TaskDifficulty.Hard) { extra = taskHardReward; taskHardReward = null; }
+            else if (currentTaskDifficulty == TaskDifficulty.Extreme) { extra = taskExtremeReward; taskExtremeReward = null; }
+
+            if (extra != null)
             {
-                // 过滤已拥有的技能与装备
-                List<LevelExtraRewardEntry> validPool = new List<LevelExtraRewardEntry>();
-                foreach (var entry in config.rewardPool)
-                {
-                    if (entry == null) continue;
-                    if (entry.rewardType == LevelExtraRewardEntry.RewardType.Skill && entry.skill != null)
-                    {
-                        if (playerProfile.HasSkill(entry.skill)) continue;
-                    }
-                    if (entry.rewardType == LevelExtraRewardEntry.RewardType.Equipment && entry.equipment != null)
-                    {
-                        if (playerProfile.HasEquipment(entry.equipment)) continue;
-                    }
-                    validPool.Add(entry);
-                }
-
-                if (validPool.Count == 0)
-                {
-                    validPool = new List<LevelExtraRewardEntry>(config.rewardPool);
-                }
-
-                extra = validPool[Random.Range(0, validPool.Count)];
                 AwardLevelReward(extra);
             }
+
+            SaveGame();
 
             if (battleResultUI != null)
             {
@@ -709,6 +716,7 @@ public class GameManager : MonoBehaviour
             playerProfile.currentStamina = 0;
             playerProfile.currentExtraLife = playerProfile.equippedArmor != null ? playerProfile.equippedArmor.durability : 0;
             Debug.Log("任务失败：玩家重伤返回休息区。");
+            SaveGame();
             EnterRestUI();
         }
     }
@@ -726,6 +734,18 @@ public class GameManager : MonoBehaviour
             currentGroupB = new List<RoleData>();
             currentLevelEnemies = new List<RoleData>();
             return;
+        }
+
+        if (allLevels == null || allLevels.Count == 0)
+        {
+            Debug.LogError("[GameManager] allLevels is null or empty!");
+            return;
+        }
+
+        if (currentMainLevelIndex < 0 || currentMainLevelIndex >= allLevels.Count)
+        {
+            Debug.LogError($"[GameManager] currentMainLevelIndex {currentMainLevelIndex} is out of bounds (allLevels count: {allLevels.Count}). clamping to last level.");
+            currentMainLevelIndex = Mathf.Clamp(currentMainLevelIndex, 0, allLevels.Count - 1);
         }
 
         LevelData currentLevel = allLevels[currentMainLevelIndex];
@@ -826,6 +846,51 @@ public class GameManager : MonoBehaviour
 
         Debug.Log($"<color=orange>[奖励抽签] A组额外奖励: {currentGroupAExtraReward?.GetDisplayName() ?? "无"}</color>");
         Debug.Log($"<color=cyan>[奖励抽签] B组额外奖励: {currentGroupBExtraReward?.GetDisplayName() ?? "无"}</color>");
+    }
+
+    public void RollTaskRewards()
+    {
+        if (taskDatabase == null) 
+        { 
+            Debug.LogError("TaskDatabase is null, cannot roll task rewards!"); 
+            return; 
+        }
+
+        taskEasyReward = RollSingleTaskReward(TaskDifficulty.Easy);
+        taskMediumReward = RollSingleTaskReward(TaskDifficulty.Medium);
+        taskHardReward = RollSingleTaskReward(TaskDifficulty.Hard);
+        taskExtremeReward = RollSingleTaskReward(TaskDifficulty.Extreme);
+
+        Debug.Log($"[任务奖励刷新] 简单:{taskEasyReward?.GetDisplayName() ?? "无"}, 中等:{taskMediumReward?.GetDisplayName() ?? "无"}, 困难:{taskHardReward?.GetDisplayName() ?? "无"}, 极难:{taskExtremeReward?.GetDisplayName() ?? "无"}");
+    }
+
+    private LevelExtraRewardEntry RollSingleTaskReward(TaskDifficulty difficulty)
+    {
+        var config = taskDatabase.GetConfig(difficulty);
+        if (config == null || config.rewardPool == null || config.rewardPool.Count == 0) return null;
+
+        // 过滤已拥有的技能与装备 (去重)
+        List<LevelExtraRewardEntry> validPool = new List<LevelExtraRewardEntry>();
+        foreach (var entry in config.rewardPool)
+        {
+            if (entry == null) continue;
+            if (entry.rewardType == LevelExtraRewardEntry.RewardType.Skill && entry.skill != null)
+            {
+                if (playerProfile.HasSkill(entry.skill)) continue;
+            }
+            if (entry.rewardType == LevelExtraRewardEntry.RewardType.Equipment && entry.equipment != null)
+            {
+                if (playerProfile.HasEquipment(entry.equipment)) continue;
+            }
+            validPool.Add(entry);
+        }
+
+        if (validPool.Count == 0)
+        {
+            validPool = new List<LevelExtraRewardEntry>(config.rewardPool);
+        }
+
+        return validPool[Random.Range(0, validPool.Count)];
     }
 
     private void RefreshShopAndDojo()
@@ -984,6 +1049,20 @@ public class GameManager : MonoBehaviour
 
     private void EnterLevelNodeUI()
     {
+        if (allLevels == null || allLevels.Count == 0)
+        {
+            Debug.LogError("[GameManager] allLevels is null or empty!");
+            ReturnToMainMenu();
+            return;
+        }
+
+        if (currentMainLevelIndex < 0 || currentMainLevelIndex >= allLevels.Count)
+        {
+            Debug.LogError($"[GameManager] currentMainLevelIndex {currentMainLevelIndex} is out of bounds! allLevels count is {allLevels.Count}. returning to main menu.");
+            ReturnToMainMenu();
+            return;
+        }
+
         if (currentGroupA == null || currentGroupA.Count == 0) RollEnemiesForCurrentLevel();
 
         battleManager.gameObject.SetActive(false);
@@ -994,6 +1073,20 @@ public class GameManager : MonoBehaviour
 
     private void EndCurrentLevelGroup()
     {
+        if (allLevels == null || allLevels.Count == 0)
+        {
+            Debug.LogError("[GameManager] allLevels is null or empty!");
+            ReturnToMainMenu();
+            return;
+        }
+
+        if (currentMainLevelIndex < 0 || currentMainLevelIndex >= allLevels.Count)
+        {
+            Debug.LogError($"[GameManager] currentMainLevelIndex {currentMainLevelIndex} is out of bounds in EndCurrentLevelGroup! Returning to main menu.");
+            ReturnToMainMenu();
+            return;
+        }
+
         LevelData currentLevel = allLevels[currentMainLevelIndex];
         string groupLabel = selectedGroupIsA ? "A" : "B";
 
@@ -1049,6 +1142,10 @@ public class GameManager : MonoBehaviour
         // 推进大关卡索引
         currentMainLevelIndex++;
         currentNodeIndex = 0;
+        isEasyTaskCompleted = false;
+        isMediumTaskCompleted = false;
+        isHardTaskCompleted = false;
+        isExtremeTaskCompleted = false;
 
         if (currentMainLevelIndex >= allLevels.Count)
         {
@@ -1092,6 +1189,7 @@ public class GameManager : MonoBehaviour
 
         RollEnemiesForCurrentLevel();
         RefreshShopAndDojo();
+        RollTaskRewards();
 
         // 此时通关并准备好下一关环境，立刻存档！
         SaveGame();
@@ -1127,6 +1225,20 @@ public class GameManager : MonoBehaviour
     /// </summary>
     public void ReturnToLevelUIFromRest()
     {
+        if (allLevels == null || allLevels.Count == 0)
+        {
+            Debug.LogError("[GameManager] allLevels is null or empty!");
+            ReturnToMainMenu();
+            return;
+        }
+
+        if (currentMainLevelIndex < 0 || currentMainLevelIndex >= allLevels.Count)
+        {
+            Debug.LogError($"[GameManager] currentMainLevelIndex {currentMainLevelIndex} is out of bounds in ReturnToLevelUIFromRest! Returning to main menu.");
+            ReturnToMainMenu();
+            return;
+        }
+
         isReturnedFromLevelSelect = false;
         battleManager.gameObject.SetActive(false);
         LevelData currentLevel = allLevels[currentMainLevelIndex];
@@ -1600,6 +1712,14 @@ public class GameManager : MonoBehaviour
         }
         data.currentGroupAExtraReward = ToSaveData(currentGroupAExtraReward);
         data.currentGroupBExtraReward = ToSaveData(currentGroupBExtraReward);
+        data.taskEasyReward = ToSaveData(taskEasyReward);
+        data.taskMediumReward = ToSaveData(taskMediumReward);
+        data.taskHardReward = ToSaveData(taskHardReward);
+        data.taskExtremeReward = ToSaveData(taskExtremeReward);
+        data.isEasyTaskCompleted = isEasyTaskCompleted;
+        data.isMediumTaskCompleted = isMediumTaskCompleted;
+        data.isHardTaskCompleted = isHardTaskCompleted;
+        data.isExtremeTaskCompleted = isExtremeTaskCompleted;
 
         if (currentDojoSkills != null)
         {
@@ -1666,6 +1786,14 @@ public class GameManager : MonoBehaviour
         SaveData data = JsonUtility.FromJson<SaveData>(json);
 
         currentMainLevelIndex = data.currentMainLevelIndex;
+        if (allLevels != null && allLevels.Count > 0)
+        {
+            if (currentMainLevelIndex < 0 || currentMainLevelIndex >= allLevels.Count)
+            {
+                Debug.LogWarning($"[GameManager] loaded currentMainLevelIndex {currentMainLevelIndex} is out of bounds (allLevels count: {allLevels.Count}). Resetting to 0.");
+                currentMainLevelIndex = 0;
+            }
+        }
         currentNodeIndex = data.currentNodeIndex;
         isReturnedFromLevelSelect = data.isReturnedFromLevelSelect;
 
@@ -1747,6 +1875,21 @@ public class GameManager : MonoBehaviour
 
         currentGroupAExtraReward = FromSaveData(data.currentGroupAExtraReward);
         currentGroupBExtraReward = FromSaveData(data.currentGroupBExtraReward);
+        taskEasyReward = FromSaveData(data.taskEasyReward);
+        taskMediumReward = FromSaveData(data.taskMediumReward);
+        taskHardReward = FromSaveData(data.taskHardReward);
+        taskExtremeReward = FromSaveData(data.taskExtremeReward);
+        isEasyTaskCompleted = data.isEasyTaskCompleted;
+        isMediumTaskCompleted = data.isMediumTaskCompleted;
+        isHardTaskCompleted = data.isHardTaskCompleted;
+        isExtremeTaskCompleted = data.isExtremeTaskCompleted;
+
+        // 如果旧存档没有任务奖励，防空自动生成
+        if (taskEasyReward == null && taskMediumReward == null && taskHardReward == null && taskExtremeReward == null)
+        {
+            RollTaskRewards();
+            SaveGame();
+        }
 
         currentDojoSkills.Clear();
         foreach (var name in data.currentDojoSkillsNames)
@@ -1833,6 +1976,7 @@ public class GameManager : MonoBehaviour
     public void ClearSave()
     {
         PlayerPrefs.DeleteKey("SwordMasterDuel_SaveData");
+        PlayerPrefs.DeleteKey("FirstTimeBattleTutorialShown");
         PlayerPrefs.Save();
     }
 
@@ -1869,6 +2013,7 @@ public class GameManager : MonoBehaviour
     public static void ClearSaveDataMenu()
     {
         PlayerPrefs.DeleteKey("SwordMasterDuel_SaveData");
+        PlayerPrefs.DeleteKey("FirstTimeBattleTutorialShown");
         PlayerPrefs.Save();
         Debug.Log("<color=red>[Editor] Save data cleared successfully!</color>");
     }
@@ -1937,6 +2082,14 @@ public class SaveData
     public List<string> currentGroupBNames = new List<string>();
     public LevelExtraRewardSaveData currentGroupAExtraReward;
     public LevelExtraRewardSaveData currentGroupBExtraReward;
+    public LevelExtraRewardSaveData taskEasyReward;
+    public LevelExtraRewardSaveData taskMediumReward;
+    public LevelExtraRewardSaveData taskHardReward;
+    public LevelExtraRewardSaveData taskExtremeReward;
+    public bool isEasyTaskCompleted;
+    public bool isMediumTaskCompleted;
+    public bool isHardTaskCompleted;
+    public bool isExtremeTaskCompleted;
 
     public List<string> currentDojoSkillsNames = new List<string>();
     public List<string> randDojoSkillsNames = new List<string>();

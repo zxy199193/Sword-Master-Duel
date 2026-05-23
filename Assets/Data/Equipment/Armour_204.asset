@@ -12,12 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b1c18f77113ee6c43b287b2cfa33d68f, type: 3}
   m_Name: Armour_204
   m_EditorClassIdentifier: 
-  equipName: "\u5FCD\u8005\u5957\u88C5"
-  description: "\u9053\u5177\u643A\u5E26\u6570\u91CF\u4E0A\u9650+2\uFF0C\u9053\u5177\u9020\u6210\u7684\u4F24\u5BB3+5"
-  icon: {fileID: 1871680198, guid: afbeca0211254f34ebf4c367b23bed3d, type: 3}
+  equipName: "\u91CE\u517D\u76AE\u8349"
+  description: "\u6BCF\u573A\u6218\u6597\u5F00\u59CB\u7ED9\u81EA\u8EAB\u9644\u52A03\u56DE\u5408\u3010\u4EA2\u594B\u3011\u72B6\u6001"
+  icon: {fileID: 1996007454, guid: afbeca0211254f34ebf4c367b23bed3d, type: 3}
   equipType: 1
   quality: 1
-  weight: 8
+  weight: 10
   price: 60
   bonusLife: 0
   bonusStamina: 0
@@ -26,20 +26,16 @@ MonoBehaviour:
   bonusStrength: 0
   bonusMentality: 0
   atkFactor: 0
-  durability: 16
+  durability: 14
   equipEffects:
-  - rid: 186583002561642520
-  - rid: 186583124293976068
+  - rid: 186583002561642509
   references:
     version: 2
     RefIds:
-    - rid: 186583002561642520
-      type: {class: GlobalBattleRules/ItemCapacityEquipEffect, ns: , asm: Assembly-CSharp}
+    - rid: 186583002561642509
+      type: {class: GlobalBattleRules/ApplyStatusEquipEffect, ns: , asm: Assembly-CSharp}
       data:
         triggerTiming: 0
-        extraCapacity: 2
-    - rid: 186583124293976068
-      type: {class: GlobalBattleRules/ItemDamageBoostEquipEffect, ns: , asm: Assembly-CSharp}
-      data:
-        triggerTiming: 0
-        damageBoost: 5
+        statusType: 6
+        duration: 3
+        applyToSelf: 1

@@ -15,6 +15,11 @@ public class BattleManager : MonoBehaviour
     public RoleInfoUI playerInfoUI;
     public RoleInfoUI enemyInfoUI;
 
+    [Header("Battle Tutorial Panel (New)")]
+    public GameObject battleTutorialPanel;
+    public UnityEngine.UI.Button closeTutorialBtn;
+    public UnityEngine.UI.Button openTutorialBtn;
+
     [Header("End Game Popups")]
     public GameObject gameVictoryPanel;
     public GameObject gameDefeatPanel;
@@ -27,6 +32,11 @@ public class BattleManager : MonoBehaviour
             victoryMainMenuBtn.onClick.AddListener(OnEndGameReturnToMainMenu);
         if (defeatMainMenuBtn != null)
             defeatMainMenuBtn.onClick.AddListener(OnEndGameReturnToMainMenu);
+
+        if (closeTutorialBtn != null)
+            closeTutorialBtn.onClick.AddListener(CloseTutorialPanel);
+        if (openTutorialBtn != null)
+            openTutorialBtn.onClick.AddListener(OpenTutorialPanel);
     }
 
     private void OnEndGameReturnToMainMenu()
@@ -259,15 +269,37 @@ public class BattleManager : MonoBehaviour
         {
             int cost = isAutoCast ? 0 : (isBothDefensive ? 0 : GetActualSkillCost(playerEntity, currentPlayerSkill, currentPlayerSubSkill));
             playerEntity.ConsumeStamina(cost);
+            if (currentPlayerSkill.skillData.skillType == SkillType.Attack)
+            {
+                playerEntity.hasUsedAttackSkillInThisBattle = true;
+            }
         }
-        if (currentPlayerSubSkill != null) playerEntity.ConsumeStamina(GetActualSkillCost(playerEntity, currentPlayerSubSkill));
+        if (currentPlayerSubSkill != null) 
+        {
+            playerEntity.ConsumeStamina(GetActualSkillCost(playerEntity, currentPlayerSubSkill));
+            if (currentPlayerSubSkill.skillData.skillType == SkillType.Attack)
+            {
+                playerEntity.hasUsedAttackSkillInThisBattle = true;
+            }
+        }
 
         if (currentEnemySkill != null) 
         {
             int cost = isBothDefensive ? 0 : GetActualSkillCost(enemyEntity, currentEnemySkill, currentEnemySubSkill);
             enemyEntity.ConsumeStamina(cost);
+            if (currentEnemySkill.skillData.skillType == SkillType.Attack)
+            {
+                enemyEntity.hasUsedAttackSkillInThisBattle = true;
+            }
         }
-        if (currentEnemySubSkill != null) enemyEntity.ConsumeStamina(GetActualSkillCost(enemyEntity, currentEnemySubSkill));
+        if (currentEnemySubSkill != null) 
+        {
+            enemyEntity.ConsumeStamina(GetActualSkillCost(enemyEntity, currentEnemySubSkill));
+            if (currentEnemySubSkill.skillData.skillType == SkillType.Attack)
+            {
+                enemyEntity.hasUsedAttackSkillInThisBattle = true;
+            }
+        }
         // ==========================================
         // 钉刺的动作惩罚检测
         // ==========================================
@@ -608,6 +640,12 @@ public class BattleManager : MonoBehaviour
             cost = Mathf.Max(0, cost - reduceCostEff.costReduction);
         }
 
+        // 装备效果：每场战斗第一个使用的攻击招式体力消耗 - 2
+        if (slot.skillData.skillType == SkillType.Attack && !entity.hasUsedAttackSkillInThisBattle && entity.HasEquipEffect<GlobalBattleRules.FirstAttackSkillCostReductionEquipEffect>(out var firstAttackEff))
+        {
+            cost = Mathf.Max(0, cost - firstAttackEff.costReduction);
+        }
+
         // 负重效果：仅对攻击/闪避招式生效，防御招式不受负重影响（仅玩家）
         var skillType = slot.skillData.skillType;
         bool isMainSkillType = (skillType == SkillType.Attack || skillType == SkillType.Dodge);
@@ -884,6 +922,7 @@ public class BattleManager : MonoBehaviour
         enemyEntity.Initialize(enemyData, false);
         playerInfoUI.BindEntity(playerEntity);
         enemyInfoUI.BindEntity(enemyEntity);
+        CheckFirstTimeBattleTutorial();
         ChangeState(new BattleInitState(this));
     }
 
@@ -943,5 +982,38 @@ public class BattleManager : MonoBehaviour
         }
 
         return totalBonus;
+    }
+
+    private void CloseTutorialPanel()
+    {
+        if (battleTutorialPanel != null)
+        {
+            battleTutorialPanel.SetActive(false);
+        }
+        PlayerPrefs.SetInt("FirstTimeBattleTutorialShown", 1);
+        PlayerPrefs.Save();
+    }
+
+    private void OpenTutorialPanel()
+    {
+        if (battleTutorialPanel != null)
+        {
+            battleTutorialPanel.SetActive(true);
+        }
+    }
+
+    private void CheckFirstTimeBattleTutorial()
+    {
+        if (PlayerPrefs.GetInt("FirstTimeBattleTutorialShown", 0) == 0)
+        {
+            OpenTutorialPanel();
+        }
+        else
+        {
+            if (battleTutorialPanel != null)
+            {
+                battleTutorialPanel.SetActive(false);
+            }
+        }
     }
 }

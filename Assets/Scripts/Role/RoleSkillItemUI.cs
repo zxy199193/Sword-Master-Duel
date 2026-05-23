@@ -88,6 +88,7 @@ public class RoleSkillItemUI : MonoBehaviour
                 selectBtn.onClick.AddListener(() => onSelect?.Invoke(skillSlot));
             }
         }
+        ForceRebuildLayouts();
     }
 
     /// <summary>商店界面使用</summary>
@@ -121,6 +122,7 @@ public class RoleSkillItemUI : MonoBehaviour
                 buyBtn.onClick.AddListener(() => onBuy?.Invoke(skillSlot));
             }
         }
+        ForceRebuildLayouts();
     }
 
     // ==========================================
@@ -239,37 +241,43 @@ public class RoleSkillItemUI : MonoBehaviour
 
     private void UpdateStaminaDisplay(int staminaCost)
     {
-        if (staminaIconPrefab == null || staminaIconsContainer == null)
+        if (staminaIconsContainer != null)
         {
-            if (noStaminaCostNode != null) noStaminaCostNode.SetActive(false);
-            if (staminaPureText != null) staminaPureText.gameObject.SetActive(true);
-            SetNodeText(staminaPureNode, staminaPureText, staminaCost.ToString());
-            return;
-        }
-
-        // 清理旧图标
-        foreach (Transform child in staminaIconsContainer)
-        {
-            Destroy(child.gameObject);
+            foreach (Transform child in staminaIconsContainer)
+            {
+                Destroy(child.gameObject);
+            }
         }
 
         if (staminaCost > 0)
         {
             if (staminaPureNode != null) staminaPureNode.SetActive(true);
-            if (staminaIconsContainer != null) staminaIconsContainer.gameObject.SetActive(true);
             if (noStaminaCostNode != null) noStaminaCostNode.SetActive(false);
-            if (staminaPureText != null) staminaPureText.gameObject.SetActive(false);
 
-            for (int i = 0; i < staminaCost; i++)
+            if (staminaIconPrefab != null && staminaIconsContainer != null)
             {
-                Instantiate(staminaIconPrefab, staminaIconsContainer);
+                staminaIconsContainer.gameObject.SetActive(true);
+                if (staminaPureText != null) staminaPureText.gameObject.SetActive(false);
+                for (int i = 0; i < staminaCost; i++)
+                {
+                    Instantiate(staminaIconPrefab, staminaIconsContainer);
+                }
+            }
+            else
+            {
+                if (staminaIconsContainer != null) staminaIconsContainer.gameObject.SetActive(false);
+                if (staminaPureText != null)
+                {
+                    staminaPureText.gameObject.SetActive(true);
+                    staminaPureText.text = staminaCost.ToString();
+                }
             }
         }
         else
         {
             if (staminaPureNode != null) staminaPureNode.SetActive(true);
             if (staminaIconsContainer != null) staminaIconsContainer.gameObject.SetActive(false);
-            
+
             if (noStaminaCostNode != null)
             {
                 noStaminaCostNode.SetActive(true);
@@ -318,6 +326,36 @@ public class RoleSkillItemUI : MonoBehaviour
 
             Image img = go.GetComponent<Image>();
             if (img != null) img.color = GlobalBattleRules.GetSectionColor(section.level);
+        }
+    }
+
+    private void ForceRebuildLayouts()
+    {
+        LayoutGroup[] childLayouts = GetComponentsInChildren<LayoutGroup>(true);
+        for (int i = childLayouts.Length - 1; i >= 0; i--)
+        {
+            if (childLayouts[i] != null)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(childLayouts[i].GetComponent<RectTransform>());
+            }
+        }
+        RectTransform rect = GetComponent<RectTransform>();
+        if (rect != null)
+        {
+            LayoutRebuilder.ForceRebuildLayoutImmediate(rect);
+        }
+        if (transform.parent != null)
+        {
+            RectTransform parentRect = transform.parent.GetComponent<RectTransform>();
+            if (parentRect != null)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(parentRect);
+                LayoutGroup parentLayout = transform.parent.GetComponent<LayoutGroup>();
+                if (parentLayout != null)
+                {
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(parentRect);
+                }
+            }
         }
     }
 }

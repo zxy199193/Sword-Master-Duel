@@ -18,9 +18,9 @@ MonoBehaviour:
   animatorController: {fileID: 9100000, guid: 5c243234bcb759a42adb69ed31e2c149, type: 2}
   maxBasicLife: 5
   maxStamina: 5
-  vitality: 18
-  endurance: 8
-  strength: 14
+  vitality: 20
+  endurance: 9
+  strength: 16
   mentality: 0
   staminaRecoverPerTurn: 2
   equippedWeapon: {fileID: 11400000, guid: d245855d05dd31b4ab8e7f69c2edd8f7, type: 2}
@@ -50,7 +50,7 @@ MonoBehaviour:
       quantity: 0
     phaseWeights: 0a000000ffffffffffffffffffffffff
   subSkillProbabilities:
-  - 0.5
+  - 0.3
   - -1
   - -1
   - -1

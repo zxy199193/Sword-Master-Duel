@@ -18,10 +18,10 @@ MonoBehaviour:
   animatorController: {fileID: 9100000, guid: c23bd96c9a0e6924cb0e38b9a4f153fb, type: 2}
   maxBasicLife: 5
   maxStamina: 8
-  vitality: 8
-  endurance: 8
+  vitality: 12
+  endurance: 12
   strength: 16
-  mentality: 18
+  mentality: 20
   staminaRecoverPerTurn: 2
   equippedWeapon: {fileID: 11400000, guid: 95aa327f09142614583e81f13efddeb6, type: 2}
   equippedArmor: {fileID: 11400000, guid: 42063fb064d92fa428dd29ab7b629e7c, type: 2}
@@ -33,12 +33,12 @@ MonoBehaviour:
       skillData: {fileID: 11400000, guid: ba0ab34439291a24a9994854eea2a9a2, type: 2}
       level: 3
       quantity: 0
-    phaseWeights: 0f000000ffffffffffffffffffffffff
+    phaseWeights: 0a00000014000000ffffffffffffffff
   - skillSlot:
       skillData: {fileID: 11400000, guid: 4b2b6ddb99af39e4b84b08568c55024a, type: 2}
       level: 3
       quantity: 0
-    phaseWeights: 0f000000ffffffffffffffffffffffff
+    phaseWeights: 0a00000014000000ffffffffffffffff
   - skillSlot:
       skillData: {fileID: 11400000, guid: d29c4ab77970f444c923287ce35543f4, type: 2}
       level: 2
@@ -48,17 +48,17 @@ MonoBehaviour:
       skillData: {fileID: 11400000, guid: 56110b0a913fda24a9abb3f143d74b8e, type: 2}
       level: 3
       quantity: 0
-    phaseWeights: 0a000000ffffffffffffffffffffffff
+    phaseWeights: 140000000a000000ffffffffffffffff
   - skillSlot:
       skillData: {fileID: 11400000, guid: de8521a258b7e074a84426d9b4dd82d2, type: 2}
       level: 3
       quantity: 0
-    phaseWeights: 0a000000ffffffffffffffffffffffff
+    phaseWeights: 140000000a000000ffffffffffffffff
   - skillSlot:
       skillData: {fileID: 11400000, guid: 09b0744b4ae21884b8b6067526e9da6c, type: 2}
       level: 3
       quantity: 0
-    phaseWeights: 0a000000ffffffffffffffffffffffff
+    phaseWeights: 140000000a000000ffffffffffffffff
   - skillSlot:
       skillData: {fileID: 11400000, guid: a6aa81dd379a97e4dbaa81639de62279, type: 2}
       level: 3
@@ -75,7 +75,7 @@ MonoBehaviour:
       quantity: 0
     phaseWeights: 0a000000ffffffffffffffffffffffff
   subSkillProbabilities:
-  - 0.5
+  - 0.7
   - -1
   - -1
   - -1

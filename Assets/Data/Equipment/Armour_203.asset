@@ -12,12 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b1c18f77113ee6c43b287b2cfa33d68f, type: 3}
   m_Name: Armour_203
   m_EditorClassIdentifier: 
-  equipName: "\u91CE\u517D\u76AE\u8349"
-  description: "\u6BCF\u573A\u6218\u6597\u5F00\u59CB\u7ED9\u81EA\u8EAB\u9644\u52A03\u56DE\u5408\u3010\u4EA2\u594B\u3011\u72B6\u6001"
-  icon: {fileID: 1996007454, guid: afbeca0211254f34ebf4c367b23bed3d, type: 3}
+  equipName: "\u9501\u5B50\u7532"
+  description: "\u547D\u4E2D\u533A\u95F4\u7B49\u7EA7=1\u65F6\uFF0C\u5BF9\u65B9\u62DB\u5F0F\u4F24\u5BB3-3"
+  icon: {fileID: 1615151812, guid: afbeca0211254f34ebf4c367b23bed3d, type: 3}
   equipType: 1
   quality: 1
-  weight: 10
+  weight: 14
   price: 60
   bonusLife: 0
   bonusStamina: 0
@@ -26,16 +26,16 @@ MonoBehaviour:
   bonusStrength: 0
   bonusMentality: 0
   atkFactor: 0
-  durability: 14
+  durability: 24
   equipEffects:
-  - rid: 186583002561642509
+  - rid: 186583002561642508
   references:
     version: 2
     RefIds:
-    - rid: 186583002561642509
-      type: {class: GlobalBattleRules/ApplyStatusEquipEffect, ns: , asm: Assembly-CSharp}
+    - rid: 186583002561642508
+      type: {class: GlobalBattleRules/ConditionalDamageEquipEffect, ns: , asm: Assembly-CSharp}
       data:
-        triggerTiming: 0
-        statusType: 6
-        duration: 3
-        applyToSelf: 1
+        triggerTiming: 2
+        targetLevelMin: 1
+        targetLevelMax: 1
+        damageModifier: -3

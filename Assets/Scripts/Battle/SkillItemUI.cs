@@ -112,6 +112,7 @@ public class SkillItemUI : MonoBehaviour
             case SkillType.Special: SetupSpecialSkill(showModified); break;
             case SkillType.Item:    SetupItem(); break;
         }
+        ForceRebuildLayouts();
     }
 
     public void SetAvailable(bool isAvailable)
@@ -266,37 +267,43 @@ public class SkillItemUI : MonoBehaviour
 
     private void UpdateStaminaDisplay(int staminaCost)
     {
-        if (staminaIconPrefab == null || staminaIconsContainer == null)
+        if (staminaIconsContainer != null)
         {
-            if (noStaminaCostNode != null) noStaminaCostNode.SetActive(false);
-            if (staminaPureText != null) staminaPureText.gameObject.SetActive(true);
-            SetNodeText(staminaPureNode, staminaPureText, staminaCost.ToString());
-            return;
-        }
-
-        // 清理旧图标
-        foreach (Transform child in staminaIconsContainer)
-        {
-            Destroy(child.gameObject);
+            foreach (Transform child in staminaIconsContainer)
+            {
+                Destroy(child.gameObject);
+            }
         }
 
         if (staminaCost > 0)
         {
             if (staminaPureNode != null) staminaPureNode.SetActive(true);
-            if (staminaIconsContainer != null) staminaIconsContainer.gameObject.SetActive(true);
             if (noStaminaCostNode != null) noStaminaCostNode.SetActive(false);
-            if (staminaPureText != null) staminaPureText.gameObject.SetActive(false);
 
-            for (int i = 0; i < staminaCost; i++)
+            if (staminaIconPrefab != null && staminaIconsContainer != null)
             {
-                Instantiate(staminaIconPrefab, staminaIconsContainer);
+                staminaIconsContainer.gameObject.SetActive(true);
+                if (staminaPureText != null) staminaPureText.gameObject.SetActive(false);
+                for (int i = 0; i < staminaCost; i++)
+                {
+                    Instantiate(staminaIconPrefab, staminaIconsContainer);
+                }
+            }
+            else
+            {
+                if (staminaIconsContainer != null) staminaIconsContainer.gameObject.SetActive(false);
+                if (staminaPureText != null)
+                {
+                    staminaPureText.gameObject.SetActive(true);
+                    staminaPureText.text = staminaCost.ToString();
+                }
             }
         }
         else
         {
             if (staminaPureNode != null) staminaPureNode.SetActive(true);
             if (staminaIconsContainer != null) staminaIconsContainer.gameObject.SetActive(false);
-            
+
             if (noStaminaCostNode != null)
             {
                 noStaminaCostNode.SetActive(true);
@@ -348,4 +355,34 @@ public class SkillItemUI : MonoBehaviour
 
     private void OnSelectClicked() => onSelectedCallback?.Invoke(boundSlot);
     private void OnCancelClicked() => onCanceledCallback?.Invoke(boundSlot);
+
+    private void ForceRebuildLayouts()
+    {
+        LayoutGroup[] childLayouts = GetComponentsInChildren<LayoutGroup>(true);
+        for (int i = childLayouts.Length - 1; i >= 0; i--)
+        {
+            if (childLayouts[i] != null)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(childLayouts[i].GetComponent<RectTransform>());
+            }
+        }
+        RectTransform rect = GetComponent<RectTransform>();
+        if (rect != null)
+        {
+            LayoutRebuilder.ForceRebuildLayoutImmediate(rect);
+        }
+        if (transform.parent != null)
+        {
+            RectTransform parentRect = transform.parent.GetComponent<RectTransform>();
+            if (parentRect != null)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(parentRect);
+                LayoutGroup parentLayout = transform.parent.GetComponent<LayoutGroup>();
+                if (parentLayout != null)
+                {
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(parentRect);
+                }
+            }
+        }
+    }
 }
