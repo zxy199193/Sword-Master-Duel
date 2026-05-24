@@ -269,9 +269,15 @@ public class SkillItemUI : MonoBehaviour
     {
         if (staminaIconsContainer != null)
         {
+            System.Collections.Generic.List<GameObject> toDestroy = new System.Collections.Generic.List<GameObject>();
             foreach (Transform child in staminaIconsContainer)
             {
-                Destroy(child.gameObject);
+                toDestroy.Add(child.gameObject);
+            }
+            foreach (GameObject go in toDestroy)
+            {
+                go.transform.SetParent(null);
+                Destroy(go);
             }
         }
 
@@ -384,5 +390,10 @@ public class SkillItemUI : MonoBehaviour
                 }
             }
         }
+    }
+
+    private void OnEnable()
+    {
+        ForceRebuildLayouts();
     }
 }

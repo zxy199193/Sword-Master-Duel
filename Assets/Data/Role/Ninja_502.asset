@@ -50,15 +50,15 @@ MonoBehaviour:
       quantity: 0
     phaseWeights: 0a000000ffffffffffffffffffffffff
   - skillSlot:
-      skillData: {fileID: 11400000, guid: daf250b8dd2f3b044bef75c6db978564, type: 2}
-      level: 1
-      quantity: 3
-    phaseWeights: 00000000ffffffff140000001e000000
-  - skillSlot:
       skillData: {fileID: 11400000, guid: c22af5460d2101f4d922e5f7fe0642fd, type: 2}
       level: 1
-      quantity: 3
+      quantity: 2
     phaseWeights: 14000000ffffffffffffffffffffffff
+  - skillSlot:
+      skillData: {fileID: 11400000, guid: 590d0c02ae448ff4095ea9b1192253e6, type: 2}
+      level: 1
+      quantity: 2
+    phaseWeights: 00000000ffffffff140000001e000000
   subSkillProbabilities:
   - 0.7
   - -1

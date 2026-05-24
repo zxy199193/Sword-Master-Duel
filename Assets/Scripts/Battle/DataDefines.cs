@@ -488,6 +488,13 @@ public class AntiShieldDamageEffect : SkillEffect
         // 仅当配置了额外伤害，且目标当前有额外生命时才生效
         if (baseExtra > 0 && target.currentExtraLife > 0)
         {
+            // 如果目标有分身，分身会抵挡整个攻击，包括碎甲效果，这里直接跳过
+            if (target.activeStatuses.ContainsKey(StatusType.Clone))
+            {
+                Debug.Log($"[{target.roleData.roleName}] 的【分身】预先抵挡了碎甲效果。");
+                return;
+            }
+
             // 按照你的公式计算：额外基础伤害 × 武器倍率 × 打击条倍率 (此伤害为破甲真伤，无视对方防御)
             int finalExtraDmg = Mathf.RoundToInt(baseExtra * weaponMultiplier * hitMultiplier);
 

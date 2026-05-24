@@ -157,6 +157,13 @@ public class BattleManager : MonoBehaviour
                 // 检查体力是否足够
                 if (GetActualSkillCost(enemyEntity, slot) > enemyEntity.currentStamina) continue;
 
+                // 麻痹判定：无法使用攻击和闪避招式
+                if (enemyEntity.activeStatuses.ContainsKey(StatusType.Paralyzed) &&
+                    (slot.skillData.skillType == SkillType.Attack || slot.skillData.skillType == SkillType.Dodge))
+                {
+                    continue;
+                }
+
                 // 从刚才缓存的字典里，直接拿对应阶段的真实权重
                 int weight = 0;
                 if (enemyEntity.runtimeSkillWeights != null && enemyEntity.runtimeSkillWeights.TryGetValue(slot, out int[] weights))
@@ -309,11 +316,11 @@ public class BattleManager : MonoBehaviour
             {
                 if (skill.skillData.skillType == SkillType.Attack || skill.skillData.skillType == SkillType.Dodge)
                 {
-                    bool hitLanded = entity.TakeDamage(3);
+                    bool hitLanded = entity.TakeDamage(5);
                     if (hitLanded)
                     {
-                        SpawnGeneralPopup(entity.isPlayer, "<color=#8B0000>扎伤 -3</color>");
-                        Debug.Log($"[场地魔法] {entity.roleData.roleName} 因为动作幅度过大，触发了钉刺，受到 3 点伤害！");
+                        SpawnGeneralPopup(entity.isPlayer, "<color=#8B0000>扎伤 -5</color>");
+                        Debug.Log($"[场地魔法] {entity.roleData.roleName} 因为动作幅度过大，触发了钉刺，受到 5 点伤害！");
                     }
                 }
             }

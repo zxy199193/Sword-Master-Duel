@@ -19,8 +19,8 @@ MonoBehaviour:
   groupB_Node1Difficulty: 3
   groupB_Node2Difficulty: 3
   groupB_Node3Difficulty: 4
-  baseGoldReward: 175
-  baseExpReward: 165
+  baseGoldReward: 140
+  baseExpReward: 150
   extraRewardPool:
   - rewardType: 1
     equipment: {fileID: 0}
@@ -164,5 +164,11 @@ MonoBehaviour:
     equipment: {fileID: 0}
     item: {fileID: 0}
     skill: {fileID: 11400000, guid: 80d288ecacf6be647b32fe2b9b5da4b8, type: 2}
+    skillLevel: 1
+    quantity: 1
+  - rewardType: 2
+    equipment: {fileID: 0}
+    item: {fileID: 0}
+    skill: {fileID: 11400000, guid: ec8c237df99db0747bbe7ff56d63ab16, type: 2}
     skillLevel: 1
     quantity: 1

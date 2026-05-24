@@ -40,6 +40,9 @@ public class EquipItemUI : MonoBehaviour
     {
         PopulateBasicInfo(equipData);
 
+        var tooltipTrigger = GetComponent<SkillTooltipTrigger>();
+        if (tooltipTrigger != null) tooltipTrigger.BindEquipment(equipData);
+
         // 隐藏商店专属节点
         if (buyBtn) buyBtn.gameObject.SetActive(false);
         if (ownedBadge) ownedBadge.SetActive(false);
@@ -75,6 +78,9 @@ public class EquipItemUI : MonoBehaviour
         Action<EquipmentData> onBuy)
     {
         PopulateBasicInfo(equipData);
+
+        var tooltipTrigger = GetComponent<SkillTooltipTrigger>();
+        if (tooltipTrigger != null) tooltipTrigger.BindEquipment(equipData);
 
         // 隐藏角色界面专属节点
         if (equippedBadge) equippedBadge.SetActive(false);

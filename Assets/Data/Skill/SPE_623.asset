@@ -12,12 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 608e1027dbec7dc4a8438b4248abfb17, type: 3}
   m_Name: SPE_623
   m_EditorClassIdentifier: 
-  skillName: "\u5F71\u5206\u8EAB"
-  description: "\u6211\u65B9\u8FDB\u5165\u3010\u5206\u8EAB\u3011\u72B6\u6001"
-  skillIcon: {fileID: 21300000, guid: 5cca761303910344db9182a0e7063f04, type: 3}
+  skillName: "\u96F7\u9041"
+  description: "\u5BF9\u65B9\u53D7\u5230\u4F24\u5BB3\uFF083/5/8\uFF09\u5E76\u8FDB\u5165\u3010\u9EBB\u75F9\u3011\u72B6\u6001\r"
+  skillIcon: {fileID: 21300000, guid: c329a837f9224794a93aab8b96d3b2b9, type: 3}
   skillType: 3
   animationTriggerName: Attack
-  staminaCosts: 050000000500000004000000
+  staminaCosts: 030000000300000002000000
   basicDamages:
   - 0
   - 0
@@ -31,40 +31,29 @@ MonoBehaviour:
   - 0
   - 0
   isConsumable: 0
-  price: 80
+  price: 50
   hitTimes: 1
   hitBarConfig:
     baseSpeed: 0
     baseSlowdown: 0
     actionTime: 0
     sections: []
-  castEffectPrefab: {fileID: 6244812657412057649, guid: f8d21d1f4eee38e40a163518216bcca2, type: 3}
-  castSoundEffect: {fileID: 8300000, guid: 9aeced4842908534d8b8fe27d1f3645d, type: 3}
+  castEffectPrefab: {fileID: 6244812657412057649, guid: ba3fbfc9b01cd384ab8c2f743fbfff39, type: 3}
+  castSoundEffect: {fileID: 8300000, guid: be44d9c2a4d314046bdeca480cf1c3d4, type: 3}
   effects:
+  - rid: 186583124293976067
   - rid: 2591120357824135170
-  - rid: 2591120668570681347
-  - rid: 2591120668570681348
   references:
     version: 2
     RefIds:
+    - rid: 186583124293976067
+      type: {class: DirectDamageEffect, ns: , asm: Assembly-CSharp}
+      data:
+        damageAmounts: 030000000500000008000000
     - rid: 2591120357824135170
       type: {class: ApplyStatusEffect, ns: , asm: Assembly-CSharp}
       data:
-        statusType: 13
-        baseDurations: 020000000300000003000000
-        applyToSelf: 1
-        ignoreMentalityBonus: 0
-    - rid: 2591120668570681347
-      type: {class: ApplyStatusEffect, ns: , asm: Assembly-CSharp}
-      data:
-        statusType: 0
-        baseDurations: 000000000000000000000000
-        applyToSelf: 0
-        ignoreMentalityBonus: 0
-    - rid: 2591120668570681348
-      type: {class: ApplyStatusEffect, ns: , asm: Assembly-CSharp}
-      data:
-        statusType: 17
-        baseDurations: 000000000000000000000000
+        statusType: 16
+        baseDurations: 010000000200000002000000
         applyToSelf: 0
         ignoreMentalityBonus: 0

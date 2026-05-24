@@ -9,6 +9,7 @@ using System.Collections.Generic;
 public class SkillTooltipTrigger : MonoBehaviour, IPointerClickHandler
 {
     private SkillData boundSkillData;
+    private EquipmentData boundEquipmentData;
     private RectTransform rectTransform;
 
     private void Awake()
@@ -22,14 +23,32 @@ public class SkillTooltipTrigger : MonoBehaviour, IPointerClickHandler
     public void BindSkill(SkillData skill)
     {
         boundSkillData = skill;
+        boundEquipmentData = null;
+    }
+
+    /// <summary>
+    /// 绑定装备数据，UI 更新时调用。
+    /// </summary>
+    public void BindEquipment(EquipmentData equip)
+    {
+        boundEquipmentData = equip;
+        boundSkillData = null;
     }
 
     public void OnPointerClick(PointerEventData eventData)
     {
-        if (boundSkillData == null) return;
         if (StatusTooltipManager.Instance == null) return;
 
-        List<StatusType> statuses = boundSkillData.GetRelatedStatuses();
+        List<StatusType> statuses = null;
+        if (boundSkillData != null)
+        {
+            statuses = boundSkillData.GetRelatedStatuses();
+        }
+        else if (boundEquipmentData != null)
+        {
+            statuses = GetEquipmentRelatedStatuses(boundEquipmentData);
+        }
+
         if (statuses == null || statuses.Count == 0) return;
 
         // 若浮窗已由本触发器打开，则关闭（切换）；否则打开
@@ -45,6 +64,33 @@ public class SkillTooltipTrigger : MonoBehaviour, IPointerClickHandler
             Vector3 topCenter = (corners[1] + corners[2]) / 2f;
             StatusTooltipManager.Instance.ShowTooltip(statuses, topCenter, this);
         }
+    }
+
+    private List<StatusType> GetEquipmentRelatedStatuses(EquipmentData equip)
+    {
+        List<StatusType> list = new List<StatusType>();
+        if (equip == null || equip.equipEffects == null) return list;
+
+        foreach (var effect in equip.equipEffects)
+        {
+            if (effect is GlobalBattleRules.ApplyStatusEquipEffect applyEff)
+            {
+                if (!list.Contains(applyEff.statusType)) list.Add(applyEff.statusType);
+            }
+            else if (effect is GlobalBattleRules.ApplyStatusOnEvadeEquipEffect evadeEff)
+            {
+                if (!list.Contains(evadeEff.statusType)) list.Add(evadeEff.statusType);
+            }
+            else if (effect is GlobalBattleRules.ApplyStatusOnLowHealthEquipEffect lowHealthEff)
+            {
+                if (!list.Contains(lowHealthEff.statusType)) list.Add(lowHealthEff.statusType);
+            }
+            else if (effect is GlobalBattleRules.StatusImmunityEquipEffect immunityEff)
+            {
+                if (!list.Contains(immunityEff.immuneStatus)) list.Add(immunityEff.immuneStatus);
+            }
+        }
+        return list;
     }
 
     private void OnDisable()

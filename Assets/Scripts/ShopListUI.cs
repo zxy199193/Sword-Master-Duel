@@ -118,7 +118,7 @@ public class ShopListUI : MonoBehaviour
     public void OpenUpgradeSkill()
     {
         gameObject.SetActive(true); 
-        titleText.text = "道场 - 招式进阶 (Lv.1 -> Lv.2) (耗时1天)"; 
+        titleText.text = "招式进阶（消耗1天）"; 
         if (refreshArea) refreshArea.SetActive(false);
         if (randomContentRoot) randomContentRoot.gameObject.SetActive(false);
         RefreshGoldText();
@@ -166,7 +166,7 @@ public class ShopListUI : MonoBehaviour
     public void OpenMasterSkill()
     {
         gameObject.SetActive(true); 
-        titleText.text = "道场 - 招式精通 (Lv.2 -> Lv.3) (耗时2天)"; 
+        titleText.text = "招式精通（消耗2天）"; 
         if (refreshArea) refreshArea.SetActive(false);
         if (randomContentRoot) randomContentRoot.gameObject.SetActive(false);
         RefreshGoldText();

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: ITEM_304
   m_EditorClassIdentifier: 
   skillName: "\u78E8\u5200\u77F3"
-  description: "\u6B66\u5668\u7684\u653B\u51FB\u500D\u7387+0.5\uFF0C\u6301\u7EED1\u56DE\u5408"
+  description: "\u6B66\u5668\u7684\u653B\u51FB\u500D\u7387+0.5\uFF0C\u6301\u7EED2\u56DE\u5408"
   skillIcon: {fileID: -1277156635, guid: 27cdbee8e60245d438e99d571a430410, type: 3}
   skillType: 4
   animationTriggerName: Attack
@@ -49,6 +49,6 @@ MonoBehaviour:
       type: {class: ApplyStatusEffect, ns: , asm: Assembly-CSharp}
       data:
         statusType: 19
-        baseDurations: 010000000100000001000000
+        baseDurations: 020000000200000002000000
         applyToSelf: 1
         ignoreMentalityBonus: 0

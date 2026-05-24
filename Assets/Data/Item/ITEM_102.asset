@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: ITEM_102
   m_EditorClassIdentifier: 
   skillName: "\u4F53\u529B\u4E38"
-  description: "\u4F53\u529B\u503C+5"
+  description: "\u4F53\u529B\u503C+3"
   skillIcon: {fileID: -569222551, guid: 27cdbee8e60245d438e99d571a430410, type: 3}
   skillType: 4
   animationTriggerName: Attack
@@ -48,4 +48,4 @@ MonoBehaviour:
     - rid: 2591120425798336514
       type: {class: RecoverStaminaEffect, ns: , asm: Assembly-CSharp}
       data:
-        staminaAmounts: 05000000
+        staminaAmounts: 03000000

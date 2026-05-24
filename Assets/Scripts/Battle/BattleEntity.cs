@@ -504,7 +504,7 @@ public class BattleEntity : MonoBehaviour
         }
 
         // 分身防御拦截
-        if (rawDamage > 0 && activeStatuses.ContainsKey(StatusType.Clone))
+        if (activeStatuses.ContainsKey(StatusType.Clone))
         {
             activeStatuses.Remove(StatusType.Clone);
             OnStatusChanged?.Invoke();
@@ -767,14 +767,14 @@ public class BattleEntity : MonoBehaviour
         var keys = new List<StatusType>(activeStatuses.Keys);
         foreach (var key in keys)
         {
-            // 中毒：每回合开始基础生命值-3
+            // 中毒：每回合开始基础生命值-5
             if (key == StatusType.Poisoned)
             {
-                currentBasicLife -= 3;
+                currentBasicLife -= 5;
                 if (currentBasicLife < 0) currentBasicLife = 0;
                 OnHpChanged?.Invoke();
                 BattleManager bm = GameObject.FindObjectOfType<BattleManager>();
-                if (bm != null) bm.SpawnGeneralPopup(isPlayer, "<color=green>中毒 -3</color>");
+                if (bm != null) bm.SpawnGeneralPopup(isPlayer, "<color=green>中毒 -5</color>");
                 if (currentBasicLife <= 0) { Die(); PlayDieAnim(); }
             }
 

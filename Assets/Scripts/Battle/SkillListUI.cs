@@ -70,8 +70,9 @@ public class SkillListUI : MonoBehaviour
                 : Mathf.RoundToInt(slot.skillData.GetStaminaCost(slot.level));
             bool isNoStamina = (actualCost > availableStamina);
             
-            // 麻痹判定：无法使用闪避技能
-            bool isParalyzed = caster.activeStatuses.ContainsKey(StatusType.Paralyzed) && slot.skillData.skillType == SkillType.Dodge;
+            // 麻痹判定：无法使用攻击和闪避招式
+            bool isParalyzed = caster.activeStatuses.ContainsKey(StatusType.Paralyzed) && 
+                               (slot.skillData.skillType == SkillType.Attack || slot.skillData.skillType == SkillType.Dodge);
             
             itemUI.SetAvailable(!isExhausted && !isNoStamina && !isParalyzed);
 

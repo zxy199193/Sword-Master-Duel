@@ -61,8 +61,8 @@ public class PlayerProfile
         {
             currentExp -= 100;
             level++;
-            unallocatedPoints += 4;
-            Debug.Log($"<color=lime>升级！当前等级 Lv.{level}，获得 4 点属性点！</color>");
+            unallocatedPoints += 3;
+            Debug.Log($"<color=lime>升级！当前等级 Lv.{level}，获得 3 点属性点！</color>");
         }
 
         if (level >= 12) currentExp = 0;
@@ -399,6 +399,35 @@ public class GameManager : MonoBehaviour
                 defaultStorageSkillsAndItems = DeepCopySkillSlotList(playerProfile.storageSkillsAndItems);
         }
 
+        if (intermediateResultUI != null)
+        {
+            UnityEngine.UI.Button[] buttons = intermediateResultUI.GetComponentsInChildren<UnityEngine.UI.Button>(true);
+            UnityEngine.UI.Button foundBtn = null;
+            foreach (var btn in buttons)
+            {
+                if (btn.name.ToLower().Contains("continue") || btn.name.Contains("继续") || btn.name.ToLower().Contains("next"))
+                {
+                    foundBtn = btn;
+                    break;
+                }
+            }
+            if (foundBtn == null && buttons.Length > 0)
+            {
+                foundBtn = buttons[0];
+            }
+
+            if (foundBtn != null)
+            {
+                foundBtn.onClick.RemoveAllListeners();
+                foundBtn.onClick.AddListener(ContinueFromIntermediateNode);
+                Debug.Log($"[GameManager] Dynamically bound button '{foundBtn.name}' on intermediateResultUI to ContinueFromIntermediateNode.");
+            }
+            else
+            {
+                Debug.LogError("[GameManager] No button found on intermediateResultUI!");
+            }
+        }
+
         if (startNewGameBtn != null)
         {
             startNewGameBtn.onClick.AddListener(() => {
@@ -449,7 +478,7 @@ public class GameManager : MonoBehaviour
         playerProfile.level = 1;
         playerProfile.currentExp = 0;
         playerProfile.unallocatedPoints = 0;
-        playerProfile.totalGold = 0;
+        playerProfile.totalGold = 20;
 
         if (playerProfile.playerRoleAsset != null)
         {

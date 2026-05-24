@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: ATK_502
   m_EditorClassIdentifier: 
   skillName: "\u8FDE\u7EED\u731B\u51FB"
-  description: "\u5A01\u529B\u8F83\u4F4E\uFF0C\u547D\u4E2D\u7387\u4E2D\uFF0C\u80FD\u8FDE\u7EED\u653B\u51FB4\u6B21"
+  description: "\u5A01\u529B\u8F83\u4F4E\uFF0C\u80FD\u8FDE\u7EED\u653B\u51FB4\u6B21"
   skillIcon: {fileID: 21300000, guid: 693ea4639505b4644bbc3c214b48ac7c, type: 3}
   skillType: 0
   animationTriggerName: Attack_502
@@ -36,7 +36,7 @@ MonoBehaviour:
   hitBarConfig:
     baseSpeed: 100
     baseSlowdown: 100
-    actionTime: 10
+    actionTime: 12
     sections:
     - level: 1
       axisPosition: 20

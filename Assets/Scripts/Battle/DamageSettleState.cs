@@ -221,6 +221,11 @@ public class DamageSettleState : BattleState
                 totalBaseDamage += 10;
             }
 
+            if (attacker.activeStatuses.ContainsKey(StatusType.FireEnchant) && skill.skillType == SkillType.Attack)
+            {
+                totalBaseDamage += 2;
+            }
+
             int totalReduction = Mathf.RoundToInt(defender.tempDamageReduction) + skillEffectDefenseMod;
 
             float netBaseDamage = Mathf.Max(0, totalBaseDamage - totalReduction);
@@ -231,7 +236,9 @@ public class DamageSettleState : BattleState
             {
                 int skillBase = Mathf.RoundToInt(skill.GetBasicDamage(level));
                 int excitedBonus = attacker.activeStatuses.ContainsKey(StatusType.Excited) ? 6 : 0;
-                string correctionBreakdown = $"力量:{strengthFlatBonus}+装备:{equipDamageModifier}+特效:{skillEffectBaseDamageMod}+攻击类型:{attackTypeBonus}+亢奋:{excitedBonus}-减伤:{totalReduction}";
+                int enragedBonus = attacker.activeStatuses.ContainsKey(StatusType.Enraged) ? 10 : 0;
+                int fireEnchantBonus = (attacker.activeStatuses.ContainsKey(StatusType.FireEnchant) && skill.skillType == SkillType.Attack) ? 2 : 0;
+                string correctionBreakdown = $"力量:{strengthFlatBonus}+装备:{equipDamageModifier}+特效:{skillEffectBaseDamageMod}+攻击类型:{attackTypeBonus}+亢奋:{excitedBonus}+狂暴:{enragedBonus}+火焰附加:{fireEnchantBonus}-减伤:{totalReduction}";
                 Debug.Log(
                     $"<color=#FFD700>[伤害结算] {attacker.roleData.roleName} -> {defender.roleData.roleName}\n" +
                     $"最终伤害 = (基础伤害[{skillBase}] + 修正[{correctionBreakdown}]) " +
@@ -239,11 +246,11 @@ public class DamageSettleState : BattleState
                 );
             }
 
-            // 分身增伤：伤害翻倍
+            // 分身增伤：伤害增加50%
             if (attacker.activeStatuses.ContainsKey(StatusType.Clone))
             {
-                finalDamage *= 2;
-                Debug.Log($"<color=cyan>[{attacker.roleData.roleName}] 触发分身！伤害翻倍 -> {finalDamage}</color>");
+                finalDamage = Mathf.RoundToInt(finalDamage * 1.5f);
+                Debug.Log($"<color=cyan>[{attacker.roleData.roleName}] 触发分身！伤害增加50% -> {finalDamage}</color>");
             }
 
             // 造成最终伤害
