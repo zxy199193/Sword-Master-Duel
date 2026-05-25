@@ -109,7 +109,7 @@ public class ShopListUI : MonoBehaviour
                         restUIManager.RefreshPlayerStatusUI();
                     }
                 }
-            });
+            }, 1);
         }
 
         ForceRefreshLayout();
@@ -157,7 +157,7 @@ public class ShopListUI : MonoBehaviour
                         restUIManager.RefreshPlayerStatusUI();
                     }
                 }
-            });
+            }, 1);
         }
 
         ForceRefreshLayout();
@@ -205,7 +205,7 @@ public class ShopListUI : MonoBehaviour
                         restUIManager.RefreshPlayerStatusUI();
                     }
                 }
-            });
+            }, 2);
         }
 
         ForceRefreshLayout();
@@ -512,22 +512,22 @@ public class ShopListUI : MonoBehaviour
         }
     }
 
-    private void CreateEquipUI(EquipmentData equip, bool canAfford, bool isOwned, Transform targetRoot, System.Action onClick)
+    private void CreateEquipUI(EquipmentData equip, bool canAfford, bool isOwned, Transform targetRoot, System.Action onClick, int reqDays = 0)
     {
         var go = Instantiate(shopEquipPrefab, targetRoot);
         var ui = go.GetComponent<EquipItemUI>();
 
         System.Action<EquipmentData> clickWrapper = (e) => onClick?.Invoke();
-        ui.SetupForShop(equip, equip.price, canAfford, isOwned, clickWrapper);
+        ui.SetupForShop(equip, equip.price, canAfford, isOwned, clickWrapper, reqDays);
     }
 
-    private void CreateSkillUI(SkillSlot slot, int price, string btnText, bool canAfford, bool isOwned, Transform targetRoot, System.Action onClick)
+    private void CreateSkillUI(SkillSlot slot, int price, string btnText, bool canAfford, bool isOwned, Transform targetRoot, System.Action onClick, int reqDays = 0)
     {
         var go = Instantiate(shopSkillPrefab, targetRoot);
         var ui = go.GetComponent<RoleSkillItemUI>();
 
         System.Action<SkillSlot> clickWrapper = (s) => onClick?.Invoke();
-        ui.SetupForShop(slot, price, canAfford, isOwned, btnText, clickWrapper);
+        ui.SetupForShop(slot, price, canAfford, isOwned, btnText, clickWrapper, reqDays);
     }
 
     // ==========================================

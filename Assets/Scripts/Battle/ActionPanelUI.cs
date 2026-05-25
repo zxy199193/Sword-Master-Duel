@@ -13,6 +13,7 @@ public class ActionPanelUI : MonoBehaviour
 
     [Header("UI References - Controls")]
     public Button readyButton;
+    public Button skipButton;
     public SkillListUI skillListUI;
 
     [Header("UI References - Selection Display")]
@@ -35,6 +36,8 @@ public class ActionPanelUI : MonoBehaviour
 
         readyButton.onClick.AddListener(OnReadyClicked);
         retreatBtn.onClick.AddListener(OnRetreatClicked);
+
+        InitializeSkipButton();
     }
 
     public void ShowPanel()
@@ -132,9 +135,102 @@ public class ActionPanelUI : MonoBehaviour
         selectionText.text = displayText;
     }
 
+    private void InitializeSkipButton()
+    {
+        if (skipButton == null)
+        {
+            Transform t = transform.Find("SkipButton");
+            if (t == null) t = transform.Find("BtnSkip");
+            if (t == null) t = transform.Find("skipButton");
+            if (t != null)
+            {
+                skipButton = t.GetComponent<Button>();
+            }
+        }
+
+        if (skipButton == null && readyButton != null)
+        {
+            // 动态克隆 readyButton 作为 skipButton
+            GameObject skipGo = Instantiate(readyButton.gameObject, readyButton.transform.parent);
+            skipGo.name = "SkipButton";
+            skipButton = skipGo.GetComponent<Button>();
+            
+            // 修改文字为“跳过”
+            Text txt = skipButton.GetComponentInChildren<Text>();
+            if (txt != null)
+            {
+                txt.text = "跳过";
+            }
+            
+            // 清除克隆过来的监听器，绑定新监听器
+            skipButton.onClick.RemoveAllListeners();
+        }
+
+        if (skipButton != null)
+        {
+            skipButton.onClick.AddListener(OnSkipClicked);
+            skipButton.gameObject.SetActive(false); // 默认隐藏
+        }
+    }
+
+    private bool HasAnyUsableMainSkill()
+    {
+        if (battleManager == null || battleManager.playerEntity == null) return false;
+
+        var player = battleManager.playerEntity;
+        int availableStamina = player.currentStamina;
+
+        if (selectedSubAction != null)
+        {
+            availableStamina -= battleManager.GetActualSkillCost(player, selectedSubAction);
+        }
+
+        bool isParalyzed = player.activeStatuses.ContainsKey(StatusType.Paralyzed);
+
+        foreach (var slot in player.runtimeSkills)
+        {
+            if (slot == null || slot.skillData == null) continue;
+
+            SkillType type = slot.skillData.skillType;
+            if (type == SkillType.Attack || type == SkillType.Defend || type == SkillType.Dodge)
+            {
+                int actualCost = battleManager.GetActualSkillCost(player, slot, selectedSubAction);
+                bool isNoStamina = (actualCost > availableStamina);
+                bool isSkillParalyzed = isParalyzed && (type == SkillType.Attack || type == SkillType.Dodge);
+
+                if (!isNoStamina && !isSkillParalyzed)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private void CheckReadyButtonState()
     {
-        readyButton.interactable = (selectedMainAction != null);
+        bool hasUsableMain = HasAnyUsableMainSkill();
+        if (hasUsableMain)
+        {
+            if (readyButton != null) readyButton.gameObject.SetActive(true);
+            if (skipButton != null) skipButton.gameObject.SetActive(false);
+            
+            if (readyButton != null)
+            {
+                readyButton.interactable = (selectedMainAction != null);
+            }
+        }
+        else
+        {
+            if (readyButton != null) readyButton.gameObject.SetActive(false);
+            if (skipButton != null)
+            {
+                skipButton.gameObject.SetActive(true);
+                skipButton.interactable = true;
+            }
+            // 无法使用主技能时强制将主技能设为 null
+            selectedMainAction = null;
+        }
     }
 
     private void OnReadyClicked()
@@ -142,6 +238,37 @@ public class ActionPanelUI : MonoBehaviour
         // 点击"准备完成"后，清除待用预览（体力将在 BattleManager 中真实扣除，届时 OnStaminaChanged 会刷新图标）
         battleManager.playerInfoUI.SetPendingStamina(0);
         battleManager.OnPlayerActionConfirmed(selectedMainAction, selectedSubAction);
+    }
+
+    private void OnSkipClicked()
+    {
+        // 创建一个临时的“力竭/空过”技能
+        SkillSlot skipSlot = GetSkipSkillSlot();
+        
+        // 点击“跳过”后，清除待用预览，并以“空过技能”作为主招式确认行动
+        battleManager.playerInfoUI.SetPendingStamina(0);
+        
+        // 隐藏当前面板
+        gameObject.SetActive(false);
+        
+        battleManager.OnPlayerActionConfirmed(skipSlot, selectedSubAction);
+    }
+
+    private SkillSlot GetSkipSkillSlot()
+    {
+        SkillData skipData = ScriptableObject.CreateInstance<SkillData>();
+        skipData.skillName = "力竭/空过";
+        skipData.description = "体力不足无法出招，露出巨大防守空隙。";
+        skipData.skillType = SkillType.Defend; // 视为防御招式，但不提供防御值，且大幅增加对手命中范围
+        skipData.staminaCosts = new int[] { 0, 0, 0 };
+        skipData.basicDamages = new float[] { 0, 0, 0 };
+        skipData.basicDefends = new float[] { 0, 0, 0 };
+        skipData.hitAmends = new float[] { 20f, 20f, 20f }; // 大幅提高对手命中区间，这里是 +20
+        
+        SkillSlot skipSlot = new SkillSlot();
+        skipSlot.skillData = skipData;
+        skipSlot.level = 1;
+        return skipSlot;
     }
 
     private void OnRetreatClicked()

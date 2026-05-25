@@ -67,6 +67,24 @@ public class LevelUIManager : MonoBehaviour
     public Button returnToRestFromWarningBtn;
     public Button cancelRestWarningBtn;
 
+    [Header("对手信息详情面板")]
+    public OpponentInfoPanelUI opponentInfoPanel;
+
+    [Header("对手信息按钮 - A组 (3个)")]
+    public Button opponentInfoBtnA1;
+    public Button opponentInfoBtnA2;
+    public Button opponentInfoBtnA3;
+
+    [Header("对手信息按钮 - B组 (3个)")]
+    public Button opponentInfoBtnB1;
+    public Button opponentInfoBtnB2;
+    public Button opponentInfoBtnB3;
+
+    [Header("对手信息按钮（0-2为A组，3-5为B组，可选备用）")]
+    public Button[] opponentInfoButtons = new Button[6];
+    private List<RoleData> currentGroupA;
+    private List<RoleData> currentGroupB;
+
     private bool pendingGroupIsA;
     private bool canHideTooltipThisFrame = false;
 
@@ -151,6 +169,9 @@ public class LevelUIManager : MonoBehaviour
     {
         gameObject.SetActive(true);
 
+        currentGroupA = groupA;
+        currentGroupB = groupB;
+
         // ── 关卡标题 ──
         if (levelTitleText != null)
             levelTitleText.text = $"关卡 {levelData.levelTitle}";
@@ -173,6 +194,9 @@ public class LevelUIManager : MonoBehaviour
 
         // ── 刷新未分配属性点 ──
         RefreshUnallocatedPoints();
+
+        // ── 设置对手详情按钮 ──
+        SetupOpponentButtons();
     }
 
     // ==========================================
@@ -413,6 +437,102 @@ public class LevelUIManager : MonoBehaviour
         if (attrPointsText != null && GameManager.Instance != null && GameManager.Instance.playerProfile != null)
         {
             attrPointsText.text = $"{GameManager.Instance.playerProfile.unallocatedPoints}";
+        }
+    }
+
+    private void SetupOpponentButtons()
+    {
+        if (opponentInfoButtons == null || opponentInfoButtons.Length != 6)
+        {
+            opponentInfoButtons = new Button[6];
+        }
+
+        if (opponentInfoBtnA1 != null) opponentInfoButtons[0] = opponentInfoBtnA1;
+        if (opponentInfoBtnA2 != null) opponentInfoButtons[1] = opponentInfoBtnA2;
+        if (opponentInfoBtnA3 != null) opponentInfoButtons[2] = opponentInfoBtnA3;
+        if (opponentInfoBtnB1 != null) opponentInfoButtons[3] = opponentInfoBtnB1;
+        if (opponentInfoBtnB2 != null) opponentInfoButtons[4] = opponentInfoBtnB2;
+        if (opponentInfoBtnB3 != null) opponentInfoButtons[5] = opponentInfoBtnB3;
+
+        bool hasPurchased = GameManager.Instance != null &&
+                            GameManager.Instance.playerProfile != null &&
+                            GameManager.Instance.playerProfile.hasPurchasedOpponentInfo;
+
+        for (int i = 0; i < 3; i++)
+        {
+            int idx = i;
+            
+            // A组
+            bool isFallbackA = (opponentInfoButtons == null || opponentInfoButtons.Length <= idx || opponentInfoButtons[idx] == null);
+            Button btnA = !isFallbackA
+                ? opponentInfoButtons[idx]
+                : (groupAIcons != null && idx < groupAIcons.Length && groupAIcons[idx] != null ? GetOrCreateButton(groupAIcons[idx]) : null);
+                
+            if (btnA != null)
+            {
+                btnA.onClick.RemoveAllListeners();
+                bool hasEnemy = currentGroupA != null && idx < currentGroupA.Count && currentGroupA[idx] != null;
+                if (isFallbackA)
+                {
+                    // Fallback button is the image itself. We don't hide the image, we just disable the button component.
+                    btnA.enabled = hasEnemy && hasPurchased;
+                }
+                else
+                {
+                    btnA.gameObject.SetActive(hasEnemy && hasPurchased);
+                }
+                if (hasEnemy && hasPurchased)
+                {
+                    btnA.onClick.AddListener(() => OpenOpponentPanel(currentGroupA[idx]));
+                }
+            }
+            
+            // B组
+            int bIdx = idx + 3;
+            bool isFallbackB = (opponentInfoButtons == null || opponentInfoButtons.Length <= bIdx || opponentInfoButtons[bIdx] == null);
+            Button btnB = !isFallbackB
+                ? opponentInfoButtons[bIdx]
+                : (groupBIcons != null && idx < groupBIcons.Length && groupBIcons[idx] != null ? GetOrCreateButton(groupBIcons[idx]) : null);
+                
+            if (btnB != null)
+            {
+                btnB.onClick.RemoveAllListeners();
+                bool hasEnemy = currentGroupB != null && idx < currentGroupB.Count && currentGroupB[idx] != null;
+                if (isFallbackB)
+                {
+                    // Fallback button is the image itself. We don't hide the image, we just disable the button component.
+                    btnB.enabled = hasEnemy && hasPurchased;
+                }
+                else
+                {
+                    btnB.gameObject.SetActive(hasEnemy && hasPurchased);
+                }
+                if (hasEnemy && hasPurchased)
+                {
+                    btnB.onClick.AddListener(() => OpenOpponentPanel(currentGroupB[idx]));
+                }
+            }
+        }
+    }
+    
+    private Button GetOrCreateButton(Image img)
+    {
+        img.raycastTarget = true;
+        Button btn = img.GetComponent<Button>();
+        if (btn == null) btn = img.gameObject.AddComponent<Button>();
+        return btn;
+    }
+
+    private void OpenOpponentPanel(RoleData role)
+    {
+        if (role == null) return;
+        if (opponentInfoPanel != null)
+        {
+            opponentInfoPanel.Show(role);
+        }
+        else
+        {
+            Debug.LogWarning("未在 LevelUIManager 中配置 opponentInfoPanel 面板！");
         }
     }
 }

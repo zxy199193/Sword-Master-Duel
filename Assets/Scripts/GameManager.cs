@@ -46,6 +46,7 @@ public class PlayerProfile
 
     [Header("场景 Buff")]
     public bool hasMassageBuff = false;
+    public bool hasPurchasedOpponentInfo = false;
 
     // ==========================================
     // Public Methods
@@ -473,6 +474,7 @@ public class GameManager : MonoBehaviour
             playerProfile.storageEquipments = new List<EquipmentData>(defaultStorageEquipments);
             playerProfile.storageSkillsAndItems = DeepCopySkillSlotList(defaultStorageSkillsAndItems);
             playerProfile.hasMassageBuff = false;
+            playerProfile.hasPurchasedOpponentInfo = false;
         }
 
         playerProfile.level = 1;
@@ -1175,6 +1177,7 @@ public class GameManager : MonoBehaviour
         isMediumTaskCompleted = false;
         isHardTaskCompleted = false;
         isExtremeTaskCompleted = false;
+        playerProfile.hasPurchasedOpponentInfo = false;
 
         if (currentMainLevelIndex >= allLevels.Count)
         {
@@ -1706,6 +1709,7 @@ public class GameManager : MonoBehaviour
         data.currentRestDays = playerProfile.currentRestDays;
         data.maxRestDays = playerProfile.maxRestDays;
         data.hasMassageBuff = playerProfile.hasMassageBuff;
+        data.hasPurchasedOpponentInfo = playerProfile.hasPurchasedOpponentInfo;
 
         data.playerRoleAssetName = playerProfile.playerRoleAsset != null ? playerProfile.playerRoleAsset.name : "";
         data.equippedWeaponName = playerProfile.equippedWeapon != null ? playerProfile.equippedWeapon.name : "";
@@ -1842,6 +1846,7 @@ public class GameManager : MonoBehaviour
         playerProfile.currentRestDays = data.currentRestDays;
         playerProfile.maxRestDays = data.maxRestDays;
         playerProfile.hasMassageBuff = data.hasMassageBuff;
+        playerProfile.hasPurchasedOpponentInfo = data.hasPurchasedOpponentInfo;
 
         allRolesDict.TryGetValue(data.playerRoleAssetName, out var roleAsset);
         playerProfile.playerRoleAsset = roleAsset;
@@ -2093,6 +2098,7 @@ public class SaveData
     public int currentRestDays;
     public int maxRestDays;
     public bool hasMassageBuff;
+    public bool hasPurchasedOpponentInfo;
 
     public string playerRoleAssetName;
     public string equippedWeaponName;

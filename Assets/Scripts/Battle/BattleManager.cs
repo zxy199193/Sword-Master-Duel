@@ -347,9 +347,17 @@ public class BattleManager : MonoBehaviour
 
         if (slot.skillData.skillType == SkillType.Defend)
         {
-            int equipBonus = GetSkillTypeBonus(entity, SkillType.Defend);
-            entity.tempDamageReduction = slot.skillData.GetBasicDefend(slot.level) + entity.GetFinalEndurance() / 4 + equipBonus;  // 每4点耐力 +1 基础减伤
-            entity.tempHitWidthModifier = slot.skillData.GetHitAmend(slot.level);
+            if (slot.skillData.skillName == "力竭" || slot.skillData.skillName == "空过" || slot.skillData.skillName == "力竭/空过")
+            {
+                entity.tempDamageReduction = 0;
+                entity.tempHitWidthModifier = slot.skillData.GetHitAmend(slot.level);
+            }
+            else
+            {
+                int equipBonus = GetSkillTypeBonus(entity, SkillType.Defend);
+                entity.tempDamageReduction = slot.skillData.GetBasicDefend(slot.level) + entity.GetFinalEndurance() / 4 + equipBonus;  // 每4点耐力 +1 基础减伤
+                entity.tempHitWidthModifier = slot.skillData.GetHitAmend(slot.level);
+            }
         }
         else if (slot.skillData.skillType == SkillType.Dodge)
         {
@@ -601,6 +609,10 @@ public class BattleManager : MonoBehaviour
     public int GetActualSkillCost(BattleEntity entity, SkillSlot slot, SkillSlot pairedSubSkill = null)
     {
         if (slot == null || slot.skillData == null) return 0;
+        if (slot.skillData.skillName == "力竭" || slot.skillData.skillName == "空过" || slot.skillData.skillName == "力竭/空过")
+        {
+            return 0;
+        }
         int cost = slot.skillData.GetStaminaCost(slot.level);
 
         bool hasAgile = entity.activeStatuses.ContainsKey(StatusType.Agile);
@@ -750,8 +762,28 @@ public class BattleManager : MonoBehaviour
                          currentEnemySkill.skillData.skillType == SkillType.Dodge);
         if (pDefends || eDefends)
         {
-            if (pDefends) SpawnActionInfo(playerActionInfoAnchor, $"使用{GetSkillNameColored(currentPlayerSkill.skillData)}");
-            if (eDefends) SpawnActionInfo(enemyActionInfoAnchor,  $"使用{GetSkillNameColored(currentEnemySkill.skillData)}");
+            if (pDefends)
+            {
+                if (currentPlayerSkill.skillData.skillName == "力竭" || currentPlayerSkill.skillData.skillName == "空过" || currentPlayerSkill.skillData.skillName == "力竭/空过")
+                {
+                    SpawnActionInfo(playerActionInfoAnchor, "<color=red>力竭，无法动弹</color>");
+                }
+                else
+                {
+                    SpawnActionInfo(playerActionInfoAnchor, $"使用{GetSkillNameColored(currentPlayerSkill.skillData)}");
+                }
+            }
+            if (eDefends)
+            {
+                if (currentEnemySkill.skillData.skillName == "力竭" || currentEnemySkill.skillData.skillName == "空过" || currentEnemySkill.skillData.skillName == "力竭/空过")
+                {
+                    SpawnActionInfo(enemyActionInfoAnchor, "<color=red>力竭，无法动弹</color>");
+                }
+                else
+                {
+                    SpawnActionInfo(enemyActionInfoAnchor, $"使用{GetSkillNameColored(currentEnemySkill.skillData)}");
+                }
+            }
             yield return new WaitForSeconds(1f);
             if (pDefends) ApplyNonAttackSkills(playerEntity, currentPlayerSkill);
             if (eDefends) ApplyNonAttackSkills(enemyEntity,  currentEnemySkill);

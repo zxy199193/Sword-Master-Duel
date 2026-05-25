@@ -75,7 +75,7 @@ public class EquipItemUI : MonoBehaviour
 
     /// <summary>商店界面使用</summary>
     public void SetupForShop(EquipmentData equipData, int price, bool canAfford, bool isOwned,
-        Action<EquipmentData> onBuy)
+        Action<EquipmentData> onBuy, int reqDays = 0)
     {
         PopulateBasicInfo(equipData);
 
@@ -98,10 +98,55 @@ public class EquipItemUI : MonoBehaviour
             if (buyBtn)
             {
                 buyBtn.gameObject.SetActive(true);
-                buyBtn.interactable = canAfford;
+                buyBtn.interactable = true; // 保持可交互，以便捕获点击提示错误
+
+                // 应用置灰视觉颜色
+                ColorBlock defaultColors = buyBtn.colors;
+                if (canAfford)
+                {
+                    buyBtn.colors = defaultColors;
+                }
+                else
+                {
+                    ColorBlock disabledBlock = defaultColors;
+                    Color disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.5f);
+                    disabledBlock.normalColor = disabledColor;
+                    disabledBlock.highlightedColor = disabledColor;
+                    disabledBlock.pressedColor = disabledColor;
+                    disabledBlock.selectedColor = disabledColor;
+                    buyBtn.colors = disabledBlock;
+                }
+
                 if (buyBtnText) buyBtnText.text = price.ToString();
                 buyBtn.onClick.RemoveAllListeners();
-                buyBtn.onClick.AddListener(() => onBuy?.Invoke(currentData));
+                buyBtn.onClick.AddListener(() => {
+                    if (GameManager.Instance == null || GameManager.Instance.playerProfile == null) return;
+                    var profile = GameManager.Instance.playerProfile;
+
+                    bool goldInsufficient = profile.totalGold < price;
+                    bool daysInsufficient = profile.currentRestDays < reqDays;
+
+                    if (goldInsufficient || daysInsufficient)
+                    {
+                        string msg = "";
+                        if (goldInsufficient && daysInsufficient) msg = "剩余休息天数不足，金币不足";
+                        else if (daysInsufficient) msg = "剩余休息天数不足";
+                        else msg = "金币不足";
+
+                        if (GameManager.Instance.restUIManager != null)
+                        {
+                            GameManager.Instance.restUIManager.ShowToast(msg);
+                        }
+                        else
+                        {
+                            Debug.LogWarning(msg);
+                        }
+                    }
+                    else
+                    {
+                        onBuy?.Invoke(currentData);
+                    }
+                });
             }
         }
     }

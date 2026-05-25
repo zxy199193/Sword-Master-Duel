@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using System;
+using System.Collections.Generic;
 
 public class RoleSkillItemUI : MonoBehaviour
 {
@@ -53,9 +54,9 @@ public class RoleSkillItemUI : MonoBehaviour
 
     /// <summary>角色界面使用</summary>
     public void Setup(SkillSlot skillSlot, bool isEquipped, bool canUnequip,
-        Action<SkillSlot> onSelect, Action<SkillSlot> onUnequip)
+        Action<SkillSlot> onSelect, Action<SkillSlot> onUnequip, RoleData customRole = null)
     {
-        PopulateBasicInfo(skillSlot);
+        PopulateBasicInfo(skillSlot, customRole);
 
         var tooltipTrigger = GetComponent<SkillTooltipTrigger>();
         if (tooltipTrigger != null) tooltipTrigger.BindSkill(skillSlot.skillData);
@@ -93,7 +94,7 @@ public class RoleSkillItemUI : MonoBehaviour
 
     /// <summary>商店界面使用</summary>
     public void SetupForShop(SkillSlot skillSlot, int price, bool canAfford, bool isOwned,
-        string btnText, Action<SkillSlot> onBuy)
+        string btnText, Action<SkillSlot> onBuy, int reqDays = 0)
     {
         PopulateBasicInfo(skillSlot);
 
@@ -116,10 +117,67 @@ public class RoleSkillItemUI : MonoBehaviour
             if (buyBtn)
             {
                 buyBtn.gameObject.SetActive(true);
-                buyBtn.interactable = canAfford;
+                buyBtn.interactable = true; // 保持可交互，以便捕获点击提示错误
+
+                // 应用置灰视觉颜色
+                ColorBlock defaultColors = buyBtn.colors;
+                if (canAfford)
+                {
+                    buyBtn.colors = defaultColors;
+                }
+                else
+                {
+                    ColorBlock disabledBlock = defaultColors;
+                    Color disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.5f);
+                    disabledBlock.normalColor = disabledColor;
+                    disabledBlock.highlightedColor = disabledColor;
+                    disabledBlock.pressedColor = disabledColor;
+                    disabledBlock.selectedColor = disabledColor;
+                    buyBtn.colors = disabledBlock;
+                }
+
                 if (buyBtnText) buyBtnText.text = price.ToString();
                 buyBtn.onClick.RemoveAllListeners();
-                buyBtn.onClick.AddListener(() => onBuy?.Invoke(skillSlot));
+                buyBtn.onClick.AddListener(() => {
+                    if (GameManager.Instance == null || GameManager.Instance.playerProfile == null) return;
+                    var profile = GameManager.Instance.playerProfile;
+
+                    bool goldInsufficient = profile.totalGold < price;
+                    bool daysInsufficient = profile.currentRestDays < reqDays;
+
+                    // 道具需检查是否超过容量上限
+                    bool isItem = skillSlot.skillData != null && skillSlot.skillData.skillType == SkillType.Item;
+                    int currentCount = 0;
+                    int maxCapacity = profile.GetMaxItemCapacity();
+                    if (isItem)
+                    {
+                        foreach (var s in profile.equippedItems) { if (s != null && s.skillData == skillSlot.skillData) currentCount += s.quantity; }
+                        foreach (var s in profile.storageSkillsAndItems) { if (s != null && s.skillData == skillSlot.skillData) currentCount += s.quantity; }
+                    }
+                    bool isFull = isItem && currentCount >= maxCapacity;
+
+                    if (goldInsufficient || daysInsufficient || isFull)
+                    {
+                        string msg = "";
+                        if (isFull) msg = "道具已满";
+                        else if (goldInsufficient && daysInsufficient) msg = "剩余休息天数不足，金币不足";
+                        else if (daysInsufficient) msg = "剩余休息天数不足";
+                        else msg = "金币不足";
+
+                        if (GameManager.Instance.restUIManager != null)
+                        {
+                            GameManager.Instance.restUIManager.ShowToast(msg);
+                        }
+                        else
+                        {
+                            Debug.LogWarning(msg);
+                        }
+                    }
+                    else
+                    {
+                        onBuy?.Invoke(skillSlot);
+                    }
+                });
             }
         }
         ForceRebuildLayouts();
@@ -129,34 +187,166 @@ public class RoleSkillItemUI : MonoBehaviour
     // Private Methods - UI Generation
     // ==========================================
 
-    private int GetEffectiveLevel(SkillSlot slot)
+    private int GetStrength(RoleData customRole)
+    {
+        if (customRole != null)
+        {
+            int str = customRole.strength;
+            if (customRole.equippedWeapon != null) str += customRole.equippedWeapon.bonusStrength;
+            if (customRole.equippedArmor != null) str += customRole.equippedArmor.bonusStrength;
+            if (customRole.equippedAccessories != null)
+            {
+                foreach (var acc in customRole.equippedAccessories) if (acc != null) str += acc.bonusStrength;
+            }
+            return str;
+        }
+        else if (GameManager.Instance != null && GameManager.Instance.playerProfile != null)
+        {
+            return GameManager.Instance.playerProfile.GetFinalStrength();
+        }
+        return 0;
+    }
+
+    private int GetEndurance(RoleData customRole)
+    {
+        if (customRole != null)
+        {
+            int end = customRole.endurance;
+            if (customRole.equippedWeapon != null) end += customRole.equippedWeapon.bonusEndurance;
+            if (customRole.equippedArmor != null) end += customRole.equippedArmor.bonusEndurance;
+            if (customRole.equippedAccessories != null)
+            {
+                foreach (var acc in customRole.equippedAccessories) if (acc != null) end += acc.bonusEndurance;
+            }
+            return end;
+        }
+        else if (GameManager.Instance != null && GameManager.Instance.playerProfile != null)
+        {
+            return GameManager.Instance.playerProfile.GetFinalEndurance();
+        }
+        return 0;
+    }
+
+    private int GetMentality(RoleData customRole)
+    {
+        if (customRole != null)
+        {
+            int men = customRole.mentality;
+            if (customRole.equippedWeapon != null) men += customRole.equippedWeapon.bonusMentality;
+            if (customRole.equippedArmor != null) men += customRole.equippedArmor.bonusMentality;
+            if (customRole.equippedAccessories != null)
+            {
+                foreach (var acc in customRole.equippedAccessories) if (acc != null) men += acc.bonusMentality;
+            }
+            return men;
+        }
+        else if (GameManager.Instance != null && GameManager.Instance.playerProfile != null)
+        {
+            return GameManager.Instance.playerProfile.GetFinalMentality();
+        }
+        return 0;
+    }
+
+    private float GetWeaponAtkFactor(RoleData customRole)
+    {
+        if (customRole != null)
+        {
+            return customRole.equippedWeapon != null ? customRole.equippedWeapon.atkFactor : 1.0f;
+        }
+        else if (GameManager.Instance != null && GameManager.Instance.playerProfile != null)
+        {
+            return GameManager.Instance.playerProfile.GetWeaponAtkFactor();
+        }
+        return 1.0f;
+    }
+
+    private bool GetHasSkillUpgradeEffect(RoleData customRole)
+    {
+        if (customRole != null)
+        {
+            return false;
+        }
+        else if (GameManager.Instance != null && GameManager.Instance.playerProfile != null)
+        {
+            return GameManager.Instance.playerProfile.HasSkillUpgradeEffect();
+        }
+        return false;
+    }
+
+    private bool HasEquipEffect<T>(RoleData customRole, out T foundEffect) where T : GlobalBattleRules.EquipEffect
+    {
+        foundEffect = null;
+        List<EquipmentData> equips = new List<EquipmentData>();
+        if (customRole != null)
+        {
+            if (customRole.equippedWeapon != null) equips.Add(customRole.equippedWeapon);
+            if (customRole.equippedArmor != null) equips.Add(customRole.equippedArmor);
+            if (customRole.equippedAccessories != null)
+            {
+                foreach (var acc in customRole.equippedAccessories) if (acc != null) equips.Add(acc);
+            }
+        }
+        else if (GameManager.Instance != null && GameManager.Instance.playerProfile != null)
+        {
+            PlayerProfile profile = GameManager.Instance.playerProfile;
+            if (profile.equippedWeapon != null) equips.Add(profile.equippedWeapon);
+            if (profile.equippedArmor != null) equips.Add(profile.equippedArmor);
+            if (profile.equippedAccessories != null)
+            {
+                foreach (var acc in profile.equippedAccessories) if (acc != null) equips.Add(acc);
+            }
+        }
+
+        foreach (var eq in equips)
+        {
+            if (eq == null || eq.equipEffects == null) continue;
+            foreach (var effect in eq.equipEffects)
+            {
+                if (effect is T typedEffect)
+                {
+                    foundEffect = typedEffect;
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private int GetEffectiveLevel(SkillSlot slot, RoleData customRole = null)
     {
         if (slot.skillData.skillType == SkillType.Item) return slot.level;
         int effLevel = slot.level;
-        if (GameManager.Instance != null && GameManager.Instance.playerProfile != null && GameManager.Instance.playerProfile.HasSkillUpgradeEffect())
+        if (GetHasSkillUpgradeEffect(customRole))
         {
             effLevel++;
         }
         return Mathf.Min(effLevel, 3);
     }
 
-    private int GetEffectiveCost(SkillSlot slot, int effLevel)
+    private int GetEffectiveCost(SkillSlot slot, int effLevel, RoleData customRole = null)
     {
         int cost = slot.skillData.GetStaminaCost(effLevel);
-        if (slot.skillData.skillType != SkillType.Item && GameManager.Instance != null && GameManager.Instance.playerProfile != null && GameManager.Instance.playerProfile.HasSkillUpgradeEffect())
+        if (slot.skillData.skillType != SkillType.Item)
         {
-            cost = Mathf.Max(0, cost - 1);
+            if (GetHasSkillUpgradeEffect(customRole))
+            {
+                cost = Mathf.Max(0, cost - 1);
+            }
+            if (slot.skillData.skillType == SkillType.Special && HasEquipEffect<GlobalBattleRules.ReduceSpecialSkillCostEquipEffect>(customRole, out var reduceCostEff))
+            {
+                cost = Mathf.Max(0, cost - reduceCostEff.costReduction);
+            }
         }
         return cost;
     }
 
-    private void PopulateBasicInfo(SkillSlot skillSlot)
+    private void PopulateBasicInfo(SkillSlot skillSlot, RoleData customRole = null)
     {
         if (nameText) nameText.text = skillSlot.skillData.skillName;
         if (iconImage) iconImage.sprite = skillSlot.skillData.skillIcon;
         if (descText) descText.text = skillSlot.skillData.description;
 
-        int effLevel = GetEffectiveLevel(skillSlot);
+        int effLevel = GetEffectiveLevel(skillSlot, customRole);
 
         if (levelText)
         {
@@ -168,45 +358,57 @@ public class RoleSkillItemUI : MonoBehaviour
 
         switch (skillSlot.skillData.skillType)
         {
-            case SkillType.Attack: SetupAttackSkill(skillSlot, effLevel); break;
-            case SkillType.Defend: SetupDefendSkill(skillSlot, effLevel); break;
-            case SkillType.Dodge: SetupDodgeSkill(skillSlot, effLevel); break;
-            case SkillType.Special: SetupSpecialSkill(skillSlot, effLevel); break;
+            case SkillType.Attack: SetupAttackSkill(skillSlot, effLevel, customRole); break;
+            case SkillType.Defend: SetupDefendSkill(skillSlot, effLevel, customRole); break;
+            case SkillType.Dodge: SetupDodgeSkill(skillSlot, effLevel, customRole); break;
+            case SkillType.Special: SetupSpecialSkill(skillSlot, effLevel, customRole); break;
             case SkillType.Item: SetupItem(skillSlot); break;
         }
 
         DrawMiniHitBar(skillSlot, effLevel);
     }
 
-    private void SetupAttackSkill(SkillSlot slot, int effLevel)
+    private void SetupAttackSkill(SkillSlot slot, int effLevel, RoleData customRole)
     {
-        SetNodeText(damageNode, damageText, slot.skillData.GetBasicDamage(effLevel).ToString());
-        UpdateStaminaDisplay(GetEffectiveCost(slot, effLevel));
+        float rawBaseDamage = slot.skillData.GetBasicDamage(effLevel);
+        int str = GetStrength(customRole);
+        int strengthFlatBonus = str / 4;               // 每4点力量 +1 基础伤害
+        float strengthPercentBonus = 1f + 0.03f * str; // 每点力量 +3% 技能伤害
+        float weaponFactor = GetWeaponAtkFactor(customRole);
+
+        int modifiedDamage = Mathf.RoundToInt((rawBaseDamage + strengthFlatBonus) * weaponFactor * strengthPercentBonus);
+
+        SetNodeText(damageNode, damageText, modifiedDamage.ToString());
+        UpdateStaminaDisplay(GetEffectiveCost(slot, effLevel, customRole));
     }
 
-    private void SetupDefendSkill(SkillSlot slot, int effLevel)
+    private void SetupDefendSkill(SkillSlot slot, int effLevel, RoleData customRole)
     {
-        SetNodeText(defendNode, defendText, slot.skillData.GetBasicDefend(effLevel).ToString());
-        UpdateStaminaDisplay(GetEffectiveCost(slot, effLevel));
+        int baseDefend = Mathf.RoundToInt(slot.skillData.GetBasicDefend(effLevel));
+        int end = GetEndurance(customRole);
+        int modifiedDefend = baseDefend + (end / 4);
+
+        SetNodeText(defendNode, defendText, modifiedDefend.ToString());
+        UpdateStaminaDisplay(GetEffectiveCost(slot, effLevel, customRole));
         SetNodeText(hitAmendIconNode, hitAmendIconText, $"+{slot.skillData.GetHitAmend(effLevel)}");
     }
 
-    private void SetupDodgeSkill(SkillSlot slot, int effLevel)
+    private void SetupDodgeSkill(SkillSlot slot, int effLevel, RoleData customRole)
     {
-        UpdateStaminaDisplay(GetEffectiveCost(slot, effLevel));
-        SetNodeText(hitAmendIconNode, hitAmendIconText, slot.skillData.GetHitAmend(effLevel).ToString());
+        float hitAmend = slot.skillData.GetHitAmend(effLevel);
+        int men = GetMentality(customRole);
+        float modifiedHitAmend = hitAmend - Mathf.FloorToInt(men / 4f) * 3f;
+
+        UpdateStaminaDisplay(GetEffectiveCost(slot, effLevel, customRole));
+        SetNodeText(hitAmendIconNode, hitAmendIconText, modifiedHitAmend.ToString());
     }
 
-    private void SetupSpecialSkill(SkillSlot slot, int effLevel)
+    private void SetupSpecialSkill(SkillSlot slot, int effLevel, RoleData customRole)
     {
-        UpdateStaminaDisplay(GetEffectiveCost(slot, effLevel));
+        UpdateStaminaDisplay(GetEffectiveCost(slot, effLevel, customRole));
         int baseDur = slot.skillData.GetBaseDuration(effLevel);
-        int extraDur = 0;
-
-        if (GameManager.Instance != null && GameManager.Instance.playerProfile != null)
-        {
-            extraDur = Mathf.FloorToInt(GameManager.Instance.playerProfile.GetFinalMentality() / 6f);
-        }
+        int men = GetMentality(customRole);
+        int extraDur = Mathf.FloorToInt(men / 6f);
 
         SetNodeText(durationNode, durationText, Mathf.Max(1, baseDur + extraDur).ToString());
     }

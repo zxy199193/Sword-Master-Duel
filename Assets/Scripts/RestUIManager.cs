@@ -37,6 +37,11 @@ public class RestUIManager : MonoBehaviour
     public GameObject boardPanel;
     public Button bgMaskBtn;
 
+    [Header("UI References - Toast Tip Panel")]
+    public GameObject tipPanel;
+    public Text tipText;
+    public CanvasGroup tipCanvasGroup;
+
     [Header("UI References - Panel Close Buttons")]
     public Button homeCloseBtn;
     public Button dojoCloseBtn;
@@ -64,6 +69,10 @@ public class RestUIManager : MonoBehaviour
 
     [Header("UI References - Tavern & Board")]
     public Button drinkBtn;
+    public Button gatherInfoBtn; // “打听情报”按钮
+    public GameObject gatherInfoConfirmPanel; // 打听情报确认面板 (可选)
+    public Button gatherInfoConfirmBtn; // 确定按钮 (可选)
+    public Button gatherInfoCancelBtn; // 取消按钮 (可选)
     public Button taskEasyBtn;
     public Button taskMediumBtn;
     public Button taskHardBtn;
@@ -118,7 +127,17 @@ public class RestUIManager : MonoBehaviour
         if (waterfallBtn) waterfallBtn.onClick.AddListener(OnWaterfallClicked);
         if (templeBtn) templeBtn.onClick.AddListener(OnTempleClicked);
         if (drinkBtn) drinkBtn.onClick.AddListener(OnDrinkClicked);
+        if (gatherInfoBtn) gatherInfoBtn.onClick.AddListener(OnGatherInfoClicked);
+        if (gatherInfoConfirmBtn) gatherInfoConfirmBtn.onClick.AddListener(() => {
+            if (gatherInfoConfirmPanel) gatherInfoConfirmPanel.SetActive(false);
+            ExecuteGatherInfo();
+        });
+        if (gatherInfoCancelBtn) gatherInfoCancelBtn.onClick.AddListener(() => {
+            if (gatherInfoConfirmPanel) gatherInfoConfirmPanel.SetActive(false);
+        });
+        if (gatherInfoConfirmPanel) gatherInfoConfirmPanel.SetActive(false);
         if (rewardTooltipPanel != null) rewardTooltipPanel.SetActive(false);
+        if (tipPanel != null) tipPanel.SetActive(false);
         
         if (taskEasyBtn) taskEasyBtn.onClick.AddListener(() => OnTaskDifficultyClicked(TaskDifficulty.Easy));
         if (taskMediumBtn) taskMediumBtn.onClick.AddListener(() => OnTaskDifficultyClicked(TaskDifficulty.Medium));
@@ -186,6 +205,7 @@ public class RestUIManager : MonoBehaviour
         if (goldText) goldText.text = $"{profile.totalGold}";
         if (attrPointsText) attrPointsText.text = $"{profile.unallocatedPoints}";
         if (daysText) daysText.text = $"第{profile.currentRestDays}/{profile.maxRestDays}天";
+        UpdateButtonsVisualState();
     }
 
     // ==========================================
@@ -270,7 +290,11 @@ public class RestUIManager : MonoBehaviour
                 RefreshPlayerStatusUI();
             }
         }
-        else Debug.Log("天数不足，无法休息！");
+        else
+        {
+            ShowToast("剩余休息天数不足");
+            Debug.Log("天数不足，无法休息！");
+        }
     }
 
     private void OnWorkoutClicked()
@@ -296,33 +320,112 @@ public class RestUIManager : MonoBehaviour
                 RefreshPlayerStatusUI();
             }
         }
-        else Debug.Log("天数不足，无法锻炼！");
+        else
+        {
+            ShowToast("剩余休息天数不足");
+            Debug.Log("天数不足，无法锻炼！");
+        }
     }
 
     private void OnDrinkClicked()
     {
         var profile = GameManager.Instance.playerProfile;
-        if (profile.currentRestDays >= 1 && profile.totalGold >= 20)
+        bool daysIns = profile.currentRestDays < 1;
+        bool goldIns = profile.totalGold < 20;
+        if (daysIns || goldIns)
         {
-            profile.currentRestDays -= 1;
-            profile.ConsumeGold(20);
-            Debug.Log("酒馆饮酒：消耗1天，花费20金币。效果待定 TODO");
-            RefreshPlayerStatusUI();
+            if (daysIns && goldIns) ShowToast("剩余休息天数不足，金币不足");
+            else if (daysIns) ShowToast("剩余休息天数不足");
+            else ShowToast("金币不足");
+            Debug.Log("天数或金币不足，无法饮酒！");
+            return;
         }
-        else Debug.Log("天数或金币不足，无法饮酒！");
+
+        profile.currentRestDays -= 1;
+        profile.ConsumeGold(20);
+        Debug.Log("酒馆饮酒：消耗1天，花费20金币。效果待定 TODO");
+        RefreshPlayerStatusUI();
+    }
+
+    private void OnGatherInfoClicked()
+    {
+        if (GameManager.Instance == null || GameManager.Instance.playerProfile == null) return;
+        var profile = GameManager.Instance.playerProfile;
+
+        if (profile.hasPurchasedOpponentInfo)
+        {
+            ShowToast("情报已获取");
+            return;
+        }
+
+        if (gatherInfoConfirmPanel != null)
+        {
+            gatherInfoConfirmPanel.SetActive(true);
+        }
+        else
+        {
+            ExecuteGatherInfo();
+        }
+    }
+
+    private void ExecuteGatherInfo()
+    {
+        if (GameManager.Instance == null || GameManager.Instance.playerProfile == null) return;
+        var profile = GameManager.Instance.playerProfile;
+
+        if (profile.hasPurchasedOpponentInfo)
+        {
+            ShowToast("情报已获取");
+            return;
+        }
+
+        if (profile.totalGold >= 30)
+        {
+            if (transitionUI != null)
+            {
+                transitionUI.ShowTransition("已获取下一场决斗所有对手的情报信息", () =>
+                {
+                    profile.ConsumeGold(30);
+                    profile.hasPurchasedOpponentInfo = true;
+                    RefreshPlayerStatusUI();
+                    Debug.Log("打听情报成功：消耗 30 金币，已获取下一场决斗所有对手的情报信息。");
+                });
+            }
+            else
+            {
+                profile.ConsumeGold(30);
+                profile.hasPurchasedOpponentInfo = true;
+                RefreshPlayerStatusUI();
+                Debug.Log("打听情报成功：消耗 30 金币，已获取下一场决斗所有对手的情报信息。");
+            }
+        }
+        else
+        {
+            ShowToast("金币不足");
+            Debug.Log("金币不足，无法打听情报！");
+        }
     }
 
     private void OnTaskDifficultyClicked(TaskDifficulty difficulty)
     {
         if (GameManager.Instance == null) return;
-        if (difficulty == TaskDifficulty.Easy && GameManager.Instance.isEasyTaskCompleted) return;
-        if (difficulty == TaskDifficulty.Medium && GameManager.Instance.isMediumTaskCompleted) return;
-        if (difficulty == TaskDifficulty.Hard && GameManager.Instance.isHardTaskCompleted) return;
-        if (difficulty == TaskDifficulty.Extreme && GameManager.Instance.isExtremeTaskCompleted) return;
+        
+        bool isCompleted = false;
+        if (difficulty == TaskDifficulty.Easy && GameManager.Instance.isEasyTaskCompleted) isCompleted = true;
+        else if (difficulty == TaskDifficulty.Medium && GameManager.Instance.isMediumTaskCompleted) isCompleted = true;
+        else if (difficulty == TaskDifficulty.Hard && GameManager.Instance.isHardTaskCompleted) isCompleted = true;
+        else if (difficulty == TaskDifficulty.Extreme && GameManager.Instance.isExtremeTaskCompleted) isCompleted = true;
+
+        if (isCompleted)
+        {
+            ShowToast("已完成该任务，下次休息日刷新");
+            return;
+        }
 
         var profile = GameManager.Instance.playerProfile;
         if (profile.currentRestDays < 1)
         {
+            ShowToast("剩余休息天数不足");
             Debug.Log("天数不足，无法接任务！");
             return;
         }
@@ -354,6 +457,7 @@ public class RestUIManager : MonoBehaviour
         var profile = GameManager.Instance.playerProfile;
         if (profile.currentRestDays < 1)
         {
+            ShowToast("剩余休息天数不足");
             Debug.Log("天数不足，无法瀑布冥想！");
             return;
         }
@@ -485,15 +589,14 @@ public class RestUIManager : MonoBehaviour
     private void OnTempleClicked()
     {
         var profile = GameManager.Instance.playerProfile;
-        if (profile.currentRestDays < 1)
+        bool daysIns = profile.currentRestDays < 1;
+        bool goldIns = profile.totalGold < 100;
+        if (daysIns || goldIns)
         {
-            Debug.Log("天数不足，无法访问遗忘神庙！");
-            return;
-        }
-
-        if (profile.totalGold < 100)
-        {
-            Debug.Log("金币不足，无法访问遗忘神庙！");
+            if (daysIns && goldIns) ShowToast("剩余休息天数不足，金币不足");
+            else if (daysIns) ShowToast("剩余休息天数不足");
+            else ShowToast("金币不足");
+            Debug.Log("天数或金币不足，无法访问遗忘神庙！");
             return;
         }
 
@@ -538,6 +641,113 @@ public class RestUIManager : MonoBehaviour
 
             RefreshPlayerStatusUI();
         }
+    }
+
+    private Coroutine currentToastCoroutine;
+
+    public void ShowToast(string message)
+    {
+        if (tipPanel == null || tipText == null)
+        {
+            Debug.LogWarning("提示面板未绑定，提示内容：" + message);
+            return;
+        }
+
+        tipText.text = message;
+        tipPanel.SetActive(true);
+        if (tipCanvasGroup != null)
+        {
+            tipCanvasGroup.alpha = 1f;
+        }
+
+        if (currentToastCoroutine != null) StopCoroutine(currentToastCoroutine);
+        currentToastCoroutine = StartCoroutine(ToastRoutine());
+    }
+
+    private System.Collections.IEnumerator ToastRoutine()
+    {
+        // 出现 1 秒
+        yield return new WaitForSeconds(1.0f);
+
+        // 在 1 秒内淡出
+        float elapsed = 0f;
+        float duration = 1.0f;
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            if (tipCanvasGroup != null)
+            {
+                tipCanvasGroup.alpha = Mathf.Clamp01(1f - (elapsed / duration));
+            }
+            yield return null;
+        }
+
+        if (tipCanvasGroup != null) tipCanvasGroup.alpha = 0f;
+        if (tipPanel != null) tipPanel.SetActive(false);
+    }
+
+    private System.Collections.Generic.Dictionary<Button, ColorBlock> originalColors = new System.Collections.Generic.Dictionary<Button, ColorBlock>();
+
+    private void SetButtonVisualState(Button btn, bool isConditionMet)
+    {
+        if (btn == null) return;
+
+        if (!originalColors.ContainsKey(btn))
+        {
+            originalColors[btn] = btn.colors;
+        }
+
+        var defaultColors = originalColors[btn];
+        if (isConditionMet)
+        {
+            btn.colors = defaultColors;
+        }
+        else
+        {
+            ColorBlock disabledBlock = defaultColors;
+            Color disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.5f); // 半透明灰色
+            disabledBlock.normalColor = disabledColor;
+            disabledBlock.highlightedColor = disabledColor;
+            disabledBlock.pressedColor = disabledColor;
+            disabledBlock.selectedColor = disabledColor;
+            btn.colors = disabledBlock;
+        }
+    }
+
+    private void UpdateButtonsVisualState()
+    {
+        if (GameManager.Instance == null || GameManager.Instance.playerProfile == null) return;
+        var profile = GameManager.Instance.playerProfile;
+
+        // 1. restBtn: 1 day, 0 gold
+        SetButtonVisualState(restBtn, profile.currentRestDays >= 1);
+
+        // 2. workoutBtn: 2 days, 0 gold
+        SetButtonVisualState(workoutBtn, profile.currentRestDays >= 2);
+
+        // 3. waterfallBtn: 1 day, 0 gold
+        SetButtonVisualState(waterfallBtn, profile.currentRestDays >= 1);
+
+        // 4. templeBtn: 1 day, 100 gold
+        SetButtonVisualState(templeBtn, profile.currentRestDays >= 1 && profile.totalGold >= 100);
+
+        // 5. drinkBtn: 1 day, 20 gold
+        SetButtonVisualState(drinkBtn, profile.currentRestDays >= 1 && profile.totalGold >= 20);
+
+        // 6. gatherInfoBtn: 0 days, 30 gold
+        bool infoAvail = profile.totalGold >= 30 && !profile.hasPurchasedOpponentInfo;
+        SetButtonVisualState(gatherInfoBtn, infoAvail);
+
+        // 7. tasks: 1 day, 0 gold
+        bool easyAvail = profile.currentRestDays >= 1 && !GameManager.Instance.isEasyTaskCompleted;
+        bool medAvail = profile.currentRestDays >= 1 && !GameManager.Instance.isMediumTaskCompleted;
+        bool hardAvail = profile.currentRestDays >= 1 && !GameManager.Instance.isHardTaskCompleted;
+        bool extAvail = profile.currentRestDays >= 1 && !GameManager.Instance.isExtremeTaskCompleted;
+
+        SetButtonVisualState(taskEasyBtn, easyAvail);
+        SetButtonVisualState(taskMediumBtn, medAvail);
+        SetButtonVisualState(taskHardBtn, hardAvail);
+        SetButtonVisualState(taskExtremeBtn, extAvail);
     }
 
     private System.Collections.Generic.List<SkillSlot> GetUpgradableSkills(PlayerProfile profile, int levelReq)
@@ -591,10 +801,11 @@ public class RestUIManager : MonoBehaviour
         SpawnTaskRewardItem(hardRewardParent, GameManager.Instance.taskHardReward, hardTooltipRoot);
         SpawnTaskRewardItem(extremeRewardParent, GameManager.Instance.taskExtremeReward, extremeTooltipRoot);
 
-        if (taskEasyBtn) taskEasyBtn.interactable = !GameManager.Instance.isEasyTaskCompleted;
-        if (taskMediumBtn) taskMediumBtn.interactable = !GameManager.Instance.isMediumTaskCompleted;
-        if (taskHardBtn) taskHardBtn.interactable = !GameManager.Instance.isHardTaskCompleted;
-        if (taskExtremeBtn) taskExtremeBtn.interactable = !GameManager.Instance.isExtremeTaskCompleted;
+        // Keep them interactable to allow clicking and displaying toast
+        if (taskEasyBtn) taskEasyBtn.interactable = true;
+        if (taskMediumBtn) taskMediumBtn.interactable = true;
+        if (taskHardBtn) taskHardBtn.interactable = true;
+        if (taskExtremeBtn) taskExtremeBtn.interactable = true;
     }
 
     private void SpawnTaskRewardItem(Transform parent, LevelExtraRewardEntry entry, Transform targetTooltipRoot)

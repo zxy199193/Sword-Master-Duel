@@ -207,7 +207,7 @@ public class TravelMerchantUI : MonoBehaviour
                     if (restUIManager) restUIManager.RefreshPlayerStatusUI();
                 }
             }
-        });
+        }, isItem ? 0 : 1);
     }
 
     private void CreateEquipItemUI(EquipmentData equip, PlayerProfile profile, Transform targetRoot)
