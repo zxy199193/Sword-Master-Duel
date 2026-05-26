@@ -199,6 +199,7 @@ public class BattleEntity : MonoBehaviour
                 foreach (var acc in roleData.equippedAccessories) if (acc != null) finalStr += acc.bonusStrength;
             }
         }
+        if (activeStatuses.ContainsKey(StatusType.Overdrawn)) finalStr += 4;
         if (activeStatuses.ContainsKey(StatusType.Overclock)) finalStr = Mathf.FloorToInt(finalStr * 1.5f);
         return finalStr;
     }
@@ -255,6 +256,7 @@ public class BattleEntity : MonoBehaviour
                 foreach (var acc in roleData.equippedAccessories) if (acc != null) finalMen += acc.bonusMentality;
             }
         }
+        if (activeStatuses.ContainsKey(StatusType.Overdrawn)) finalMen += 4;
         if (activeStatuses.ContainsKey(StatusType.Overclock)) finalMen = Mathf.FloorToInt(finalMen * 1.5f);
         return finalMen;
     }
@@ -349,12 +351,6 @@ public class BattleEntity : MonoBehaviour
                 foreach (var acc in roleData.equippedAccessories) if (acc != null) baseMax += acc.bonusStamina;
             }
         }
-        
-        // 加上饰品的额外体力上限
-        if (roleData.equippedAccessories != null)
-        {
-            foreach (var acc in roleData.equippedAccessories) if (acc != null) baseMax += acc.bonusStamina;
-        }
 
         // Exhausted（虚脱）：体力上限压至 1
         if (activeStatuses.ContainsKey(StatusType.Exhausted))
@@ -386,7 +382,7 @@ public class BattleEntity : MonoBehaviour
         // 紧张/集中由原百分比增减改为固定数值增减
         if (activeStatuses.ContainsKey(StatusType.Tension)) baseSpeed += 20f;
         if (activeStatuses.ContainsKey(StatusType.Focus)) baseSpeed -= 20f;
-        if (activeStatuses.ContainsKey(StatusType.Enraged)) baseSpeed += 60f;
+        if (activeStatuses.ContainsKey(StatusType.Enraged)) baseSpeed += globalBaseSpeed * 0.5f;
 
         if (activeStatuses.ContainsKey(StatusType.Dizzy))
         {
@@ -628,10 +624,12 @@ public class BattleEntity : MonoBehaviour
         TickStatuses(); 
     }
 
-    public void AddStatus(StatusType type, int duration, BattleEntity source = null)
+    public void AddStatus(StatusType type, int duration, BattleEntity source = null, bool ignoreModifiers = false)
     {
+        bool bypass = ignoreModifiers || type == StatusType.Exhausted;
+
         // 加护免疫来自对方的负面状态
-        if (source != null && source != this && activeStatuses.ContainsKey(StatusType.Protection) && IsNegativeStatus(type))
+        if (!bypass && source != null && source != this && activeStatuses.ContainsKey(StatusType.Protection) && IsNegativeStatus(type))
         {
             Debug.Log($"[{roleData.roleName}] 的加护免疫了来自对手的负面状态 {type}！");
             BattleManager bm = GameObject.FindObjectOfType<BattleManager>();
@@ -640,23 +638,27 @@ public class BattleEntity : MonoBehaviour
         }
 
         // 免疫检查
-        if (IsImmuneTo(type))
+        if (!bypass && IsImmuneTo(type))
         {
             Debug.Log($"[{roleData.roleName}] 免疫了 {type} 效果！");
             return;
         }
 
         int finalDuration = duration;
-        if (IsNegativeStatus(type))
+        if (!bypass && IsNegativeStatus(type))
         {
-            int reduceTurns = GetDebuffDurationReduction();
-            finalDuration -= reduceTurns;
-            if (finalDuration <= 0)
+            // 只有来自对手的负面状态才会受到装备的持续时间减免 (e.g. 守护手环)
+            if (source != null && source != this)
             {
-                Debug.Log($"[{roleData.roleName}] 通过装备效果抵消了 {type} 效果！");
-                BattleManager bm = GameObject.FindObjectOfType<BattleManager>();
-                if (bm != null) bm.SpawnGeneralPopup(isPlayer, "<color=#00FFFF>抵抗!</color>");
-                return;
+                int reduceTurns = GetDebuffDurationReduction();
+                finalDuration -= reduceTurns;
+                if (finalDuration <= 0)
+                {
+                    Debug.Log($"[{roleData.roleName}] 通过装备效果抵消了 {type} 效果！");
+                    BattleManager bm = GameObject.FindObjectOfType<BattleManager>();
+                    if (bm != null) bm.SpawnGeneralPopup(isPlayer, "<color=#00FFFF>抵抗!</color>");
+                    return;
+                }
             }
         }
 
@@ -667,10 +669,11 @@ public class BattleEntity : MonoBehaviour
 
     private bool IsNegativeStatus(StatusType type)
     {
-        return type == StatusType.Dizzy || type == StatusType.Impatient || type == StatusType.Burn ||
-               type == StatusType.Paralyzed || type == StatusType.Frozen || type == StatusType.Spikes ||
-               type == StatusType.Smoked || type == StatusType.Exhausted || type == StatusType.Overdrawn ||
-               type == StatusType.Cursed || type == StatusType.Poisoned;
+        return type == StatusType.Tension || type == StatusType.Dizzy || type == StatusType.Impatient || 
+               type == StatusType.Burn || type == StatusType.Paralyzed || type == StatusType.Frozen || 
+               type == StatusType.Spikes || type == StatusType.Smoked || type == StatusType.Exhausted || 
+               type == StatusType.Overdrawn || type == StatusType.Cursed || type == StatusType.Poisoned || 
+               type == StatusType.Obscured;
     }
 
     private int GetDebuffDurationReduction()
@@ -829,7 +832,7 @@ public class BattleEntity : MonoBehaviour
                 {
                     // 透支结束：施加 2 回合虚脱，期间体力上限压至 1
                     BattleManager bm = GameObject.FindObjectOfType<BattleManager>();
-                    AddStatus(StatusType.Exhausted, 2);
+                    AddStatus(StatusType.Exhausted, 2, null, true);
                     int newMax = GetFinalMaxStamina(); // 此时已含虚脱上限=1
                     if (currentStamina > newMax) currentStamina = newMax;
                     OnStaminaChanged?.Invoke();
@@ -839,9 +842,9 @@ public class BattleEntity : MonoBehaviour
                 
                 if (key == StatusType.Overclock)
                 {
-                    // 超频结束：进入2回合虚脱，上限压至1
+                    // 超频进入/结束：进入2回合虚脱，上限压至1
                     BattleManager bm = GameObject.FindObjectOfType<BattleManager>();
-                    AddStatus(StatusType.Exhausted, 2);
+                    AddStatus(StatusType.Exhausted, 2, null, true);
                     int newMax = GetFinalMaxStamina(); // 会读取刚才加上的状态返回 1
                     if (currentStamina > newMax) currentStamina = newMax;
                     OnStaminaChanged?.Invoke();

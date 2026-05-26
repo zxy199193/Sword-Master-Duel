@@ -203,7 +203,31 @@ public class BattleManager : MonoBehaviour
                     }
                     else if (slot.skillData.skillType == SkillType.Special || (slot.skillData.skillType == SkillType.Item && slot.quantity > 0))
                     {
-                        validSubSkills.Add(new KeyValuePair<SkillSlot, int>(slot, weight));
+                        // AI 优化：如果该特殊技能会给自己施加 Buff，且该 Buff 已经存在于身上，则不随机该技能
+                        bool buffAlreadyActive = false;
+                        if (slot.skillData.effects != null)
+                        {
+                            foreach (var effect in slot.skillData.effects)
+                            {
+                                if (effect is ApplyStatusEffect se && se.applyToSelf)
+                                {
+                                    if (enemyEntity.activeStatuses.ContainsKey(se.statusType))
+                                    {
+                                        buffAlreadyActive = true;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+
+                        if (!buffAlreadyActive)
+                        {
+                            validSubSkills.Add(new KeyValuePair<SkillSlot, int>(slot, weight));
+                        }
+                        else
+                        {
+                            Debug.Log($"<color=orange>[AI 优化] 跳过招式《{slot.skillData.skillName}》，因为自身已有该状态！</color>");
+                        }
                     }
                 }
             }

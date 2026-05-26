@@ -218,7 +218,7 @@ public class DamageSettleState : BattleState
 
             if (attacker.activeStatuses.ContainsKey(StatusType.Enraged))
             {
-                totalBaseDamage += 10;
+                totalBaseDamage += 6;
             }
 
             if (attacker.activeStatuses.ContainsKey(StatusType.FireEnchant) && skill.skillType == SkillType.Attack)
@@ -236,7 +236,7 @@ public class DamageSettleState : BattleState
             {
                 int skillBase = Mathf.RoundToInt(skill.GetBasicDamage(level));
                 int excitedBonus = attacker.activeStatuses.ContainsKey(StatusType.Excited) ? 6 : 0;
-                int enragedBonus = attacker.activeStatuses.ContainsKey(StatusType.Enraged) ? 10 : 0;
+                int enragedBonus = attacker.activeStatuses.ContainsKey(StatusType.Enraged) ? 6 : 0;
                 int fireEnchantBonus = (attacker.activeStatuses.ContainsKey(StatusType.FireEnchant) && skill.skillType == SkillType.Attack) ? 2 : 0;
                 string correctionBreakdown = $"力量:{strengthFlatBonus}+装备:{equipDamageModifier}+特效:{skillEffectBaseDamageMod}+攻击类型:{attackTypeBonus}+亢奋:{excitedBonus}+狂暴:{enragedBonus}+火焰附加:{fireEnchantBonus}-减伤:{totalReduction}";
                 Debug.Log(

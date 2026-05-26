@@ -591,6 +591,18 @@ public class GameManager : MonoBehaviour
 
         battleManager.gameObject.SetActive(true);
         battleManager.SetupNewBattle(playerProfile.playerRoleAsset, currentEnemyData);
+
+        if (AudioManager.Instance != null)
+        {
+            if (currentMainLevelIndex == 7 && currentNodeIndex == 2 && !isDoingTask)
+            {
+                AudioManager.Instance.SwitchBGM(AudioManager.BgmType.Boss);
+            }
+            else
+            {
+                AudioManager.Instance.SwitchBGM(AudioManager.BgmType.Battle);
+            }
+        }
     }
 
     public void StartTaskBattle(TaskDifficulty difficulty)
@@ -662,6 +674,10 @@ public class GameManager : MonoBehaviour
             {
                 battleManager.gameObject.SetActive(true);
                 battleManager.gameDefeatPanel.SetActive(true);
+                if (AudioManager.Instance != null)
+                {
+                    AudioManager.Instance.PlayDefeatSound();
+                }
             }
             else
             {
@@ -1100,6 +1116,11 @@ public class GameManager : MonoBehaviour
         LevelData currentLevel = allLevels[currentMainLevelIndex];
         levelUIManager.UpdateAndShow(currentLevel, currentGroupA, currentGroupB,
                                      currentGroupAExtraReward, currentGroupBExtraReward);
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.SwitchBGM(AudioManager.BgmType.None);
+        }
     }
 
     private void EndCurrentLevelGroup()
@@ -1192,6 +1213,10 @@ public class GameManager : MonoBehaviour
                     {
                         battleManager.gameObject.SetActive(true);
                         battleManager.gameVictoryPanel.SetActive(true);
+                        if (AudioManager.Instance != null)
+                        {
+                            AudioManager.Instance.PlayVictorySound();
+                        }
                     }
                     else
                     {
@@ -1205,6 +1230,10 @@ public class GameManager : MonoBehaviour
                 if (battleManager != null && battleManager.gameVictoryPanel != null)
                 {
                     battleManager.gameVictoryPanel.SetActive(true);
+                    if (AudioManager.Instance != null)
+                    {
+                        AudioManager.Instance.PlayVictorySound();
+                    }
                 }
                 else
                 {
@@ -1276,6 +1305,11 @@ public class GameManager : MonoBehaviour
         LevelData currentLevel = allLevels[currentMainLevelIndex];
         levelUIManager.UpdateAndShow(currentLevel, currentGroupA, currentGroupB,
                                      currentGroupAExtraReward, currentGroupBExtraReward);
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.SwitchBGM(AudioManager.BgmType.None);
+        }
     }
 
     private void EnterRestUI()
@@ -1283,6 +1317,11 @@ public class GameManager : MonoBehaviour
         battleManager.gameObject.SetActive(false);
         levelUIManager.gameObject.SetActive(false);
         restUIManager.ShowPanel();
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.SwitchBGM(AudioManager.BgmType.Default);
+        }
     }
 
     private void AwardLevelReward(LevelExtraRewardEntry extra)
@@ -1999,6 +2038,11 @@ public class GameManager : MonoBehaviour
         levelUIManager.gameObject.SetActive(false);
         restUIManager.ShowPanel();
 
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.SwitchBGM(AudioManager.BgmType.Default);
+        }
+
         Debug.Log("<color=lime>[GameManager] Game Loaded Successfully!</color>");
     }
 
@@ -2039,6 +2083,11 @@ public class GameManager : MonoBehaviour
         {
             mainMenuPanel.SetActive(true);
             RefreshMainMenuButtons();
+        }
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.SwitchBGM(AudioManager.BgmType.None);
         }
     }
 

@@ -170,7 +170,7 @@ public class SkillItemUI : MonoBehaviour
 
             // 4. 状态增益 (Excited / Enraged)
             int excitedBonus = boundCaster.activeStatuses.ContainsKey(StatusType.Excited) ? 6 : 0;
-            int enragedBonus = boundCaster.activeStatuses.ContainsKey(StatusType.Enraged) ? 10 : 0;
+            int enragedBonus = boundCaster.activeStatuses.ContainsKey(StatusType.Enraged) ? 6 : 0;
 
             // 5. 综合计算 (保留 float 精度到最后一步取整)
             float totalBaseDamage = rawBaseDamage + strengthFlatBonus + attackTypeBonus + excitedBonus + enragedBonus;

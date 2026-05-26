@@ -151,6 +151,8 @@ public class RecoverStaminaEffect : SkillEffect
 [Serializable]
 public class RemoveStatusEffect : SkillEffect
 {
+    [Tooltip("是否移除自身状态？（默认勾选，否则为对手）")]
+    public bool applyToSelf = true;
     [Tooltip("是否移除所有负面状态？")]
     public bool removeAllNegative;
     [Tooltip("如果是移除特定状态，请在这里列出")]
@@ -158,10 +160,11 @@ public class RemoveStatusEffect : SkillEffect
 
     public override void Execute(BattleEntity caster, BattleEntity target, BattleManager manager, int skillLevel)
     {
+        BattleEntity actualTarget = applyToSelf ? caster : target;
         List<StatusType> toRemove = new List<StatusType>();
         if (removeAllNegative)
         {
-            foreach (var key in target.activeStatuses.Keys.ToList())
+            foreach (var key in actualTarget.activeStatuses.Keys.ToList())
             {
                 if (IsNegative(key)) toRemove.Add(key);
             }
@@ -170,24 +173,26 @@ public class RemoveStatusEffect : SkillEffect
         {
             foreach (var type in specificTypes)
             {
-                if (target.activeStatuses.ContainsKey(type)) toRemove.Add(type);
+                if (actualTarget.activeStatuses.ContainsKey(type)) toRemove.Add(type);
             }
         }
 
-        foreach (var type in toRemove) target.activeStatuses.Remove(type);
+        foreach (var type in toRemove) actualTarget.activeStatuses.Remove(type);
         
         if (toRemove.Count > 0)
         {
-            target.OnStatusChanged?.Invoke();
-            manager.SpawnGeneralPopup(target.isPlayer, "净化成功");
+            actualTarget.OnStatusChanged?.Invoke();
+            manager.SpawnGeneralPopup(actualTarget.isPlayer, "净化成功");
         }
     }
 
     private bool IsNegative(StatusType type)
     {
-        return type == StatusType.Dizzy || type == StatusType.Impatient || type == StatusType.Overdrawn ||
-               type == StatusType.Obscured || type == StatusType.Smoked || type == StatusType.Burn ||
-               type == StatusType.Paralyzed || type == StatusType.Frozen;
+        return type == StatusType.Tension || type == StatusType.Dizzy || type == StatusType.Impatient || 
+               type == StatusType.Burn || type == StatusType.Paralyzed || type == StatusType.Frozen || 
+               type == StatusType.Spikes || type == StatusType.Smoked || type == StatusType.Exhausted || 
+               type == StatusType.Overdrawn || type == StatusType.Cursed || type == StatusType.Poisoned || 
+               type == StatusType.Obscured;
     }
 }
 
