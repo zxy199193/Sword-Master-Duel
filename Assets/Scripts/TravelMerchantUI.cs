@@ -33,6 +33,10 @@ public class TravelMerchantUI : MonoBehaviour
     public Button autoEquipFullConfirmBtn;
     public Button autoEquipFullCancelBtn;
 
+    [Header("Refresh Feature")]
+    public Button refreshBtn;
+    public Text refreshCostText;
+
     private RestUIManager restUIManager;
 
     // ==========================================
@@ -65,8 +69,10 @@ public class TravelMerchantUI : MonoBehaviour
 
     public void OpenMerchant()
     {
+        SetupRefreshUI();
         gameObject.SetActive(true);
         RefreshGoldText();
+        UpdateRefreshCostDisplay();
         ClearList();
 
         if (GameManager.Instance == null || GameManager.Instance.playerProfile == null) return;
@@ -468,6 +474,144 @@ public class TravelMerchantUI : MonoBehaviour
         }
             
         profile.storageSkillsAndItems.Add(new SkillSlot { skillData = itemData, level = 1, quantity = 1 });
+    }
+
+    private void SetupRefreshUI()
+    {
+        if (refreshBtn != null)
+        {
+            refreshBtn.onClick.RemoveAllListeners();
+            refreshBtn.onClick.AddListener(OnRefreshMerchantClicked);
+            return;
+        }
+
+        // Try to find if already in hierarchy
+        Button[] buttons = GetComponentsInChildren<Button>(true);
+        foreach (var btn in buttons)
+        {
+            if (btn.gameObject.name.Contains("Refresh") || btn.gameObject.name.Contains("刷新"))
+            {
+                refreshBtn = btn;
+                break;
+            }
+        }
+
+        // Find existing text by name if any
+        Text[] texts = GetComponentsInChildren<Text>(true);
+        foreach (var txt in texts)
+        {
+            if (txt.gameObject.name.Contains("RefreshCost") || txt.gameObject.name.Contains("MerchantRefreshCost"))
+            {
+                refreshCostText = txt;
+                break;
+            }
+        }
+
+        // If not found, clone closeBtn
+        if (refreshBtn == null && closeBtn != null)
+        {
+            GameObject clone = Instantiate(closeBtn.gameObject, closeBtn.transform.parent);
+            clone.name = "RefreshMerchantBtn";
+            refreshBtn = clone.GetComponent<Button>();
+
+            // Change button text to "刷新"
+            Text btnTxt = refreshBtn.GetComponentInChildren<Text>();
+            if (btnTxt != null)
+            {
+                btnTxt.text = "刷新";
+            }
+
+            // Adjust position
+            RectTransform closeRt = closeBtn.GetComponent<RectTransform>();
+            RectTransform refreshRt = refreshBtn.GetComponent<RectTransform>();
+            if (closeRt != null && refreshRt != null)
+            {
+                float width = closeRt.rect.width;
+                if (width <= 0f) width = 80f;
+                // Move refreshBtn to the left of closeBtn
+                refreshRt.anchoredPosition = closeRt.anchoredPosition + new Vector2(-(width + 20f), 0f);
+
+                // Create a text next to refreshBtn for cost (pure number)
+                if (refreshCostText == null)
+                {
+                    GameObject costGo = new GameObject("RefreshCostText", typeof(Text));
+                    costGo.transform.SetParent(refreshBtn.transform.parent, false);
+                    refreshCostText = costGo.GetComponent<Text>();
+                    
+                    RectTransform costRt = costGo.GetComponent<RectTransform>();
+                    costRt.anchorMin = refreshRt.anchorMin;
+                    costRt.anchorMax = refreshRt.anchorMax;
+                    costRt.pivot = refreshRt.pivot;
+                    costRt.sizeDelta = new Vector2(60f, refreshRt.sizeDelta.y);
+                    // Position cost text to the left of refreshBtn
+                    costRt.anchoredPosition = refreshRt.anchoredPosition + new Vector2(-(width + 10f), 0f);
+
+                    // Style cost text
+                    if (btnTxt != null)
+                    {
+                        refreshCostText.font = btnTxt.font;
+                        refreshCostText.fontSize = btnTxt.fontSize;
+                        refreshCostText.color = Color.yellow; // yellow for gold cost
+                        refreshCostText.alignment = TextAnchor.MiddleRight;
+                    }
+                }
+            }
+        }
+
+        if (refreshBtn != null)
+        {
+            refreshBtn.onClick.RemoveAllListeners();
+            refreshBtn.onClick.AddListener(OnRefreshMerchantClicked);
+        }
+    }
+
+    private void UpdateRefreshCostDisplay()
+    {
+        if (refreshCostText != null && GameManager.Instance != null && GameManager.Instance.playerProfile != null)
+        {
+            int cost = 20 + GameManager.Instance.playerProfile.merchantRefreshTimes * 20;
+            refreshCostText.text = cost.ToString();
+        }
+    }
+
+    private void OnRefreshMerchantClicked()
+    {
+        if (GameManager.Instance == null || GameManager.Instance.playerProfile == null) return;
+        var profile = GameManager.Instance.playerProfile;
+
+        int cost = 20 + profile.merchantRefreshTimes * 20;
+
+        if (profile.totalGold < cost)
+        {
+            if (restUIManager != null)
+            {
+                restUIManager.ShowToast("金币不足！");
+            }
+            else
+            {
+                Debug.LogWarning("金币不足！");
+            }
+            return;
+        }
+
+        // Consume gold
+        profile.ConsumeGold(cost);
+
+        // Increment refresh count
+        profile.merchantRefreshTimes++;
+
+        // Refresh GameManager items
+        GameManager.Instance.RefreshTravelMerchantProducts();
+
+        // Refresh UI
+        RefreshGoldText();
+        OpenMerchant();
+        if (restUIManager != null)
+        {
+            restUIManager.RefreshPlayerStatusUI();
+        }
+
+        UpdateRefreshCostDisplay();
     }
 
     // ==========================================

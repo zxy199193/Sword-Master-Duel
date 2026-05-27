@@ -45,7 +45,19 @@ public class BattleResultUI : MonoBehaviour
                 extraRewardRoot.SetActive(true);
                 if (extraRewardIcon) extraRewardIcon.sprite = extraReward.GetIcon();
                 if (extraRewardName) extraRewardName.text = extraReward.GetDisplayName();
-                if (extraRewardAmount) extraRewardAmount.text = $"x{extraReward.quantity}";
+                
+                int showQty = extraReward.quantity;
+                if (extraReward.rewardType == LevelExtraRewardEntry.RewardType.Equipment || 
+                    extraReward.rewardType == LevelExtraRewardEntry.RewardType.Skill)
+                {
+                    showQty = 1;
+                }
+                else
+                {
+                    if (showQty <= 0) showQty = 1;
+                }
+                
+                if (extraRewardAmount) extraRewardAmount.text = $"x{showQty}";
             }
             else
             {
@@ -119,7 +131,7 @@ public class BattleResultUI : MonoBehaviour
     {
         if (levelText)
         {
-            levelText.text = lvl >= 12 ? $"{lvl} (Max)" : $"{lvl}";
+            levelText.text = lvl >= 12 ? "Max" : $"{lvl}";
         }
     }
 

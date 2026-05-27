@@ -88,6 +88,9 @@ public class RoleUIManager : MonoBehaviour
 
     public Button closeBtn;
 
+    private Color defaultLoadWeightColor = Color.white;
+    private bool isDefaultColorSaved = false;
+
     // ==========================================
     // Unity Lifecycle
     // ==========================================
@@ -206,7 +209,7 @@ public class RoleUIManager : MonoBehaviour
         if (roleNameText) roleNameText.text = profile.playerRoleAsset.roleName;
         if (levelText) 
         {
-            if (profile.level >= 12) levelText.text = $"{profile.level} (Max)";
+            if (profile.level >= 12) levelText.text = "Max";
             else levelText.text = $"{profile.level}";
         }
         if (expText)
@@ -319,16 +322,38 @@ public class RoleUIManager : MonoBehaviour
     {
         if (loadWeightText == null) return;
 
+        if (!isDefaultColorSaved)
+        {
+            defaultLoadWeightColor = loadWeightText.color;
+            isDefaultColorSaved = true;
+        }
+
         int currentLoad = profile.GetCurrentLoadWeight();
         int maxLoad = profile.GetMaxLoad();
 
         float ratio = maxLoad > 0 ? (float)currentLoad / maxLoad : 0f;
         string stateStr = "";
 
-        if (ratio < 0.3f) stateStr = "轻";
-        else if (ratio <= 1.0f) stateStr = "适中";
-        else if (ratio <= 1.5f) stateStr = "超重";
-        else stateStr = "极重";
+        if (ratio < 0.3f)
+        {
+            stateStr = "轻";
+            loadWeightText.color = Color.green;
+        }
+        else if (ratio <= 1.0f)
+        {
+            stateStr = "适中";
+            loadWeightText.color = defaultLoadWeightColor;
+        }
+        else if (ratio <= 1.5f)
+        {
+            stateStr = "超重";
+            loadWeightText.color = Color.red;
+        }
+        else
+        {
+            stateStr = "极重";
+            loadWeightText.color = Color.red;
+        }
 
         loadWeightText.text = $"{currentLoad}/{maxLoad}（{stateStr}）";
     }

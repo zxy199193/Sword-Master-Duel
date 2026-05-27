@@ -48,6 +48,7 @@ public class PlayerProfile
     public bool hasMassageBuff = false;
     public bool hasPurchasedOpponentInfo = false;
     public bool hasFeastBuff = false;
+    public int merchantRefreshTimes = 0;
 
     // ==========================================
     // Public Methods
@@ -477,6 +478,7 @@ public class GameManager : MonoBehaviour
             playerProfile.hasMassageBuff = false;
             playerProfile.hasPurchasedOpponentInfo = false;
             playerProfile.hasFeastBuff = false;
+            playerProfile.merchantRefreshTimes = 0;
         }
 
         playerProfile.level = 1;
@@ -995,6 +997,16 @@ public class GameManager : MonoBehaviour
         return false;
     }
 
+    public void RefreshTravelMerchantProducts()
+    {
+        if (restUIManager == null || restUIManager.currentShopConfig == null) return;
+        var shopConfig = restUIManager.currentShopConfig;
+        var dojo = shopConfig.dojoSkillShop;
+
+        randDojoSkills = RollRandomSkills(dojo.randomSkillsPool, randDojoSkills, 2, true);
+        RefreshAllCategorizedShops(true);
+    }
+
     private void RefreshAllCategorizedShops(bool ensureDifferent)
     {
         var config = restUIManager.currentShopConfig;
@@ -1202,6 +1214,7 @@ public class GameManager : MonoBehaviour
         isExtremeTaskCompleted = false;
         playerProfile.hasPurchasedOpponentInfo = false;
         playerProfile.hasFeastBuff = false;
+        playerProfile.merchantRefreshTimes = 0;
 
         if (currentMainLevelIndex >= allLevels.Count)
         {
@@ -1380,6 +1393,7 @@ public class GameManager : MonoBehaviour
         {
             SkillData item = extra.item;
             int qty = extra.quantity;
+            if (qty <= 0) qty = 1;
             int maxCap = playerProfile.GetMaxItemCapacity();
 
             SkillSlot existingEquip = playerProfile.equippedItems.Find(s => s != null && s.skillData == item);
@@ -1753,6 +1767,7 @@ public class GameManager : MonoBehaviour
         data.hasMassageBuff = playerProfile.hasMassageBuff;
         data.hasPurchasedOpponentInfo = playerProfile.hasPurchasedOpponentInfo;
         data.hasFeastBuff = playerProfile.hasFeastBuff;
+        data.merchantRefreshTimes = playerProfile.merchantRefreshTimes;
 
         data.playerRoleAssetName = playerProfile.playerRoleAsset != null ? playerProfile.playerRoleAsset.name : "";
         data.equippedWeaponName = playerProfile.equippedWeapon != null ? playerProfile.equippedWeapon.name : "";
@@ -1891,6 +1906,7 @@ public class GameManager : MonoBehaviour
         playerProfile.hasMassageBuff = data.hasMassageBuff;
         playerProfile.hasPurchasedOpponentInfo = data.hasPurchasedOpponentInfo;
         playerProfile.hasFeastBuff = data.hasFeastBuff;
+        playerProfile.merchantRefreshTimes = data.merchantRefreshTimes;
 
         allRolesDict.TryGetValue(data.playerRoleAssetName, out var roleAsset);
         playerProfile.playerRoleAsset = roleAsset;
@@ -2155,6 +2171,7 @@ public class SaveData
     public bool hasMassageBuff;
     public bool hasPurchasedOpponentInfo;
     public bool hasFeastBuff;
+    public int merchantRefreshTimes;
 
     public string playerRoleAssetName;
     public string equippedWeaponName;

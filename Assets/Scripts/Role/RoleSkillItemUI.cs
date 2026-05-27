@@ -552,18 +552,15 @@ public class RoleSkillItemUI : MonoBehaviour
         {
             LayoutRebuilder.ForceRebuildLayoutImmediate(rect);
         }
-        if (transform.parent != null)
+        Transform current = transform.parent;
+        while (current != null)
         {
-            RectTransform parentRect = transform.parent.GetComponent<RectTransform>();
-            if (parentRect != null)
+            RectTransform pRect = current.GetComponent<RectTransform>();
+            if (pRect != null)
             {
-                LayoutRebuilder.ForceRebuildLayoutImmediate(parentRect);
-                LayoutGroup parentLayout = transform.parent.GetComponent<LayoutGroup>();
-                if (parentLayout != null)
-                {
-                    LayoutRebuilder.ForceRebuildLayoutImmediate(parentRect);
-                }
+                LayoutRebuilder.ForceRebuildLayoutImmediate(pRect);
             }
+            current = current.parent;
         }
     }
 

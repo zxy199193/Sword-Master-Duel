@@ -366,6 +366,19 @@ public class SkillItemUI : MonoBehaviour
 
     private void ForceRebuildLayouts()
     {
+        if (gameObject.activeInHierarchy)
+        {
+            StartCoroutine(RebuildLayoutsRoutine());
+        }
+        else
+        {
+            RebuildLayoutsDirect();
+        }
+    }
+
+    private void RebuildLayoutsDirect()
+    {
+        Canvas.ForceUpdateCanvases();
         LayoutGroup[] childLayouts = GetComponentsInChildren<LayoutGroup>(true);
         for (int i = childLayouts.Length - 1; i >= 0; i--)
         {
@@ -379,19 +392,23 @@ public class SkillItemUI : MonoBehaviour
         {
             LayoutRebuilder.ForceRebuildLayoutImmediate(rect);
         }
-        if (transform.parent != null)
+        Transform current = transform.parent;
+        while (current != null)
         {
-            RectTransform parentRect = transform.parent.GetComponent<RectTransform>();
-            if (parentRect != null)
+            RectTransform pRect = current.GetComponent<RectTransform>();
+            if (pRect != null)
             {
-                LayoutRebuilder.ForceRebuildLayoutImmediate(parentRect);
-                LayoutGroup parentLayout = transform.parent.GetComponent<LayoutGroup>();
-                if (parentLayout != null)
-                {
-                    LayoutRebuilder.ForceRebuildLayoutImmediate(parentRect);
-                }
+                LayoutRebuilder.ForceRebuildLayoutImmediate(pRect);
             }
+            current = current.parent;
         }
+    }
+
+    private System.Collections.IEnumerator RebuildLayoutsRoutine()
+    {
+        RebuildLayoutsDirect();
+        yield return null;
+        RebuildLayoutsDirect();
     }
 
     private void OnEnable()
