@@ -74,7 +74,11 @@ public class SkillListUI : MonoBehaviour
             bool isParalyzed = caster.activeStatuses.ContainsKey(StatusType.Paralyzed) && 
                                (slot.skillData.skillType == SkillType.Attack || slot.skillData.skillType == SkillType.Dodge);
             
-            itemUI.SetAvailable(!isExhausted && !isNoStamina && !isParalyzed);
+            // 猛攻判定：只能使用攻击招式，防御、闪避、特殊、道具等无法使用
+            bool isOnslaughtRestricted = caster.activeStatuses.ContainsKey(StatusType.Onslaught) &&
+                                         slot.skillData.skillType != SkillType.Attack;
+
+            itemUI.SetAvailable(!isExhausted && !isNoStamina && !isParalyzed && !isOnslaughtRestricted);
 
             // 按当前 Toggle 状态初始渲染
             itemUI.RefreshStats(showModified);

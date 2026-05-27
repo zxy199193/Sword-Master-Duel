@@ -8,7 +8,7 @@ using System.Linq;
 // ==========================================
 public enum SkillType { Attack, Defend, Dodge, Special, Item }
 public enum SectionLevel { Level0, Level1, Level2, Level3, Level4, Level5, Level6, Level99 }
-public enum StatusType { Tension, Focus, Agile, Gathering, Dizzy, Impatient, Excited, Tenacious, Overdrawn, Obscured, Spikes, Smoked, Burn, Clone, FireEnchant, Recover, Paralyzed, Frozen, Insight, Sharpened, Lightweight, Charging, Exhausted, Enraged, Overclock, Bloodlust, Protection, Cursed, Poisoned, UltInstinct }
+public enum StatusType { Tension, Focus, Agile, Gathering, Dizzy, Impatient, Excited, Tenacious, Overdrawn, Obscured, Spikes, Smoked, Burn, Clone, FireEnchant, Recover, Paralyzed, Frozen, Insight, Sharpened, Lightweight, Charging, Exhausted, Enraged, Overclock, Bloodlust, Protection, Cursed, Poisoned, UltInstinct, Rebirth, Oppression, Drunk, Onslaught }
 
 public enum ShopCategory { Weapon, Armor, Accessory, Item }
 public enum AttributeType { Vitality, Endurance, Strength, Mentality }
@@ -311,6 +311,10 @@ public class ApplyStatusEffect : SkillEffect
             case StatusType.Sharpened: statusName = "锐化"; break;
             case StatusType.Lightweight: statusName = "轻盈"; break;
             case StatusType.UltInstinct: statusName = "极意"; break;
+            case StatusType.Rebirth: statusName = "重生"; break;
+            case StatusType.Oppression: statusName = "压迫感"; break;
+            case StatusType.Drunk: statusName = "醉酒"; break;
+            case StatusType.Onslaught: statusName = "猛攻"; break;
         }
 
         // 刷新 UI 与飘字
@@ -1099,5 +1103,23 @@ public static class GlobalBattleRules
         public int costReduction = 2;
 
         public override int Execute(BattleEntity wearer, BattleEntity opponent, SectionLevel? hitLevel, BattleManager manager) { return 0; }
+    }
+
+    [Serializable]
+    public class PoisonEnhanceEquipEffect : EquipEffect
+    {
+        public override int Execute(BattleEntity wearer, BattleEntity opponent, SectionLevel? hitLevel, BattleManager manager)
+        {
+            return 0;
+        }
+    }
+
+    [Serializable]
+    public class ConsecutiveHitDamageEquipEffect : EquipEffect
+    {
+        public override int Execute(BattleEntity wearer, BattleEntity opponent, SectionLevel? hitLevel, BattleManager manager)
+        {
+            return 0;
+        }
     }
 }

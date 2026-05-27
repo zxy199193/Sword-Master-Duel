@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 608e1027dbec7dc4a8438b4248abfb17, type: 3}
+  m_Name: ITEM_105
+  m_EditorClassIdentifier: 
+  skillName: "\u9152"
+  description: "\u81EA\u8EAB\u8FDB\u5165\u3010\u9189\u9152\u3011\u72B6\u6001\uFF0C\u6301\u7EED3\u56DE\u5408\r"
+  skillIcon: {fileID: 1123772300, guid: 27cdbee8e60245d438e99d571a430410, type: 3}
+  skillType: 4
+  animationTriggerName: Attack
+  staminaCosts: 000000000000000000000000
+  basicDamages:
+  - 0
+  - 0
+  - 0
+  basicDefends:
+  - 0
+  - 0
+  - 0
+  hitAmends:
+  - 0
+  - 0
+  - 0
+  isConsumable: 1
+  price: 10
+  hitTimes: 1
+  hitBarConfig:
+    baseSpeed: 0
+    baseSlowdown: 0
+    actionTime: 0
+    sections: []
+  castEffectPrefab: {fileID: 6244812657412057649, guid: f8d21d1f4eee38e40a163518216bcca2, type: 3}
+  castSoundEffect: {fileID: 8300000, guid: 8a9f2d65e4ebaac4db7a38062a7db1f3, type: 3}
+  effects:
+  - rid: 2591120646924664834
+  references:
+    version: 2
+    RefIds:
+    - rid: 2591120646924664834
+      type: {class: ApplyStatusEffect, ns: , asm: Assembly-CSharp}
+      data:
+        statusType: 32
+        baseDurations: 030000000300000003000000
+        applyToSelf: 1
+        ignoreMentalityBonus: 1

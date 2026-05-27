@@ -168,12 +168,14 @@ public class SkillItemUI : MonoBehaviour
                 attackTypeBonus = boundManager.GetSkillTypeBonus(boundCaster, SkillType.Attack);
             }
 
-            // 4. 状态增益 (Excited / Enraged)
+            // 4. 状态增益 (Excited / Enraged / Drunk)
             int excitedBonus = boundCaster.activeStatuses.ContainsKey(StatusType.Excited) ? 6 : 0;
             int enragedBonus = boundCaster.activeStatuses.ContainsKey(StatusType.Enraged) ? 6 : 0;
+            int drunkBonus = boundCaster.activeStatuses.ContainsKey(StatusType.Drunk) ? 4 : 0;
+            int consecutiveHitBonus = boundCaster.consecutiveHitDamageBonus;
 
             // 5. 综合计算 (保留 float 精度到最后一步取整)
-            float totalBaseDamage = rawBaseDamage + strengthFlatBonus + attackTypeBonus + excitedBonus + enragedBonus;
+            float totalBaseDamage = rawBaseDamage + strengthFlatBonus + attackTypeBonus + excitedBonus + enragedBonus + drunkBonus + consecutiveHitBonus;
             int modifiedDamage = Mathf.RoundToInt(totalBaseDamage * weaponFactor * strengthPercentBonus);
 
             SetNodeText(damageNode, damageText, modifiedDamage.ToString());

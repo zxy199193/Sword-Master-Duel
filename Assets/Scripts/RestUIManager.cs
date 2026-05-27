@@ -70,6 +70,7 @@ public class RestUIManager : MonoBehaviour
     [Header("UI References - Tavern & Board")]
     public Button drinkBtn;
     public Button gatherInfoBtn; // “打听情报”按钮
+    public Button feastBtn;      // “盛宴”按钮 (New)
     public GameObject gatherInfoConfirmPanel; // 打听情报确认面板 (可选)
     public Button gatherInfoConfirmBtn; // 确定按钮 (可选)
     public Button gatherInfoCancelBtn; // 取消按钮 (可选)
@@ -126,7 +127,29 @@ public class RestUIManager : MonoBehaviour
         if (workoutBtn) workoutBtn.onClick.AddListener(OnWorkoutClicked);
         if (waterfallBtn) waterfallBtn.onClick.AddListener(OnWaterfallClicked);
         if (templeBtn) templeBtn.onClick.AddListener(OnTempleClicked);
+
+        // Fallback hierarchy search for feastBtn if null
+        if (feastBtn == null && tavernPanel != null)
+        {
+            Button[] buttons = tavernPanel.GetComponentsInChildren<Button>(true);
+            foreach (var btn in buttons)
+            {
+                if (btn.gameObject.name.Contains("Feast") || btn.gameObject.name.Contains("盛宴"))
+                {
+                    feastBtn = btn;
+                    break;
+                }
+                Text txt = btn.GetComponentInChildren<Text>();
+                if (txt != null && txt.text.Contains("盛宴"))
+                {
+                    feastBtn = btn;
+                    break;
+                }
+            }
+        }
+
         if (drinkBtn) drinkBtn.onClick.AddListener(OnDrinkClicked);
+        if (feastBtn) feastBtn.onClick.AddListener(OnFeastClicked);
         if (gatherInfoBtn) gatherInfoBtn.onClick.AddListener(OnGatherInfoClicked);
         if (gatherInfoConfirmBtn) gatherInfoConfirmBtn.onClick.AddListener(() => {
             if (gatherInfoConfirmPanel) gatherInfoConfirmPanel.SetActive(false);
@@ -345,6 +368,44 @@ public class RestUIManager : MonoBehaviour
         profile.ConsumeGold(20);
         Debug.Log("酒馆饮酒：消耗1天，花费20金币。效果待定 TODO");
         RefreshPlayerStatusUI();
+    }
+
+    private void OnFeastClicked()
+    {
+        if (GameManager.Instance == null || GameManager.Instance.playerProfile == null) return;
+        var profile = GameManager.Instance.playerProfile;
+        bool daysIns = profile.currentRestDays < 1;
+        bool goldIns = profile.totalGold < 50;
+        if (daysIns || goldIns)
+        {
+            if (daysIns && goldIns) ShowToast("剩余休息天数不足，金币不足");
+            else if (daysIns) ShowToast("剩余休息天数不足");
+            else ShowToast("金币不足");
+            Debug.Log("天数或金币不足，无法享用盛宴！");
+            return;
+        }
+
+        if (transitionUI != null)
+        {
+            transitionUI.ShowTransition("饱餐一顿，活力倍增，不过似乎有点喝多了", () =>
+            {
+                profile.currentRestDays -= 1;
+                profile.ConsumeGold(50);
+                profile.currentHp = profile.GetFinalMaxLife();
+                profile.hasFeastBuff = true;
+                RefreshPlayerStatusUI();
+                Debug.Log("享用盛宴：消耗1天，花费50金币，血量全满，开启盛宴Buff。");
+            });
+        }
+        else
+        {
+            profile.currentRestDays -= 1;
+            profile.ConsumeGold(50);
+            profile.currentHp = profile.GetFinalMaxLife();
+            profile.hasFeastBuff = true;
+            RefreshPlayerStatusUI();
+            Debug.Log("享用盛宴：消耗1天，花费50金币，血量全满，开启盛宴Buff。");
+        }
     }
 
     private void OnGatherInfoClicked()
@@ -733,6 +794,9 @@ public class RestUIManager : MonoBehaviour
 
         // 5. drinkBtn: 1 day, 20 gold
         SetButtonVisualState(drinkBtn, profile.currentRestDays >= 1 && profile.totalGold >= 20);
+
+        // 5b. feastBtn: 1 day, 50 gold
+        SetButtonVisualState(feastBtn, profile.currentRestDays >= 1 && profile.totalGold >= 50);
 
         // 6. gatherInfoBtn: 0 days, 30 gold
         bool infoAvail = profile.totalGold >= 30 && !profile.hasPurchasedOpponentInfo;

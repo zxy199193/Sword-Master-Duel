@@ -12,12 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b1c18f77113ee6c43b287b2cfa33d68f, type: 3}
   m_Name: Weapon_306
   m_EditorClassIdentifier: 
-  equipName: "\u9057\u8FF9\u5927\u5251"
-  description: "\u9057\u8FF9\u5B88\u536B\u6301\u6709\u7684\u5927\u5251\uFF0C\u950B\u5229\u65E0\u6BD4"
-  icon: {fileID: 21300000, guid: fb9da5b699b108446b3889e639b397ba, type: 3}
+  equipName: "\u53CC\u5200"
+  description: "\u653B\u51FB\u8FDE\u7EED\u547D\u4E2D\u65F6\uFF0C\u6BCF\u6B21\u653B\u51FB\u7684\u62DB\u5F0F\u4F24\u5BB3+1"
+  icon: {fileID: 21300000, guid: c531f46d08a9d2b42b51f9c77a28750f, type: 3}
   equipType: 0
   quality: 2
-  weight: 15
+  weight: 11
   price: 90
   bonusLife: 0
   bonusStamina: 0
@@ -25,9 +25,14 @@ MonoBehaviour:
   bonusEndurance: 0
   bonusStrength: 0
   bonusMentality: 0
-  atkFactor: 2
+  atkFactor: 1.2
   durability: 0
-  equipEffects: []
+  equipEffects:
+  - rid: 186583342489010178
   references:
     version: 2
-    RefIds: []
+    RefIds:
+    - rid: 186583342489010178
+      type: {class: GlobalBattleRules/ConsecutiveHitDamageEquipEffect, ns: , asm: Assembly-CSharp}
+      data:
+        triggerTiming: 0

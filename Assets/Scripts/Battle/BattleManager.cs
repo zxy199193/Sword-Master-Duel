@@ -164,6 +164,13 @@ public class BattleManager : MonoBehaviour
                     continue;
                 }
 
+                // 猛攻判定：只能使用攻击招式，防御、闪避、特殊、道具等无法使用
+                if (enemyEntity.activeStatuses.ContainsKey(StatusType.Onslaught) &&
+                    slot.skillData.skillType != SkillType.Attack)
+                {
+                    continue;
+                }
+
                 // 从刚才缓存的字典里，直接拿对应阶段的真实权重
                 int weight = 0;
                 if (enemyEntity.runtimeSkillWeights != null && enemyEntity.runtimeSkillWeights.TryGetValue(slot, out int[] weights))
@@ -702,6 +709,13 @@ public class BattleManager : MonoBehaviour
                 case GlobalBattleRules.LoadWeightState.Extreme: cost += 2; break;
                 // Medium: 无修正
             }
+        }
+
+        // 压迫感状态：如果对方拥有压迫感，我方所有招式消耗体力 +2
+        BattleEntity opponent = (entity == playerEntity) ? enemyEntity : playerEntity;
+        if (opponent != null && opponent.activeStatuses.ContainsKey(StatusType.Oppression))
+        {
+            cost += 2;
         }
 
         return cost;

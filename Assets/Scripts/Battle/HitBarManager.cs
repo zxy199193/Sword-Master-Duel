@@ -178,6 +178,28 @@ public class HitBarManager : MonoBehaviour
             currentConfig.sections = sectionList.ToArray();
         }
 
+        // Clamp hit sections to prevent them from exceeding the [0, 100] hit bar boundaries
+        if (currentConfig.sections != null)
+        {
+            for (int i = 0; i < currentConfig.sections.Length; i++)
+            {
+                HitSection sec = currentConfig.sections[i];
+                float w = sec.width;
+                if (w >= 100f)
+                {
+                    w = 100f;
+                    sec.axisPosition = 50f;
+                }
+                else
+                {
+                    float halfW = w / 2f;
+                    sec.axisPosition = Mathf.Clamp(sec.axisPosition, halfW, 100f - halfW);
+                }
+                sec.width = w;
+                currentConfig.sections[i] = sec;
+            }
+        }
+
         onHitComplete = onComplete;
         isAIPlay = isAI;
         currentCaster = caster;

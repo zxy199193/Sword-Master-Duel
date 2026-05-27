@@ -25,7 +25,8 @@ MonoBehaviour:
   staminaRecoverPerTurn: 2
   equippedWeapon: {fileID: 11400000, guid: 95aa327f09142614583e81f13efddeb6, type: 2}
   equippedArmor: {fileID: 11400000, guid: 42063fb064d92fa428dd29ab7b629e7c, type: 2}
-  equippedAccessories: []
+  equippedAccessories:
+  - {fileID: 11400000, guid: 213dd94817c24124d9587686f437b772, type: 2}
   aiReactionTolerance: 0.1
   aiMaxBounces: 1
   npcSkills:

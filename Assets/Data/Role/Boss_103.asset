@@ -25,7 +25,8 @@ MonoBehaviour:
   staminaRecoverPerTurn: 2
   equippedWeapon: {fileID: 11400000, guid: f3a96b5cbf244574d93308d711b5d408, type: 2}
   equippedArmor: {fileID: 11400000, guid: 006d3ef92ecf75047a5bba0fbedbf419, type: 2}
-  equippedAccessories: []
+  equippedAccessories:
+  - {fileID: 11400000, guid: 213dd94817c24124d9587686f437b772, type: 2}
   aiReactionTolerance: 0.2
   aiMaxBounces: 2
   npcSkills:
@@ -60,15 +61,15 @@ MonoBehaviour:
       quantity: 0
     phaseWeights: 0a000000ffffffffffffffffffffffff
   - skillSlot:
-      skillData: {fileID: 11400000, guid: 51b1e3bd2fa2f124d8992c3ea00232b5, type: 2}
-      level: 3
-      quantity: 0
-    phaseWeights: 00000000ffffffff0a000000ffffffff
-  - skillSlot:
       skillData: {fileID: 11400000, guid: 1a14096148fa5134bb20982c9ed3f8e3, type: 2}
       level: 3
       quantity: 0
     phaseWeights: 0a000000ffffffffffffffffffffffff
+  - skillSlot:
+      skillData: {fileID: 11400000, guid: 4d95c57f3fa55eb49bb8de1db7addd1c, type: 2}
+      level: 3
+      quantity: 0
+    phaseWeights: 00000000ffffffff0a000000ffffffff
   - skillSlot:
       skillData: {fileID: 11400000, guid: e87486545a0a4134885a881d837c3f1f, type: 2}
       level: 1

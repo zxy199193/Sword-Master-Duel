@@ -58,19 +58,32 @@ public class HitBarActionState : BattleState
         };
 
         var widthModifiers = attacker.GetAllEquipEffects<GlobalBattleRules.ModifyHitSectionWidthEquipEffect>();
+        bool isOnslaught = attacker.activeStatuses.ContainsKey(StatusType.Onslaught);
 
         for (int i = 0; i < leveledConfig.sections.Length; i++)
         {
             HitSection original = leveledConfig.sections[i];
+            SectionLevel targetLvl = original.level;
+            if (isOnslaught && original.level != SectionLevel.Level99)
+            {
+                targetLvl = (SectionLevel)Mathf.Clamp((int)original.level + 1, 0, 6);
+            }
+
             float equipWidthBonus = 0f;
             foreach(var mod in widthModifiers) {
-                if (mod.targetLevel == original.level) equipWidthBonus += mod.extraWidth;
+                if (mod.targetLevel == targetLvl) equipWidthBonus += mod.extraWidth;
+            }
+
+            float axisPos = original.axisPosition;
+            if (attacker.activeStatuses.ContainsKey(StatusType.Drunk))
+            {
+                axisPos = Mathf.Clamp(axisPos + UnityEngine.Random.Range(-50f, 50f), 0f, 100f);
             }
 
             finalConfig.sections[i] = new HitSection
             {
-                level = original.level,
-                axisPosition = original.axisPosition,
+                level = targetLvl,
+                axisPosition = axisPos,
                 width = Mathf.Max(1f, original.width + enemyModifier + statusWidthModifier + equipWidthBonus)
             };
         }
@@ -78,15 +91,27 @@ public class HitBarActionState : BattleState
         for (int i = 0; i < extraSections.Count; i++)
         {
             HitSection extra = extraSections[i];
+            SectionLevel targetLvl = extra.level;
+            if (isOnslaught && extra.level != SectionLevel.Level99)
+            {
+                targetLvl = (SectionLevel)Mathf.Clamp((int)extra.level + 1, 0, 6);
+            }
+
             float equipWidthBonus = 0f;
             foreach(var mod in widthModifiers) {
-                if (mod.targetLevel == extra.level) equipWidthBonus += mod.extraWidth;
+                if (mod.targetLevel == targetLvl) equipWidthBonus += mod.extraWidth;
+            }
+
+            float axisPos = extra.axisPosition;
+            if (attacker.activeStatuses.ContainsKey(StatusType.Drunk))
+            {
+                axisPos = Mathf.Clamp(axisPos + UnityEngine.Random.Range(-50f, 50f), 0f, 100f);
             }
 
             finalConfig.sections[leveledConfig.sections.Length + i] = new HitSection
             {
-                level = extra.level,
-                axisPosition = extra.axisPosition,
+                level = targetLvl,
+                axisPosition = axisPos,
                 width = Mathf.Max(1f, extra.width + enemyModifier + statusWidthModifier + equipWidthBonus)
             };
         }

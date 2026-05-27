@@ -33,19 +33,32 @@ public class EnemyActionState : BattleState
         };
 
         var widthModifiers = battleManager.enemyEntity.GetAllEquipEffects<GlobalBattleRules.ModifyHitSectionWidthEquipEffect>();
+        bool isOnslaught = battleManager.enemyEntity.activeStatuses.ContainsKey(StatusType.Onslaught);
 
         for (int i = 0; i < finalConfig.sections.Length; i++)
         {
             HitSection original = leveledConfig.sections[i];
+            SectionLevel targetLvl = original.level;
+            if (isOnslaught && original.level != SectionLevel.Level99)
+            {
+                targetLvl = (SectionLevel)Mathf.Clamp((int)original.level + 1, 0, 6);
+            }
+
             float equipWidthBonus = 0f;
             foreach(var mod in widthModifiers) {
-                if (mod.targetLevel == original.level) equipWidthBonus += mod.extraWidth;
+                if (mod.targetLevel == targetLvl) equipWidthBonus += mod.extraWidth;
+            }
+
+            float axisPos = original.axisPosition;
+            if (battleManager.enemyEntity.activeStatuses.ContainsKey(StatusType.Drunk))
+            {
+                axisPos = Mathf.Clamp(axisPos + UnityEngine.Random.Range(-50f, 50f), 0f, 100f);
             }
 
             finalConfig.sections[i] = new HitSection
             {
-                level = original.level,
-                axisPosition = original.axisPosition,
+                level = targetLvl,
+                axisPosition = axisPos,
                 width = Mathf.Max(1f, original.width + widthModifier + equipWidthBonus)
             };
         }

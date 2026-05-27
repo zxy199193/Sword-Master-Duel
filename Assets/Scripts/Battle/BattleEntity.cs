@@ -28,6 +28,7 @@ public class BattleEntity : MonoBehaviour
     [HideInInspector] public SkillData lastUsedAttackSkill; // 用于“看破”状态判定
     [HideInInspector] public SkillSlot lockedNextTurnSkill; // 用于蓄力等跨回合技能的动作锁定
     [HideInInspector] public float currentAiReactionTolerance; // 动态 AI 精准度偏差
+    [HideInInspector] public int consecutiveHitDamageBonus = 0;
 
     [Header("Turn Temporary Data")]
     public float tempDamageReduction = 0;
@@ -61,6 +62,7 @@ public class BattleEntity : MonoBehaviour
         hasTakenDamageThisBattle = false;
         hasUsedAttackSkillInThisBattle = false;
         triggeredLowHealthEffects.Clear();
+        consecutiveHitDamageBonus = 0;
 
         if (animator != null && roleData.animatorController != null)
         {
@@ -320,6 +322,13 @@ public class BattleEntity : MonoBehaviour
         return list;
     }
 
+    public BattleEntity GetOpponent()
+    {
+        BattleManager bm = GameObject.FindObjectOfType<BattleManager>();
+        if (bm == null) return null;
+        return bm.playerEntity == this ? bm.enemyEntity : bm.playerEntity;
+    }
+
     public int GetFinalMaxLife()
     {
         if (isPlayer && GameManager.Instance != null) return GameManager.Instance.playerProfile.GetFinalMaxLife();
@@ -520,6 +529,11 @@ public class BattleEntity : MonoBehaviour
             currentBasicLife -= rawDamage;
             if (currentBasicLife <= 0) 
             { 
+                if (CheckRebirth())
+                {
+                    CheckLowHealthEquipEffects();
+                    return true;
+                }
                 currentBasicLife = 0; 
                 OnHpChanged?.Invoke(); 
                 Die(); 
@@ -560,6 +574,11 @@ public class BattleEntity : MonoBehaviour
             currentBasicLife -= remainingDamage;
             if (currentBasicLife <= 0) 
             { 
+                if (CheckRebirth())
+                {
+                    CheckLowHealthEquipEffects();
+                    return true;
+                }
                 currentBasicLife = 0; 
                 OnHpChanged?.Invoke(); 
                 Die(); 
@@ -770,15 +789,36 @@ public class BattleEntity : MonoBehaviour
         var keys = new List<StatusType>(activeStatuses.Keys);
         foreach (var key in keys)
         {
-            // 中毒：每回合开始基础生命值-5
+            if (!activeStatuses.ContainsKey(key)) continue;
+
+            // 中毒：每回合开始基础生命值-5 (若对手装备了中毒增幅，额外造成10%最大生命值伤害)
             if (key == StatusType.Poisoned)
             {
-                currentBasicLife -= 5;
+                int poisonDamage = 5;
+                BattleEntity opponent = GetOpponent();
+                if (opponent != null)
+                {
+                    var enhanceEffects = opponent.GetAllEquipEffects<GlobalBattleRules.PoisonEnhanceEquipEffect>();
+                    if (enhanceEffects.Count > 0)
+                    {
+                        int extra = Mathf.RoundToInt(GetFinalMaxLife() * 0.1f);
+                        poisonDamage += extra;
+                    }
+                }
+
+                currentBasicLife -= poisonDamage;
                 if (currentBasicLife < 0) currentBasicLife = 0;
                 OnHpChanged?.Invoke();
                 BattleManager bm = GameObject.FindObjectOfType<BattleManager>();
-                if (bm != null) bm.SpawnGeneralPopup(isPlayer, "<color=green>中毒 -5</color>");
-                if (currentBasicLife <= 0) { Die(); PlayDieAnim(); }
+                if (bm != null) bm.SpawnGeneralPopup(isPlayer, $"<color=green>中毒 -{poisonDamage}</color>");
+                if (currentBasicLife <= 0) 
+                { 
+                    if (!CheckRebirth())
+                    {
+                        Die(); 
+                        PlayDieAnim(); 
+                    }
+                }
             }
 
             // 灼烧特殊逻辑：每回合扣除额外生命，若没了则熄灭
@@ -882,4 +922,36 @@ public class BattleEntity : MonoBehaviour
     public void PlayMissAnim() => PlayAnim("Miss");
     public void PlayDieAnim() => PlayAnim("Die");
     private void Die() { OnDeath?.Invoke(); }
+
+    private bool CheckRebirth()
+    {
+        if (activeStatuses.ContainsKey(StatusType.Rebirth))
+        {
+            activeStatuses.Remove(StatusType.Rebirth);
+            
+            // 复活并恢复25%最大生命值
+            currentBasicLife = Mathf.FloorToInt(GetFinalMaxLife() * 0.25f);
+            if (currentBasicLife < 1) currentBasicLife = 1;
+            
+            // 移除身上所有负面效果（正面状态保留）
+            var toRemove = new List<StatusType>();
+            foreach (var type in activeStatuses.Keys)
+            {
+                if (IsNegativeStatus(type)) toRemove.Add(type);
+            }
+            foreach (var type in toRemove)
+            {
+                activeStatuses.Remove(type);
+            }
+            
+            OnHpChanged?.Invoke();
+            OnStatusChanged?.Invoke();
+            
+            BattleManager bm = GameObject.FindObjectOfType<BattleManager>();
+            if (bm != null) bm.SpawnGeneralPopup(isPlayer, "<color=yellow>重生复活!</color>");
+            Debug.Log($"<color=yellow>[{roleData.roleName}] 触发了【重生】！复活并恢复了 25% 生命值，清除了所有负面状态！</color>");
+            return true;
+        }
+        return false;
+    }
 }

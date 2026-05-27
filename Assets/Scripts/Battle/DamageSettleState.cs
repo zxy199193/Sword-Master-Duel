@@ -34,6 +34,11 @@ public class DamageSettleState : BattleState
         if (battleManager.currentHitResults.Count == 0 && battleManager.currentAttackTimeout)
         {
             Debug.Log("[DamageSettleState] 攻击超时，未输入任何有效指令。");
+            if (attacker != null && attacker.consecutiveHitDamageBonus > 0)
+            {
+                attacker.consecutiveHitDamageBonus = 0;
+                Debug.Log($"[{attacker.roleData.roleName}] 攻击超时，重置连击伤害加成为 0");
+            }
             battleManager.StartCoroutine(DelayFinish(1.0f));
         }
         else if (attacker != null && attackSkill != null)
@@ -193,7 +198,7 @@ public class DamageSettleState : BattleState
             // (技能基础伤害 + 各类修正 + 每4点力量+1基础伤害 - 减伤) × 武器倍率 × 打击条倍率 × 力量百分比增幅(1 + 0.03×力量)
             int attackTypeBonus = battleManager.GetSkillTypeBonus(attacker, SkillType.Attack);
             int strengthFlatBonus = finalStrength / 4;  // 每4点力量 +1 基础伤害
-            float totalBaseDamage = skill.GetBasicDamage(level) + strengthFlatBonus + equipDamageModifier + skillEffectBaseDamageMod + attackTypeBonus;
+            float totalBaseDamage = skill.GetBasicDamage(level) + strengthFlatBonus + equipDamageModifier + skillEffectBaseDamageMod + attackTypeBonus + attacker.consecutiveHitDamageBonus;
 
             if (defendSkill != null && defendSkill.skillType == SkillType.Defend && attacker.HasEquipEffect<GlobalBattleRules.DoubleDamageOnDefendEquipEffect>(out _))
             {
@@ -226,6 +231,11 @@ public class DamageSettleState : BattleState
                 totalBaseDamage += 2;
             }
 
+            if (attacker.activeStatuses.ContainsKey(StatusType.Drunk) && skill.skillType == SkillType.Attack)
+            {
+                totalBaseDamage += 4;
+            }
+
             int totalReduction = Mathf.RoundToInt(defender.tempDamageReduction) + skillEffectDefenseMod;
 
             float netBaseDamage = Mathf.Max(0, totalBaseDamage - totalReduction);
@@ -238,7 +248,9 @@ public class DamageSettleState : BattleState
                 int excitedBonus = attacker.activeStatuses.ContainsKey(StatusType.Excited) ? 6 : 0;
                 int enragedBonus = attacker.activeStatuses.ContainsKey(StatusType.Enraged) ? 6 : 0;
                 int fireEnchantBonus = (attacker.activeStatuses.ContainsKey(StatusType.FireEnchant) && skill.skillType == SkillType.Attack) ? 2 : 0;
-                string correctionBreakdown = $"力量:{strengthFlatBonus}+装备:{equipDamageModifier}+特效:{skillEffectBaseDamageMod}+攻击类型:{attackTypeBonus}+亢奋:{excitedBonus}+狂暴:{enragedBonus}+火焰附加:{fireEnchantBonus}-减伤:{totalReduction}";
+                int drunkBonus = (attacker.activeStatuses.ContainsKey(StatusType.Drunk) && skill.skillType == SkillType.Attack) ? 4 : 0;
+                int consecutiveHitBonus = attacker.consecutiveHitDamageBonus;
+                string correctionBreakdown = $"力量:{strengthFlatBonus}+装备:{equipDamageModifier}+特效:{skillEffectBaseDamageMod}+攻击类型:{attackTypeBonus}+亢奋:{excitedBonus}+狂暴:{enragedBonus}+火焰附加:{fireEnchantBonus}+醉酒:{drunkBonus}+连击命中:{consecutiveHitBonus}-减伤:{totalReduction}";
                 Debug.Log(
                     $"<color=#FFD700>[伤害结算] {attacker.roleData.roleName} -> {defender.roleData.roleName}\n" +
                     $"最终伤害 = (基础伤害[{skillBase}] + 修正[{correctionBreakdown}]) " +
@@ -264,6 +276,13 @@ public class DamageSettleState : BattleState
             else
             {
                 hitLanded = defender.TakeDamage(finalDamage);
+            }
+
+            int consecutiveHitEquips = attacker.GetAllEquipEffects<GlobalBattleRules.ConsecutiveHitDamageEquipEffect>().Count;
+            if (consecutiveHitEquips > 0)
+            {
+                attacker.consecutiveHitDamageBonus += consecutiveHitEquips;
+                Debug.Log($"[{attacker.roleData.roleName}] 攻击命中，连击伤害加成增加到: +{attacker.consecutiveHitDamageBonus}");
             }
 
             if (hitLanded)
@@ -351,6 +370,11 @@ public class DamageSettleState : BattleState
         }
         else
         {
+            if (attacker.consecutiveHitDamageBonus > 0)
+            {
+                attacker.consecutiveHitDamageBonus = 0;
+                Debug.Log($"[{attacker.roleData.roleName}] 攻击落空，重置连击伤害加成为 0");
+            }
             if (!attacker.isPlayer)
             {
                 float oldTolerance = attacker.currentAiReactionTolerance;

@@ -47,6 +47,7 @@ public class PlayerProfile
     [Header("场景 Buff")]
     public bool hasMassageBuff = false;
     public bool hasPurchasedOpponentInfo = false;
+    public bool hasFeastBuff = false;
 
     // ==========================================
     // Public Methods
@@ -475,6 +476,7 @@ public class GameManager : MonoBehaviour
             playerProfile.storageSkillsAndItems = DeepCopySkillSlotList(defaultStorageSkillsAndItems);
             playerProfile.hasMassageBuff = false;
             playerProfile.hasPurchasedOpponentInfo = false;
+            playerProfile.hasFeastBuff = false;
         }
 
         playerProfile.level = 1;
@@ -1199,6 +1201,7 @@ public class GameManager : MonoBehaviour
         isHardTaskCompleted = false;
         isExtremeTaskCompleted = false;
         playerProfile.hasPurchasedOpponentInfo = false;
+        playerProfile.hasFeastBuff = false;
 
         if (currentMainLevelIndex >= allLevels.Count)
         {
@@ -1749,6 +1752,7 @@ public class GameManager : MonoBehaviour
         data.maxRestDays = playerProfile.maxRestDays;
         data.hasMassageBuff = playerProfile.hasMassageBuff;
         data.hasPurchasedOpponentInfo = playerProfile.hasPurchasedOpponentInfo;
+        data.hasFeastBuff = playerProfile.hasFeastBuff;
 
         data.playerRoleAssetName = playerProfile.playerRoleAsset != null ? playerProfile.playerRoleAsset.name : "";
         data.equippedWeaponName = playerProfile.equippedWeapon != null ? playerProfile.equippedWeapon.name : "";
@@ -1886,6 +1890,7 @@ public class GameManager : MonoBehaviour
         playerProfile.maxRestDays = data.maxRestDays;
         playerProfile.hasMassageBuff = data.hasMassageBuff;
         playerProfile.hasPurchasedOpponentInfo = data.hasPurchasedOpponentInfo;
+        playerProfile.hasFeastBuff = data.hasFeastBuff;
 
         allRolesDict.TryGetValue(data.playerRoleAssetName, out var roleAsset);
         playerProfile.playerRoleAsset = roleAsset;
@@ -2088,6 +2093,7 @@ public class GameManager : MonoBehaviour
         if (AudioManager.Instance != null)
         {
             AudioManager.Instance.SwitchBGM(AudioManager.BgmType.None);
+            AudioManager.Instance.StopSFX();
         }
     }
 
@@ -2148,6 +2154,7 @@ public class SaveData
     public int maxRestDays;
     public bool hasMassageBuff;
     public bool hasPurchasedOpponentInfo;
+    public bool hasFeastBuff;
 
     public string playerRoleAssetName;
     public string equippedWeaponName;

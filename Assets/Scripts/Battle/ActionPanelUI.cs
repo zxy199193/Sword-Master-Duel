@@ -49,6 +49,14 @@ public class ActionPanelUI : MonoBehaviour
         bool isBoss = battleManager.enemyEntity.roleData.isBoss;
         retreatBtn.interactable = !isBoss;
 
+        // 猛攻判定：只能使用攻击招式，防御、闪避、特殊、道具等无法使用
+        bool isOnslaught = battleManager != null && battleManager.playerEntity != null && 
+                           battleManager.playerEntity.activeStatuses.ContainsKey(StatusType.Onslaught);
+        
+        if (defendBtn != null) defendBtn.interactable = !isOnslaught;
+        if (specialBtn != null) specialBtn.interactable = !isOnslaught;
+        if (itemBtn != null) itemBtn.interactable = !isOnslaught;
+
         // 清除待用体力预览
         RefreshPendingStaminaDisplay();
         UpdateSelectionDisplay();
@@ -185,6 +193,7 @@ public class ActionPanelUI : MonoBehaviour
             availableStamina -= battleManager.GetActualSkillCost(player, selectedSubAction);
         }
 
+        bool isOnslaught = player.activeStatuses.ContainsKey(StatusType.Onslaught);
         bool isParalyzed = player.activeStatuses.ContainsKey(StatusType.Paralyzed);
 
         foreach (var slot in player.runtimeSkills)
@@ -197,8 +206,9 @@ public class ActionPanelUI : MonoBehaviour
                 int actualCost = battleManager.GetActualSkillCost(player, slot, selectedSubAction);
                 bool isNoStamina = (actualCost > availableStamina);
                 bool isSkillParalyzed = isParalyzed && (type == SkillType.Attack || type == SkillType.Dodge);
+                bool isSkillOnslaughtRestricted = isOnslaught && (type != SkillType.Attack);
 
-                if (!isNoStamina && !isSkillParalyzed)
+                if (!isNoStamina && !isSkillParalyzed && !isSkillOnslaughtRestricted)
                 {
                     return true;
                 }
