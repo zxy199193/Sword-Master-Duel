@@ -322,6 +322,21 @@ public class BattleEntity : MonoBehaviour
         return list;
     }
 
+    public int GetFinalHyperSenseLimit()
+    {
+        int mental = GetFinalMentality();
+        int baseLimit = 2 + mental / 8;
+        int extra = 0;
+
+        var list = GetAllEquipEffects<GlobalBattleRules.HyperSenseLimitEquipEffect>();
+        foreach (var effect in list)
+        {
+            extra += effect.extraLimit;
+        }
+
+        return baseLimit + extra;
+    }
+
     public BattleEntity GetOpponent()
     {
         BattleManager bm = GameObject.FindObjectOfType<BattleManager>();

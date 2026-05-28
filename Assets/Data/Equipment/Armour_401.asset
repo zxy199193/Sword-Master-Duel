@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Armour_401
   m_EditorClassIdentifier: 
   equipName: "\u5927\u5E08\u670D"
-  description: "\u6218\u6597\u5F00\u59CB\u81EA\u8EAB\u9644\u52A04\u56DE\u5408\u3010\u96C6\u4E2D\u3011\u3001\u3010\u7075\u52A8\u3011\u3001\u3010\u770B\u7834\u3011\u72B6\u6001\r"
+  description: "\u6218\u6597\u611F\u5E94\u4E0A\u9650+2\n\u6218\u6597\u5F00\u59CB\u81EA\u8EAB\u9644\u52A04\u56DE\u5408\u3010\u96C6\u4E2D\u3011\u3001\u3010\u7075\u52A8\u3011\u3001\u3010\u770B\u7834\u3011\u72B6\u6001\r"
   icon: {fileID: -1995871512, guid: afbeca0211254f34ebf4c367b23bed3d, type: 3}
   equipType: 1
   quality: 3
@@ -28,6 +28,7 @@ MonoBehaviour:
   atkFactor: 0
   durability: 20
   equipEffects:
+  - rid: 186583368554774530
   - rid: 186583002561642512
   - rid: 186583002561642513
   - rid: 186583002561642514
@@ -55,3 +56,8 @@ MonoBehaviour:
         statusType: 18
         duration: 4
         applyToSelf: 1
+    - rid: 186583368554774530
+      type: {class: GlobalBattleRules/HyperSenseLimitEquipEffect, ns: , asm: Assembly-CSharp}
+      data:
+        triggerTiming: 0
+        extraLimit: 2

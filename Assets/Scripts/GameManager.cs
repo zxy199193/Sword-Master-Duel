@@ -136,6 +136,40 @@ public class PlayerProfile
         return total;
     }
 
+    public int GetFinalHyperSenseLimit()
+    {
+        int baseLimit = 2 + GetFinalMentality() / 8;
+        int extra = 0;
+        if (equippedWeapon != null && equippedWeapon.equipEffects != null)
+        {
+            foreach (var effect in equippedWeapon.equipEffects)
+            {
+                if (effect is GlobalBattleRules.HyperSenseLimitEquipEffect hEffect)
+                    extra += hEffect.extraLimit;
+            }
+        }
+        if (equippedArmor != null && currentExtraLife > 0 && equippedArmor.equipEffects != null)
+        {
+            foreach (var effect in equippedArmor.equipEffects)
+            {
+                if (effect is GlobalBattleRules.HyperSenseLimitEquipEffect hEffect)
+                    extra += hEffect.extraLimit;
+            }
+        }
+        foreach (var acc in equippedAccessories)
+        {
+            if (acc != null && acc.equipEffects != null)
+            {
+                foreach (var effect in acc.equipEffects)
+                {
+                    if (effect is GlobalBattleRules.HyperSenseLimitEquipEffect hEffect)
+                        extra += hEffect.extraLimit;
+                }
+            }
+        }
+        return baseLimit + extra;
+    }
+
     public float GetFinalHitBarSpeed()
     {
         int mentality = GetFinalMentality();

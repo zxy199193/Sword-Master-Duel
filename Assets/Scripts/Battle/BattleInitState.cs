@@ -39,6 +39,9 @@ public class BattleInitState : BattleState
         battleManager.TriggerEquipEffects(battleManager.playerEntity, EquipTriggerTiming.OnBattleStart, null);
         battleManager.TriggerEquipEffects(battleManager.enemyEntity, EquipTriggerTiming.OnBattleStart, null);
 
+        // 初始化超感应可用次数
+        battleManager.InitHyperSense();
+
         // 状态流转
         battleManager.ChangeState(new PreparationState(battleManager));
     }

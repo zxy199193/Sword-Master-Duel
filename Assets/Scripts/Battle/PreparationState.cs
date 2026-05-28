@@ -6,10 +6,21 @@ using UnityEngine;
 public class PreparationState : BattleState
 {
     public PreparationState(BattleManager manager) : base(manager) { }
-
     public override void Enter()
     {
         Debug.Log("[PreparationState] 回合开始：等待玩家输入指令...");
+
+        // Pre-determine enemy AI actions at the start of the round
+        battleManager.DecideEnemyAction();
+
+        // Reset Hyper-Sense tooltip node at the start of each turn
+        if (battleManager.hyperSenseTipNode != null)
+        {
+            battleManager.hyperSenseTipNode.SetActive(false);
+        }
+
+        // Update Hyper-Sense UI counts/interactability
+        battleManager.UpdateHyperSenseUI();
 
         if (battleManager.playerEntity.lockedNextTurnSkill != null)
         {

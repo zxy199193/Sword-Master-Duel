@@ -86,6 +86,17 @@ public class RoleUIManager : MonoBehaviour
     [Tooltip("帮助说明弹窗内的关闭按钮")]
     public Button helpInfoCloseBtn;
 
+    [Header("UI 引用 - 超感应说明弹窗")]
+    [Tooltip("点击后弹出超感应说明弹窗的按钮")]
+    public Button hyperSenseInfoBtn;
+    [Tooltip("超感应说明弹窗根节点")]
+    public GameObject hyperSenseInfoPanel;
+    [Tooltip("超感应说明弹窗内的关闭按钮")]
+    public Button hyperSenseInfoCloseBtn;
+
+    [Header("UI 引用 - 超感应次数文本")]
+    public Text hyperSenseText;
+
     public Button closeBtn;
 
     private Color defaultLoadWeightColor = Color.white;
@@ -114,6 +125,7 @@ public class RoleUIManager : MonoBehaviour
         if (attrInfoPanel != null) attrInfoPanel.SetActive(false);
         if (loadInfoPanel != null) loadInfoPanel.SetActive(false);
         if (helpInfoPanel != null) helpInfoPanel.SetActive(false);
+        if (hyperSenseInfoPanel != null) hyperSenseInfoPanel.SetActive(false);
     }
 
     // ==========================================
@@ -138,6 +150,10 @@ public class RoleUIManager : MonoBehaviour
         // 帮助说明弹窗
         if (helpInfoBtn)      helpInfoBtn.onClick.AddListener(() => helpInfoPanel?.SetActive(true));
         if (helpInfoCloseBtn) helpInfoCloseBtn.onClick.AddListener(() => helpInfoPanel?.SetActive(false));
+
+        // 超感应说明弹窗
+        if (hyperSenseInfoBtn)      hyperSenseInfoBtn.onClick.AddListener(() => hyperSenseInfoPanel?.SetActive(true));
+        if (hyperSenseInfoCloseBtn) hyperSenseInfoCloseBtn.onClick.AddListener(() => hyperSenseInfoPanel?.SetActive(false));
 
         if (weaponSlot != null && weaponSlot.slotBtn != null) weaponSlot.slotBtn.onClick.AddListener(OnWeaponSlotClicked);
         if (armorSlot != null && armorSlot.slotBtn != null) armorSlot.slotBtn.onClick.AddListener(OnArmorSlotClicked);
@@ -261,6 +277,7 @@ public class RoleUIManager : MonoBehaviour
         if (hitBarSlowdownText) hitBarSlowdownText.text = profile.GetFinalHitBarSlowdown().ToString("F0") + "/秒";
         if (weaponAtkFactorText) weaponAtkFactorText.text = profile.GetWeaponAtkFactor().ToString("F1");
         if (armorExtraLifeText) armorExtraLifeText.text = profile.GetArmorExtraLife().ToString();
+        if (hyperSenseText) hyperSenseText.text = (2 + profile.GetFinalMentality() / 8).ToString();
 
         // Allocate Points
         if (unallocatedPointsText) unallocatedPointsText.text = $"{profile.unallocatedPoints}";

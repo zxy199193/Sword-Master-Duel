@@ -741,6 +741,24 @@ public class CounterAttackOnDefendEffect : SkillEffect
     }
 }
 
+[Serializable]
+public class RestoreHyperSenseEffect : SkillEffect
+{
+    [Tooltip("各等级下恢复的超感应点数 (请填入3个值)")]
+    public int[] restoreAmounts = new int[3];
+
+    public override void Execute(BattleEntity caster, BattleEntity target, BattleManager manager, int skillLevel)
+    {
+        if (manager != null)
+        {
+            int idx = Mathf.Clamp(skillLevel - 1, 0, restoreAmounts.Length - 1);
+            int finalAmount = restoreAmounts.Length > 0 ? restoreAmounts[idx] : 0;
+            manager.RestoreHyperSense(finalAmount);
+            manager.SpawnGeneralPopup(caster.isPlayer, $"战斗感应 +{finalAmount}");
+        }
+    }
+}
+
 // ==========================================
 // 全局战斗规则 (Global Rules)
 // ==========================================
@@ -1120,6 +1138,18 @@ public static class GlobalBattleRules
         public override int Execute(BattleEntity wearer, BattleEntity opponent, SectionLevel? hitLevel, BattleManager manager)
         {
             return 0;
+        }
+    }
+
+    [Serializable]
+    public class HyperSenseLimitEquipEffect : EquipEffect
+    {
+        [Tooltip("增加的超感应点数上限")]
+        public int extraLimit = 1;
+
+        public override int Execute(BattleEntity wearer, BattleEntity opponent, SectionLevel? hitLevel, BattleManager manager)
+        {
+            return 0; // 仅作为标记使用，由 BattleManager 读取
         }
     }
 }

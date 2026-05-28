@@ -37,6 +37,8 @@ public class BattleManager : MonoBehaviour
             closeTutorialBtn.onClick.AddListener(CloseTutorialPanel);
         if (openTutorialBtn != null)
             openTutorialBtn.onClick.AddListener(OpenTutorialPanel);
+
+        FindHyperSenseUIElements();
     }
 
     private void OnEndGameReturnToMainMenu()
@@ -75,6 +77,16 @@ public class BattleManager : MonoBehaviour
     public GameObject normalDamagePrefab; // 普通伤害 + Miss 飘字
     public GameObject critDamagePrefab;   // 暴击伤害飘字
     public GameObject infoPopupPrefab;    // 通用信息飘字（恢复、状态提示等）
+
+    [Header("Hyper-Sense (超感应)")]
+    public UnityEngine.UI.Button hyperSenseBtn;
+    public UnityEngine.UI.Text hyperSenseCountText;
+    public GameObject hyperSenseTipNode;
+    public UnityEngine.UI.Text hyperSenseTipText;
+    public GameObject hyperSenseVfxPrefab;
+    public AudioClip hyperSenseSfx;
+
+    [HideInInspector] public int currentHyperSenseCount = 0;
 
     // ==========================================
     // 运行时状态 (Runtime State)
@@ -122,143 +134,9 @@ public class BattleManager : MonoBehaviour
         currentPlayerSkill = mainSkill;
         currentPlayerSubSkill = subSkill;
 
-        currentEnemySkill = null;
-        currentEnemySubSkill = null;
-
-        // 检查敌人是否有跨回合锁定技能（如蓄力斩第二回合强制释放）
-        if (enemyEntity.lockedNextTurnSkill != null)
+        if (hyperSenseTipNode != null)
         {
-            currentEnemySkill = enemyEntity.lockedNextTurnSkill;
-            enemyEntity.lockedNextTurnSkill = null;
-            string enemyName = enemyEntity.roleData?.roleName ?? "未知";
-            string skillName = currentEnemySkill.skillData?.skillName ?? "未知";
-            Debug.Log($"<color=orange>[AI 锁定] {enemyName} 强制释放锁定技能：{skillName}</color>");
-        }
-        else if (enemyEntity.runtimeSkills != null && enemyEntity.runtimeSkills.Count > 0)
-        {
-            float hpPercentage = (float)enemyEntity.currentBasicLife / enemyEntity.GetFinalMaxLife();
-
-            // 1. 扁平化阶段判定 (0: 100-75%, 1: 75-50%, 2: 50-25%, 3: 25-0%)
-            int phaseIndex = 0;
-            if (hpPercentage <= 0.25f) phaseIndex = 3;
-            else if (hpPercentage <= 0.50f) phaseIndex = 2;
-            else if (hpPercentage <= 0.75f) phaseIndex = 1;
-
-            Debug.Log($"<color=#FFD700>[AI 决策] 血量 {hpPercentage:P0}，进入第 {phaseIndex + 1} 阶段</color>");
-
-            var validMainSkills = new List<KeyValuePair<SkillSlot, int>>();
-            var validSubSkills = new List<KeyValuePair<SkillSlot, int>>();
-
-            // 2. 直接根据阶段索引读取权重
-            foreach (var slot in enemyEntity.runtimeSkills)
-            {
-                if (slot == null || slot.skillData == null) continue;
-
-                // 检查体力是否足够
-                if (GetActualSkillCost(enemyEntity, slot) > enemyEntity.currentStamina) continue;
-
-                // 麻痹判定：无法使用攻击和闪避招式
-                if (enemyEntity.activeStatuses.ContainsKey(StatusType.Paralyzed) &&
-                    (slot.skillData.skillType == SkillType.Attack || slot.skillData.skillType == SkillType.Dodge))
-                {
-                    continue;
-                }
-
-                // 猛攻判定：只能使用攻击招式，防御、闪避、特殊、道具等无法使用
-                if (enemyEntity.activeStatuses.ContainsKey(StatusType.Onslaught) &&
-                    slot.skillData.skillType != SkillType.Attack)
-                {
-                    continue;
-                }
-
-                // 从刚才缓存的字典里，直接拿对应阶段的真实权重
-                int weight = 0;
-                if (enemyEntity.runtimeSkillWeights != null && enemyEntity.runtimeSkillWeights.TryGetValue(slot, out int[] weights))
-                {
-                    if (weights != null && weights.Length > phaseIndex)
-                    {
-                        weight = weights[phaseIndex];
-                    }
-                }
-
-                // 连续使用惩罚：每连续使用一次，下回合权重减半
-                int consecutiveUses = 0;
-                if (enemyEntity.skillConsecutiveUses != null)
-                {
-                    enemyEntity.skillConsecutiveUses.TryGetValue(slot, out consecutiveUses);
-                }
-                if (consecutiveUses > 0 && weight > 0)
-                {
-                    int originalWeight = weight;
-                    for (int u = 0; u < consecutiveUses; u++)
-                    {
-                        weight /= 2;
-                    }
-                    if (weight < 1)
-                    {
-                        weight = 1; // 兜底最小权重为1，防止权重为0导致唯一可选技能无法释放
-                    }
-                    Debug.Log($"<color=orange>[AI 权重减损] 招式《{slot.skillData.skillName}》已连续使用 {consecutiveUses} 次，权重由 {originalWeight} 调整为 {weight}</color>");
-                }
-
-                // 只要权重 > 0 就放入候选池
-                if (weight > 0)
-                {
-                    if (slot.skillData.skillType == SkillType.Attack || slot.skillData.skillType == SkillType.Defend || slot.skillData.skillType == SkillType.Dodge)
-                    {
-                        validMainSkills.Add(new KeyValuePair<SkillSlot, int>(slot, weight));
-                    }
-                    else if (slot.skillData.skillType == SkillType.Special || (slot.skillData.skillType == SkillType.Item && slot.quantity > 0))
-                    {
-                        // AI 优化：如果该特殊技能会给自己施加 Buff，且该 Buff 已经存在于身上，则不随机该技能
-                        bool buffAlreadyActive = false;
-                        if (slot.skillData.effects != null)
-                        {
-                            foreach (var effect in slot.skillData.effects)
-                            {
-                                if (effect is ApplyStatusEffect se && se.applyToSelf)
-                                {
-                                    if (enemyEntity.activeStatuses.ContainsKey(se.statusType))
-                                    {
-                                        buffAlreadyActive = true;
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-
-                        if (!buffAlreadyActive)
-                        {
-                            validSubSkills.Add(new KeyValuePair<SkillSlot, int>(slot, weight));
-                        }
-                        else
-                        {
-                            Debug.Log($"<color=orange>[AI 优化] 跳过招式《{slot.skillData.skillName}》，因为自身已有该状态！</color>");
-                        }
-                    }
-                }
-            }
-
-            // 3. 摇骰子决定出招
-            currentEnemySkill = SelectSkillByWeight(validMainSkills);
-
-            // 扣除主技能的预估费用，看看还剩多少体力放副技能
-            int mainSkillCost = currentEnemySkill != null ? GetActualSkillCost(enemyEntity, currentEnemySkill) : 0;
-            int remainingStamina = enemyEntity.currentStamina - mainSkillCost;
-
-            // 从缓存中直接读取对应阶段的副技能概率
-            float subProb = 0f;
-            if (enemyEntity.runtimeSubSkillProbabilities != null && enemyEntity.runtimeSubSkillProbabilities.Length > phaseIndex)
-            {
-                subProb = enemyEntity.runtimeSubSkillProbabilities[phaseIndex];
-            }
-
-            if (Random.value < subProb && remainingStamina > 0 && validSubSkills.Count > 0)
-            {
-                // 最后再过滤一遍，确保加上主技能消耗后，体力还够放副技能
-                validSubSkills.RemoveAll(kvp => GetActualSkillCost(enemyEntity, kvp.Key) > remainingStamina);
-                currentEnemySubSkill = SelectSkillByWeight(validSubSkills);
-            }
+            hyperSenseTipNode.SetActive(false);
         }
 
         // 更新敌人招式的连续使用次数
@@ -1091,6 +969,331 @@ public class BattleManager : MonoBehaviour
             {
                 battleTutorialPanel.SetActive(false);
             }
+        }
+    }
+
+    // ==========================================
+    // 超感应 (Hyper-Sense) 功能实现
+    // ==========================================
+
+    private void FindHyperSenseUIElements()
+    {
+        Canvas canvas = FindObjectOfType<Canvas>();
+        if (canvas != null)
+        {
+            Transform[] allTransforms = canvas.GetComponentsInChildren<Transform>(true);
+            foreach (var t in allTransforms)
+            {
+                if (hyperSenseBtn == null && t.name == "HyperSenseBtn")
+                    hyperSenseBtn = t.GetComponent<UnityEngine.UI.Button>();
+                else if (hyperSenseCountText == null && t.name == "HyperSenseCountText")
+                    hyperSenseCountText = t.GetComponent<UnityEngine.UI.Text>();
+                else if (hyperSenseTipNode == null && t.name == "HyperSenseTipNode")
+                    hyperSenseTipNode = t.gameObject;
+                else if (hyperSenseTipText == null && t.name == "HyperSenseTipText")
+                    hyperSenseTipText = t.GetComponent<UnityEngine.UI.Text>();
+            }
+        }
+
+        if (hyperSenseBtn != null)
+        {
+            hyperSenseBtn.onClick.RemoveAllListeners();
+            hyperSenseBtn.onClick.AddListener(UseHyperSense);
+        }
+    }
+
+    public void InitHyperSense()
+    {
+        int maxCount = playerEntity != null ? playerEntity.GetFinalHyperSenseLimit() : 2;
+        currentHyperSenseCount = maxCount;
+        
+        if (hyperSenseTipNode != null)
+        {
+            hyperSenseTipNode.SetActive(false);
+        }
+        
+        UpdateHyperSenseUI();
+    }
+
+    public void RestoreHyperSense(int amount)
+    {
+        int maxCount = playerEntity != null ? playerEntity.GetFinalHyperSenseLimit() : 2;
+        currentHyperSenseCount = Mathf.Min(maxCount, currentHyperSenseCount + amount);
+        UpdateHyperSenseUI();
+    }
+
+    public void UpdateHyperSenseUI()
+    {
+        int maxCount = playerEntity != null ? playerEntity.GetFinalHyperSenseLimit() : 2;
+
+        if (hyperSenseCountText != null)
+        {
+            hyperSenseCountText.text = $"{currentHyperSenseCount}/{maxCount}";
+        }
+
+        if (hyperSenseBtn != null)
+        {
+            hyperSenseBtn.interactable = (currentHyperSenseCount > 0);
+        }
+    }
+
+    public void DecideEnemyAction()
+    {
+        currentEnemySkill = null;
+        currentEnemySubSkill = null;
+
+        // 检查敌人是否有跨回合锁定技能（如蓄力斩第二回合强制释放）
+        if (enemyEntity.lockedNextTurnSkill != null)
+        {
+            currentEnemySkill = enemyEntity.lockedNextTurnSkill;
+            enemyEntity.lockedNextTurnSkill = null;
+            string enemyName = enemyEntity.roleData?.roleName ?? "未知";
+            string skillName = currentEnemySkill.skillData?.skillName ?? "未知";
+            Debug.Log($"<color=orange>[AI 锁定] {enemyName} 强制释放锁定技能：{skillName}</color>");
+        }
+        else if (enemyEntity.runtimeSkills != null && enemyEntity.runtimeSkills.Count > 0)
+        {
+            float hpPercentage = (float)enemyEntity.currentBasicLife / enemyEntity.GetFinalMaxLife();
+
+            // 1. 扁平化阶段判定 (0: 100-75%, 1: 75-50%, 2: 50-25%, 3: 25-0%)
+            int phaseIndex = 0;
+            if (hpPercentage <= 0.25f) phaseIndex = 3;
+            else if (hpPercentage <= 0.50f) phaseIndex = 2;
+            else if (hpPercentage <= 0.75f) phaseIndex = 1;
+
+            Debug.Log($"<color=#FFD700>[AI 决策] 血量 {hpPercentage:P0}，进入第 {phaseIndex + 1} 阶段</color>");
+
+            var validMainSkills = new List<KeyValuePair<SkillSlot, int>>();
+            var validSubSkills = new List<KeyValuePair<SkillSlot, int>>();
+
+            // 2. 直接根据阶段索引读取权重
+            foreach (var slot in enemyEntity.runtimeSkills)
+            {
+                if (slot == null || slot.skillData == null) continue;
+
+                // 检查体力是否足够
+                if (GetActualSkillCost(enemyEntity, slot) > enemyEntity.currentStamina) continue;
+
+                // 麻痹判定：无法使用攻击 and 闪避招式
+                if (enemyEntity.activeStatuses.ContainsKey(StatusType.Paralyzed) &&
+                    (slot.skillData.skillType == SkillType.Attack || slot.skillData.skillType == SkillType.Dodge))
+                {
+                    continue;
+                }
+
+                // 猛攻判定：只能使用攻击招式，防御、闪避、特殊、道具等无法使用
+                if (enemyEntity.activeStatuses.ContainsKey(StatusType.Onslaught) &&
+                    slot.skillData.skillType != SkillType.Attack)
+                {
+                    continue;
+                }
+
+                // 从刚才缓存的字典里，直接拿对应阶段的真实权重
+                int weight = 0;
+                if (enemyEntity.runtimeSkillWeights != null && enemyEntity.runtimeSkillWeights.TryGetValue(slot, out int[] weights))
+                {
+                    if (weights != null && weights.Length > phaseIndex)
+                    {
+                        weight = weights[phaseIndex];
+                    }
+                }
+
+                // 连续使用惩罚：每连续使用一次，下回合权重减半
+                int consecutiveUses = 0;
+                if (enemyEntity.skillConsecutiveUses != null)
+                {
+                    enemyEntity.skillConsecutiveUses.TryGetValue(slot, out consecutiveUses);
+                }
+                if (consecutiveUses > 0 && weight > 0)
+                {
+                    int originalWeight = weight;
+                    for (int u = 0; u < consecutiveUses; u++)
+                    {
+                        weight /= 2;
+                    }
+                    if (weight < 1)
+                    {
+                        weight = 1; // 兜底最小权重为1，防止权重为0导致唯一可选技能无法释放
+                    }
+                    Debug.Log($"<color=orange>[AI 权重减损] 招式《{slot.skillData.skillName}》已连续使用 {consecutiveUses} 次，权重由 {originalWeight} 调整为 {weight}</color>");
+                }
+
+                // 只要权重 > 0 就放入候选池
+                if (weight > 0)
+                {
+                    if (slot.skillData.skillType == SkillType.Attack || slot.skillData.skillType == SkillType.Defend || slot.skillData.skillType == SkillType.Dodge)
+                    {
+                        validMainSkills.Add(new KeyValuePair<SkillSlot, int>(slot, weight));
+                    }
+                    else if (slot.skillData.skillType == SkillType.Special || (slot.skillData.skillType == SkillType.Item && slot.quantity > 0))
+                    {
+                        // AI 优化：如果该特殊技能会给自己施加 Buff，且该 Buff 已经存在于身上，则不随机该技能
+                        bool buffAlreadyActive = false;
+                        if (slot.skillData.effects != null)
+                        {
+                            foreach (var effect in slot.skillData.effects)
+                            {
+                                if (effect is ApplyStatusEffect se && se.applyToSelf)
+                                {
+                                    if (enemyEntity.activeStatuses.ContainsKey(se.statusType))
+                                    {
+                                        buffAlreadyActive = true;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+
+                        if (!buffAlreadyActive)
+                        {
+                            validSubSkills.Add(new KeyValuePair<SkillSlot, int>(slot, weight));
+                        }
+                        else
+                        {
+                            Debug.Log($"<color=orange>[AI 优化] 跳过招式《{slot.skillData.skillName}》，因为自身已有该状态！</color>");
+                        }
+                    }
+                }
+            }
+
+            // 3. 摇骰子决定出招
+            currentEnemySkill = SelectSkillByWeight(validMainSkills);
+
+            // 扣除主技能的预估费用，看看还剩多少体力放副技能
+            int mainSkillCost = currentEnemySkill != null ? GetActualSkillCost(enemyEntity, currentEnemySkill) : 0;
+            int remainingStamina = enemyEntity.currentStamina - mainSkillCost;
+
+            // 从缓存中直接读取对应阶段的副技能概率
+            float subProb = 0f;
+            if (enemyEntity.runtimeSubSkillProbabilities != null && enemyEntity.runtimeSubSkillProbabilities.Length > phaseIndex)
+            {
+                subProb = enemyEntity.runtimeSubSkillProbabilities[phaseIndex];
+            }
+
+            if (Random.value < subProb && remainingStamina > 0 && validSubSkills.Count > 0)
+            {
+                // 最后再过滤一遍，确保加上主技能消耗后，体力还够放副技能
+                validSubSkills.RemoveAll(kvp => GetActualSkillCost(enemyEntity, kvp.Key) > remainingStamina);
+                currentEnemySubSkill = SelectSkillByWeight(validSubSkills);
+            }
+        }
+    }
+
+    private string GetSkillColorHex(SkillData skill)
+    {
+        if (skill == null) return "#FFFFFF";
+        return skill.skillType switch
+        {
+            SkillType.Attack  => "#FF4444",
+            SkillType.Defend  => "#4499FF",
+            SkillType.Dodge   => "#4499FF",
+            SkillType.Special => "#44CC44",
+            SkillType.Item    => "#CD853F",
+            _                 => "#FFFFFF"
+        };
+    }
+
+    public void UseHyperSense()
+    {
+        if (currentHyperSenseCount <= 0) return;
+
+        currentHyperSenseCount--;
+        UpdateHyperSenseUI();
+
+        // 1. 特效：在玩家角色身上播放（与特殊技能特效挂点一致）
+        if (hyperSenseVfxPrefab != null && playerEntity != null)
+        {
+            Transform spawnPoint = playerEntity.transform.Find("Effect Point");
+            if (spawnPoint == null) spawnPoint = playerEntity.transform;
+            GameObject vfx = Instantiate(hyperSenseVfxPrefab, spawnPoint);
+            vfx.transform.localPosition = Vector3.zero;
+            Destroy(vfx, 2.0f);
+        }
+
+        // 2. 音效播放
+        if (hyperSenseSfx != null && AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlaySFX(hyperSenseSfx);
+        }
+
+        // 3. 显示提示面板与内容
+        if (hyperSenseTipNode != null && hyperSenseTipText != null)
+        {
+            hyperSenseTipNode.SetActive(true);
+
+            string actionStr = "";
+            string mainSkillName = currentEnemySkill != null && currentEnemySkill.skillData != null ? currentEnemySkill.skillData.skillName : "";
+            string subSkillName = currentEnemySubSkill != null && currentEnemySubSkill.skillData != null ? currentEnemySubSkill.skillData.skillName : "";
+
+            string mainColor = currentEnemySkill != null && currentEnemySkill.skillData != null ? GetSkillColorHex(currentEnemySkill.skillData) : "#FFFFFF";
+            string subColor = currentEnemySubSkill != null && currentEnemySubSkill.skillData != null ? GetSkillColorHex(currentEnemySubSkill.skillData) : "#FFFFFF";
+
+            if (!string.IsNullOrEmpty(subSkillName) && !string.IsNullOrEmpty(mainSkillName))
+            {
+                actionStr = $"<color={subColor}>【{subSkillName}】</color>和<color={mainColor}>【{mainSkillName}】</color>";
+            }
+            else if (!string.IsNullOrEmpty(mainSkillName))
+            {
+                actionStr = $"<color={mainColor}>【{mainSkillName}】</color>";
+            }
+            else if (!string.IsNullOrEmpty(subSkillName))
+            {
+                actionStr = $"<color={subColor}>【{subSkillName}】</color>";
+            }
+            else
+            {
+                actionStr = "<color=#FFFFFF>【力竭/空过】</color>";
+            }
+
+            hyperSenseTipText.text = actionStr;
+            RebuildHyperSenseTipLayout();
+        }
+    }
+
+    private void RebuildHyperSenseTipLayout()
+    {
+        if (hyperSenseTipNode != null && gameObject.activeInHierarchy)
+        {
+            StartCoroutine(RebuildHyperSenseTipLayoutRoutine());
+        }
+    }
+
+    private IEnumerator RebuildHyperSenseTipLayoutRoutine()
+    {
+        RebuildHyperSenseTipLayoutDirect();
+        yield return null;
+        RebuildHyperSenseTipLayoutDirect();
+    }
+
+    private void RebuildHyperSenseTipLayoutDirect()
+    {
+        if (hyperSenseTipNode == null) return;
+        Canvas.ForceUpdateCanvases();
+        
+        UnityEngine.UI.LayoutGroup[] childLayouts = hyperSenseTipNode.GetComponentsInChildren<UnityEngine.UI.LayoutGroup>(true);
+        for (int i = childLayouts.Length - 1; i >= 0; i--)
+        {
+            if (childLayouts[i] != null)
+            {
+                UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(childLayouts[i].GetComponent<RectTransform>());
+            }
+        }
+        
+        RectTransform rect = hyperSenseTipNode.GetComponent<RectTransform>();
+        if (rect != null)
+        {
+            UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(rect);
+        }
+        
+        Transform current = hyperSenseTipNode.transform.parent;
+        while (current != null)
+        {
+            RectTransform pRect = current.GetComponent<RectTransform>();
+            if (pRect != null)
+            {
+                UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(pRect);
+            }
+            current = current.parent;
         }
     }
 }
