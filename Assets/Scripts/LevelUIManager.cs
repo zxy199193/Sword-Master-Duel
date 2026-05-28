@@ -174,7 +174,26 @@ public class LevelUIManager : MonoBehaviour
 
         // ── 关卡标题 ──
         if (levelTitleText != null)
-            levelTitleText.text = $"关卡 {levelData.levelTitle}";
+        {
+            int session = PlayerPrefs.GetInt("SwordMasterDuel_PlayCount", 1);
+            if (GameManager.Instance != null && GameManager.Instance.allLevels != null)
+            {
+                int round = GameManager.Instance.currentMainLevelIndex + 1;
+                bool isLastLevel = GameManager.Instance.currentMainLevelIndex == GameManager.Instance.allLevels.Count - 1;
+                if (isLastLevel)
+                {
+                    levelTitleText.text = $"第{session}届  最终决赛";
+                }
+                else
+                {
+                    levelTitleText.text = $"第{session}届  第{round}轮";
+                }
+            }
+            else
+            {
+                levelTitleText.text = $"第{session}届  第{levelData.levelTitle}轮";
+            }
+        }
 
         // ── A / B 组敌人 ──
         RefreshEnemyGroup(groupA, groupAIcons, groupANames, groupADescs);

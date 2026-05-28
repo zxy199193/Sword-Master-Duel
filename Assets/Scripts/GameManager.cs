@@ -673,6 +673,9 @@ public class GameManager : MonoBehaviour
         else
         {
             Debug.Log("Game Over! 玩家阵亡。");
+            int currentPlayCount = PlayerPrefs.GetInt("SwordMasterDuel_PlayCount", 1);
+            PlayerPrefs.SetInt("SwordMasterDuel_PlayCount", currentPlayCount + 1);
+            PlayerPrefs.Save();
             ClearSave();
             if (battleManager != null && battleManager.gameDefeatPanel != null)
             {
@@ -1219,6 +1222,9 @@ public class GameManager : MonoBehaviour
         if (currentMainLevelIndex >= allLevels.Count)
         {
             // 通过所有关卡，游戏胜利！
+            int currentPlayCount = PlayerPrefs.GetInt("SwordMasterDuel_PlayCount", 1);
+            PlayerPrefs.SetInt("SwordMasterDuel_PlayCount", currentPlayCount + 1);
+            PlayerPrefs.Save();
             ClearSave();
             if (battleResultUI != null)
             {
@@ -2119,6 +2125,7 @@ public class GameManager : MonoBehaviour
     {
         PlayerPrefs.DeleteKey("SwordMasterDuel_SaveData");
         PlayerPrefs.DeleteKey("FirstTimeBattleTutorialShown");
+        PlayerPrefs.DeleteKey("SwordMasterDuel_PlayCount");
         PlayerPrefs.Save();
         Debug.Log("<color=red>[Editor] Save data cleared successfully!</color>");
     }
