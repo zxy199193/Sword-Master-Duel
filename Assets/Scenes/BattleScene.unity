@@ -5091,6 +5091,11 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 516178263951814855, guid: 6482b2a81af190241a4e88bb3cb4e842, type: 3}
   m_PrefabInstance: {fileID: 58412983033994307}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &270813152 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 4212777429032852416, guid: ae6172bba414601428b72dd3b90dcf2a, type: 3}
+  m_PrefabInstance: {fileID: 165439694}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &289414516
 GameObject:
   m_ObjectHideFlags: 0
@@ -6803,6 +6808,9 @@ MonoBehaviour:
   mainMenuPanel: {fileID: 244878697}
   startNewGameBtn: {fileID: 1504838108}
   continueGameBtn: {fileID: 633840762}
+  specialSaveRestorePanel: {fileID: 270813152}
+  specialSaveConfirmBtn: {fileID: 1112501882}
+  specialSaveCancelBtn: {fileID: 696533387}
   playerProfile:
     playerRoleAsset: {fileID: 11400000, guid: bb7b318cb87bff441b552b058de4cc11, type: 2}
     level: 1
@@ -6865,6 +6873,8 @@ MonoBehaviour:
     hasPurchasedOpponentInfo: 0
     hasFeastBuff: 0
     merchantRefreshTimes: 0
+    shopLevel: 1
+  initialGold: 50
   allLevels:
   - {fileID: 11400000, guid: a41f53369b1bb304cade8fbcd682aae8, type: 2}
   - {fileID: 11400000, guid: 62235e4e7f98b324f8db506e1d2432fb, type: 2}
@@ -7079,6 +7089,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!114 &696533387 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1494911302748323173, guid: ae6172bba414601428b72dd3b90dcf2a, type: 3}
+  m_PrefabInstance: {fileID: 165439694}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!224 &712652792 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 6722322516225675083, guid: ae6172bba414601428b72dd3b90dcf2a, type: 3}
@@ -7120,6 +7141,17 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 886631427356162819, guid: 69b2e68d8875fe24ea260ed0d797d8c2, type: 3}
   m_PrefabInstance: {fileID: 1569039382}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1112501882 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7215868838005927291, guid: ae6172bba414601428b72dd3b90dcf2a, type: 3}
+  m_PrefabInstance: {fileID: 165439694}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1 &1139714222
 GameObject:
   m_ObjectHideFlags: 0
@@ -9895,6 +9927,7 @@ MonoBehaviour:
   buttonClickClip: {fileID: 8300000, guid: d23f932723ecd6a42a6d7b7c4a1decdf, type: 3}
   restActionClip: {fileID: 8300000, guid: 3f1ac7d3065eb324789b14e638bb6395, type: 3}
   levelUpClip: {fileID: 8300000, guid: 3f1ac7d3065eb324789b14e638bb6395, type: 3}
+  rewardPopupClip: {fileID: 8300000, guid: e11d8b02a7191174f984db2c21394b0b, type: 3}
   hitNormalClip: {fileID: 8300000, guid: 374f1e0654a997e49953bf2998d16c2b, type: 3}
   hitDefendClip: {fileID: 8300000, guid: a5720b319461be749b927a83bc5a079f, type: 3}
   hitMissClip: {fileID: 8300000, guid: b2db1a97de6b6e64e8ad33923920fb28, type: 3}

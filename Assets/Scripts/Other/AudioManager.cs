@@ -38,6 +38,7 @@ public class AudioManager : MonoBehaviour
     public AudioClip buttonClickClip;   // 默认按钮点击音效
     public AudioClip restActionClip;    // 休息场景动作音效（显示描述文字时播放）
     public AudioClip levelUpClip;       // 玩家升级音效
+    public AudioClip rewardPopupClip;   // 结算奖励弹窗音效
 
     [Header("Battle Sounds")]
     public AudioClip hitNormalClip;     // 正常命中
@@ -233,6 +234,11 @@ public class AudioManager : MonoBehaviour
     public void PlayLevelUpSound()
     {
         PlaySFX(levelUpClip);
+    }
+
+    public void PlayRewardPopupSound()
+    {
+        PlaySFX(rewardPopupClip);
     }
 
     public void PlayVictorySound()

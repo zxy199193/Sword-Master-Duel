@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: ITEM_207
   m_EditorClassIdentifier: 
   skillName: "\u6BD2\u9488"
-  description: "\u5BF9\u65B9\u751F\u547D\u503C-3\r\n\u5BF9\u65B9\u8FDB\u5165\u3010\u4E2D\u6BD2\u3011\u72B6\u6001\uFF0C\u6301\u7EED3\u56DE\u5408"
+  description: "\u5BF9\u65B9\u751F\u547D\u503C-1\n\u5BF9\u65B9\u8FDB\u5165\u3010\u4E2D\u6BD2\u3011\u72B6\u6001\uFF0C\u6301\u7EED3\u56DE\u5408"
   skillIcon: {fileID: 1166777907, guid: 27cdbee8e60245d438e99d571a430410, type: 3}
   skillType: 4
   animationTriggerName: Attack
@@ -49,7 +49,7 @@ MonoBehaviour:
     - rid: 186583342489010179
       type: {class: DirectDamageEffect, ns: , asm: Assembly-CSharp}
       data:
-        damageAmounts: 030000000300000003000000
+        damageAmounts: 010000000100000001000000
     - rid: 2591120646924664834
       type: {class: ApplyStatusEffect, ns: , asm: Assembly-CSharp}
       data:

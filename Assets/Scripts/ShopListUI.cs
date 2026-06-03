@@ -177,7 +177,7 @@ public class ShopListUI : MonoBehaviour
 
         foreach (var slot in lv2Skills)
         {
-            int cost = slot.skillData.price * 2;
+            int cost = slot.skillData.price;
             SkillSlot previewSlot = new SkillSlot { skillData = slot.skillData, level = 3, quantity = slot.quantity };
             bool canAfford = profile.totalGold >= cost && profile.currentRestDays >= 2;
 
@@ -213,6 +213,7 @@ public class ShopListUI : MonoBehaviour
 
     public void OpenShop(ShopCategory category)
     {
+        var profile = GameManager.Instance.playerProfile;
         gameObject.SetActive(true);
         titleText.text = $"商店 - {GetCategoryName(category)}";
 
@@ -223,7 +224,6 @@ public class ShopListUI : MonoBehaviour
         if (randomContentRoot) randomContentRoot.gameObject.SetActive(false);
         RefreshGoldText();
         ClearList();
-        var profile = GameManager.Instance.playerProfile;
 
         // 加载装备或道具
         if (category == ShopCategory.Item)

@@ -16,7 +16,7 @@ MonoBehaviour:
   roleDescription: "\u4E2D\u7EA7\u5FCD\u8005\uFF0C\u4F1A\u4F7F\u7528\u547D\u4E2D\u7387\u6781\u9AD8\u7684\u97F3\u901F\u65A9\uFF0C\u4E14\u4F1A\u6295\u63B7\u98DE\u9556\u9020\u6210\u4E0D\u5C0F\u4F24\u5BB3\r"
   roleModel: {fileID: 331186079, guid: d46c074f625fb13448de5e33fe83a3b5, type: 3}
   animatorController: {fileID: 9100000, guid: c97b83bc89e02844894dfc4e3bdd6c69, type: 2}
-  maxBasicLife: 5
+  maxBasicLife: 2
   maxStamina: 5
   vitality: 3
   endurance: 3
@@ -50,7 +50,7 @@ MonoBehaviour:
       quantity: 0
     phaseWeights: 0a000000ffffffffffffffffffffffff
   - skillSlot:
-      skillData: {fileID: 11400000, guid: c22af5460d2101f4d922e5f7fe0642fd, type: 2}
+      skillData: {fileID: 11400000, guid: 1eada88ef151acc4db54272eec3edc2c, type: 2}
       level: 1
       quantity: 2
     phaseWeights: 14000000ffffffffffffffffffffffff

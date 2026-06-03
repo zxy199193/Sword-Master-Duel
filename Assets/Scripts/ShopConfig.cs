@@ -8,6 +8,8 @@ public class EquipShopCategory
     public string categoryName;
     [Header("常驻装备")]
     public List<EquipmentData> permanentEquips = new List<EquipmentData>();
+    [Header("常驻装备2 (升级后出现)")]
+    public List<EquipmentData> permanentEquips2 = new List<EquipmentData>();
     [Header("随机装备池")]
     public List<EquipmentData> randomEquipsPool = new List<EquipmentData>();
     [Header("单次随机数量")]
@@ -20,6 +22,8 @@ public class ItemShopCategory
     public string categoryName;
     [Header("常驻道具")]
     public List<SkillData> permanentItems = new List<SkillData>();
+    [Header("常驻道具2 (升级后出现)")]
+    public List<SkillData> permanentItems2 = new List<SkillData>();
     [Header("随机道具池")]
     public List<SkillData> randomItemsPool = new List<SkillData>();
     [Header("单次随机数量")]

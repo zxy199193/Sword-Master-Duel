@@ -50,6 +50,9 @@ public class PlayerProfile
     public bool hasFeastBuff = false;
     public int merchantRefreshTimes = 0;
 
+    [Header("商店等级")]
+    public int shopLevel = 1;
+
     // ==========================================
     // Public Methods
     // ==========================================
@@ -325,8 +328,14 @@ public class GameManager : MonoBehaviour
     public UnityEngine.UI.Button startNewGameBtn;
     public UnityEngine.UI.Button continueGameBtn;
 
+    [Header("时光神像特殊读档 UI (Time Statue UI)")]
+    public GameObject specialSaveRestorePanel;
+    public UnityEngine.UI.Button specialSaveConfirmBtn;
+    public UnityEngine.UI.Button specialSaveCancelBtn;
+
     [Header("全局数据 (Global Data)")]
     public PlayerProfile playerProfile;
+    public int initialGold = 20; // 玩家初始金币
     public List<LevelData> allLevels;
     public TaskDatabase taskDatabase;
 
@@ -480,6 +489,21 @@ public class GameManager : MonoBehaviour
             });
         }
 
+        if (specialSaveConfirmBtn != null)
+        {
+            specialSaveConfirmBtn.onClick.AddListener(() => {
+                if (specialSaveRestorePanel != null) specialSaveRestorePanel.SetActive(false);
+                ExecuteTimeTravelFlow();
+            });
+        }
+        if (specialSaveCancelBtn != null)
+        {
+            specialSaveCancelBtn.onClick.AddListener(() => {
+                if (specialSaveRestorePanel != null) specialSaveRestorePanel.SetActive(false);
+                ExecuteDefaultDefeatFlow();
+            });
+        }
+
         if (mainMenuPanel != null)
         {
             mainMenuPanel.SetActive(true);
@@ -497,6 +521,9 @@ public class GameManager : MonoBehaviour
 
     public void StartNewGame()
     {
+        PlayerPrefs.DeleteKey("SwordMasterDuel_SpecialSaveData");
+        PlayerPrefs.Save();
+
         // 恢复初始装备与技能库以彻底重置角色状态
         if (playerProfile != null)
         {
@@ -513,12 +540,13 @@ public class GameManager : MonoBehaviour
             playerProfile.hasPurchasedOpponentInfo = false;
             playerProfile.hasFeastBuff = false;
             playerProfile.merchantRefreshTimes = 0;
+            playerProfile.shopLevel = 1;
         }
 
         playerProfile.level = 1;
         playerProfile.currentExp = 0;
         playerProfile.unallocatedPoints = 0;
-        playerProfile.totalGold = 20;
+        playerProfile.totalGold = initialGold;
 
         if (playerProfile.playerRoleAsset != null)
         {
@@ -706,24 +734,79 @@ public class GameManager : MonoBehaviour
         }
         else
         {
-            Debug.Log("Game Over! 玩家阵亡。");
-            int currentPlayCount = PlayerPrefs.GetInt("SwordMasterDuel_PlayCount", 1);
-            PlayerPrefs.SetInt("SwordMasterDuel_PlayCount", currentPlayCount + 1);
-            PlayerPrefs.Save();
-            ClearSave();
-            if (battleManager != null && battleManager.gameDefeatPanel != null)
+            if (HasSpecialSave())
             {
-                battleManager.gameObject.SetActive(true);
-                battleManager.gameDefeatPanel.SetActive(true);
-                if (AudioManager.Instance != null)
-                {
-                    AudioManager.Instance.PlayDefeatSound();
-                }
+                ShowSpecialSaveRestoreDialog();
             }
             else
             {
-                ReturnToMainMenu();
+                ExecuteDefaultDefeatFlow();
             }
+        }
+    }
+
+    private void ShowSpecialSaveRestoreDialog()
+    {
+        if (specialSaveRestorePanel != null)
+        {
+            specialSaveRestorePanel.SetActive(true);
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayDefeatSound();
+            }
+        }
+        else
+        {
+            ExecuteDefaultDefeatFlow();
+        }
+    }
+
+    private void ExecuteTimeTravelFlow()
+    {
+        if (restUIManager != null)
+        {
+            restUIManager.gameObject.SetActive(true);
+            if (restUIManager.transitionUI != null)
+            {
+                restUIManager.transitionUI.gameObject.SetActive(true);
+                restUIManager.transitionUI.ShowTransition("神奇的事情发生了，时光倒流，你回到了决斗之前", onMaskFull: () =>
+                {
+                    LoadSpecialGame();
+                    SaveGame(); // 写入自动存档槽
+                });
+            }
+            else
+            {
+                LoadSpecialGame();
+                SaveGame();
+            }
+        }
+        else
+        {
+            LoadSpecialGame();
+            SaveGame();
+        }
+    }
+
+    private void ExecuteDefaultDefeatFlow()
+    {
+        Debug.Log("Game Over! 玩家阵亡。");
+        int currentPlayCount = PlayerPrefs.GetInt("SwordMasterDuel_PlayCount", 1);
+        PlayerPrefs.SetInt("SwordMasterDuel_PlayCount", currentPlayCount + 1);
+        PlayerPrefs.Save();
+        ClearSave();
+        if (battleManager != null && battleManager.gameDefeatPanel != null)
+        {
+            battleManager.gameObject.SetActive(true);
+            battleManager.gameDefeatPanel.SetActive(true);
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayDefeatSound();
+            }
+        }
+        else
+        {
+            ReturnToMainMenu();
         }
     }
 
@@ -791,6 +874,10 @@ public class GameManager : MonoBehaviour
             if (battleResultUI != null)
             {
                 battleResultUI.ShowResult(oldLevel, oldExp, config.expReward, config.goldReward, extra);
+                if (AudioManager.Instance != null)
+                {
+                    AudioManager.Instance.PlayRewardPopupSound();
+                }
             }
             else
             {
@@ -1044,24 +1131,40 @@ public class GameManager : MonoBehaviour
         RefreshAllCategorizedShops(true);
     }
 
-    private void RefreshAllCategorizedShops(bool ensureDifferent)
+    public void RefreshAllCategorizedShops(bool ensureDifferent)
     {
         var config = restUIManager.currentShopConfig;
 
         // 武器
         permWeapons = new List<EquipmentData>(config.weaponShop.permanentEquips);
+        if (playerProfile.shopLevel >= 2 && config.weaponShop.permanentEquips2 != null)
+        {
+            permWeapons.AddRange(config.weaponShop.permanentEquips2);
+        }
         randWeapons = RollRandomEquips(config.weaponShop.randomEquipsPool, randWeapons, 2, ensureDifferent);
 
         // 防具
         permArmors = new List<EquipmentData>(config.armorShop.permanentEquips);
+        if (playerProfile.shopLevel >= 2 && config.armorShop.permanentEquips2 != null)
+        {
+            permArmors.AddRange(config.armorShop.permanentEquips2);
+        }
         randArmors = RollRandomEquips(config.armorShop.randomEquipsPool, randArmors, 2, ensureDifferent);
 
         // 饰品
         permAccessories = new List<EquipmentData>(config.accessoryShop.permanentEquips);
+        if (playerProfile.shopLevel >= 2 && config.accessoryShop.permanentEquips2 != null)
+        {
+            permAccessories.AddRange(config.accessoryShop.permanentEquips2);
+        }
         randAccessories = RollRandomEquips(config.accessoryShop.randomEquipsPool, randAccessories, 2, ensureDifferent);
 
         // 道具
         permItems = new List<SkillData>(config.itemShop.permanentItems);
+        if (playerProfile.shopLevel >= 2 && config.itemShop.permanentItems2 != null)
+        {
+            permItems.AddRange(config.itemShop.permanentItems2);
+        }
         randItems = RollRandomSkills(config.itemShop.randomItemsPool, randItems, 2, ensureDifferent);
         
         Debug.Log("所有分类商店商品已刷新 (直接类型)");
@@ -1260,41 +1363,20 @@ public class GameManager : MonoBehaviour
             PlayerPrefs.SetInt("SwordMasterDuel_PlayCount", currentPlayCount + 1);
             PlayerPrefs.Save();
             ClearSave();
-            if (battleResultUI != null)
+            
+            // 直接显示胜利面板，不用经过结算奖励弹窗
+            if (battleManager != null && battleManager.gameVictoryPanel != null)
             {
-                battleResultUI.continueBtn.onClick.RemoveAllListeners();
-                battleResultUI.continueBtn.onClick.AddListener(() => {
-                    battleResultUI.gameObject.SetActive(false);
-                    if (battleManager != null && battleManager.gameVictoryPanel != null)
-                    {
-                        battleManager.gameObject.SetActive(true);
-                        battleManager.gameVictoryPanel.SetActive(true);
-                        if (AudioManager.Instance != null)
-                        {
-                            AudioManager.Instance.PlayVictorySound();
-                        }
-                    }
-                    else
-                    {
-                        ReturnToMainMenu();
-                    }
-                });
-                battleResultUI.ShowResult(oldLevel, oldExp, finalExp, finalGold, extra);
+                battleManager.gameObject.SetActive(true);
+                battleManager.gameVictoryPanel.SetActive(true);
+                if (AudioManager.Instance != null)
+                {
+                    AudioManager.Instance.PlayVictorySound();
+                }
             }
             else
             {
-                if (battleManager != null && battleManager.gameVictoryPanel != null)
-                {
-                    battleManager.gameVictoryPanel.SetActive(true);
-                    if (AudioManager.Instance != null)
-                    {
-                        AudioManager.Instance.PlayVictorySound();
-                    }
-                }
-                else
-                {
-                    ReturnToMainMenu();
-                }
+                ReturnToMainMenu();
             }
             return;
         }
@@ -1319,6 +1401,11 @@ public class GameManager : MonoBehaviour
                 EnterRestFromBattleResult();
             });
             battleResultUI.ShowResult(oldLevel, oldExp, finalExp, finalGold, extra);
+            
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayRewardPopupSound();
+            }
         }
         else
         {
@@ -1376,6 +1463,7 @@ public class GameManager : MonoBehaviour
 
         if (AudioManager.Instance != null)
         {
+            AudioManager.Instance.StopSFX();
             AudioManager.Instance.SwitchBGM(AudioManager.BgmType.Default);
         }
     }
@@ -1783,6 +1871,11 @@ public class GameManager : MonoBehaviour
 
     public void SaveGame()
     {
+        SaveGameWithKey("SwordMasterDuel_SaveData");
+    }
+
+    public void SaveGameWithKey(string key)
+    {
         SaveData data = new SaveData();
 
         data.currentMainLevelIndex = currentMainLevelIndex;
@@ -1808,6 +1901,7 @@ public class GameManager : MonoBehaviour
         data.hasPurchasedOpponentInfo = playerProfile.hasPurchasedOpponentInfo;
         data.hasFeastBuff = playerProfile.hasFeastBuff;
         data.merchantRefreshTimes = playerProfile.merchantRefreshTimes;
+        data.shopLevel = playerProfile.shopLevel;
 
         data.playerRoleAssetName = playerProfile.playerRoleAsset != null ? playerProfile.playerRoleAsset.name : "";
         data.equippedWeaponName = playerProfile.equippedWeapon != null ? playerProfile.equippedWeapon.name : "";
@@ -1898,22 +1992,48 @@ public class GameManager : MonoBehaviour
         }
 
         string json = JsonUtility.ToJson(data);
-        PlayerPrefs.SetString("SwordMasterDuel_SaveData", json);
+        PlayerPrefs.SetString(key, json);
         PlayerPrefs.Save();
-        Debug.Log("<color=lime>[GameManager] Game Saved Successfully!</color>");
+        Debug.Log($"<color=lime>[GameManager] Game Saved Successfully to key: {key}!</color>");
+    }
+
+    public void SaveSpecialGame()
+    {
+        SaveGameWithKey("SwordMasterDuel_SpecialSaveData");
+    }
+
+    public void LoadSpecialGame()
+    {
+        LoadGameWithKey("SwordMasterDuel_SpecialSaveData");
+    }
+
+    public bool HasSpecialSave()
+    {
+        return PlayerPrefs.HasKey("SwordMasterDuel_SpecialSaveData");
+    }
+
+    public void ClearSpecialSave()
+    {
+        PlayerPrefs.DeleteKey("SwordMasterDuel_SpecialSaveData");
+        PlayerPrefs.Save();
     }
 
     public void LoadGame()
     {
-        if (!PlayerPrefs.HasKey("SwordMasterDuel_SaveData"))
+        LoadGameWithKey("SwordMasterDuel_SaveData");
+    }
+
+    public void LoadGameWithKey(string key)
+    {
+        if (!PlayerPrefs.HasKey(key))
         {
-            Debug.LogWarning("No save data found!");
+            Debug.LogWarning($"No save data found for key: {key}!");
             return;
         }
 
         InitializeDataDictionaries();
 
-        string json = PlayerPrefs.GetString("SwordMasterDuel_SaveData");
+        string json = PlayerPrefs.GetString(key);
         SaveData data = JsonUtility.FromJson<SaveData>(json);
 
         currentMainLevelIndex = data.currentMainLevelIndex;
@@ -1947,6 +2067,7 @@ public class GameManager : MonoBehaviour
         playerProfile.hasPurchasedOpponentInfo = data.hasPurchasedOpponentInfo;
         playerProfile.hasFeastBuff = data.hasFeastBuff;
         playerProfile.merchantRefreshTimes = data.merchantRefreshTimes;
+        playerProfile.shopLevel = data.shopLevel > 0 ? data.shopLevel : 1;
 
         allRolesDict.TryGetValue(data.playerRoleAssetName, out var roleAsset);
         playerProfile.playerRoleAsset = roleAsset;
@@ -2022,7 +2143,7 @@ public class GameManager : MonoBehaviour
         if (taskEasyReward == null && taskMediumReward == null && taskHardReward == null && taskExtremeReward == null)
         {
             RollTaskRewards();
-            SaveGame();
+            SaveGameWithKey(key);
         }
 
         currentDojoSkills.Clear();
@@ -2104,7 +2225,7 @@ public class GameManager : MonoBehaviour
             AudioManager.Instance.SwitchBGM(AudioManager.BgmType.Default);
         }
 
-        Debug.Log("<color=lime>[GameManager] Game Loaded Successfully!</color>");
+        Debug.Log($"<color=lime>[GameManager] Game Loaded Successfully from key: {key}!</color>");
     }
 
     public bool HasSave()
@@ -2116,6 +2237,7 @@ public class GameManager : MonoBehaviour
     {
         PlayerPrefs.DeleteKey("SwordMasterDuel_SaveData");
         PlayerPrefs.DeleteKey("FirstTimeBattleTutorialShown");
+        PlayerPrefs.DeleteKey("SwordMasterDuel_SpecialSaveData");
         PlayerPrefs.Save();
     }
 
@@ -2160,6 +2282,7 @@ public class GameManager : MonoBehaviour
         PlayerPrefs.DeleteKey("SwordMasterDuel_SaveData");
         PlayerPrefs.DeleteKey("FirstTimeBattleTutorialShown");
         PlayerPrefs.DeleteKey("SwordMasterDuel_PlayCount");
+        PlayerPrefs.DeleteKey("SwordMasterDuel_SpecialSaveData");
         PlayerPrefs.Save();
         Debug.Log("<color=red>[Editor] Save data cleared successfully!</color>");
     }
@@ -2213,6 +2336,7 @@ public class SaveData
     public bool hasPurchasedOpponentInfo;
     public bool hasFeastBuff;
     public int merchantRefreshTimes;
+    public int shopLevel;
 
     public string playerRoleAssetName;
     public string equippedWeaponName;

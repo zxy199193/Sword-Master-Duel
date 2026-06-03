@@ -15,6 +15,10 @@ public class RestUIManager : MonoBehaviour
     [Header("UI References - Shop/Dojo Systems")]
     public ShopListUI shopListUI;
     public TravelMerchantUI travelMerchantUI;
+    [Header("Shop Upgrade")]
+    public Button shopUpgradeBtn;
+
+    private ColorBlock? originalUpgradeBtnColors = null;
 
     [Header("UI References - Role System")]
     public Button openRolePanelBtn;
@@ -82,6 +86,7 @@ public class RestUIManager : MonoBehaviour
     [Header("UI References - Mountain Actions")]
     public Button waterfallBtn;
     public Button templeBtn;
+    public Button timeStatueBtn;
 
     [Header("UI References - Task Board Rewards")]
     public Transform easyRewardParent;
@@ -127,6 +132,10 @@ public class RestUIManager : MonoBehaviour
         if (workoutBtn) workoutBtn.onClick.AddListener(OnWorkoutClicked);
         if (waterfallBtn) waterfallBtn.onClick.AddListener(OnWaterfallClicked);
         if (templeBtn) templeBtn.onClick.AddListener(OnTempleClicked);
+        if (timeStatueBtn)
+        {
+            timeStatueBtn.onClick.AddListener(OnTimeStatueClicked);
+        }
 
         // Fallback hierarchy search for feastBtn if null
         if (feastBtn == null && tavernPanel != null)
@@ -186,6 +195,7 @@ public class RestUIManager : MonoBehaviour
         if (buyArmorBtn) buyArmorBtn.onClick.AddListener(() => shopListUI.OpenShop(ShopCategory.Armor));
         if (buyAccessoryBtn) buyAccessoryBtn.onClick.AddListener(() => shopListUI.OpenShop(ShopCategory.Accessory));
         if (buyItemBtn) buyItemBtn.onClick.AddListener(() => shopListUI.OpenShop(ShopCategory.Item));
+        if (shopUpgradeBtn) shopUpgradeBtn.onClick.AddListener(OnUpgradeShopClicked);
 
         if (continueBtn) continueBtn.onClick.AddListener(OnContinueClicked);
         
@@ -650,14 +660,11 @@ public class RestUIManager : MonoBehaviour
     private void OnTempleClicked()
     {
         var profile = GameManager.Instance.playerProfile;
-        bool daysIns = profile.currentRestDays < 1;
-        bool goldIns = profile.totalGold < 100;
-        if (daysIns || goldIns)
+        bool goldIns = profile.totalGold < 50;
+        if (goldIns)
         {
-            if (daysIns && goldIns) ShowToast("剩余休息天数不足，金币不足");
-            else if (daysIns) ShowToast("剩余休息天数不足");
-            else ShowToast("金币不足");
-            Debug.Log("天数或金币不足，无法访问遗忘神庙！");
+            ShowToast("金币不足");
+            Debug.Log("金币不足，无法访问遗忘神庙！");
             return;
         }
 
@@ -668,8 +675,7 @@ public class RestUIManager : MonoBehaviour
         {
             transitionUI.ShowTransition(desc, () =>
             {
-                profile.currentRestDays -= 1;
-                profile.ConsumeGold(100);
+                profile.ConsumeGold(50);
                 profile.vitality = 0;
                 profile.endurance = 0;
                 profile.baseStrength = 0;
@@ -681,14 +687,13 @@ public class RestUIManager : MonoBehaviour
                 if (profile.currentStamina > profile.GetFinalMaxStamina())
                     profile.currentStamina = profile.GetFinalMaxStamina();
 
-                Debug.Log($"遗忘神庙：消耗1天，100金币。返还 {returnedPoints} 点自由属性点。");
+                Debug.Log($"遗忘神庙：消耗50金币。返还 {returnedPoints} 点自由属性点。");
                 RefreshPlayerStatusUI();
             });
         }
         else
         {
-            profile.currentRestDays -= 1;
-            profile.ConsumeGold(100);
+            profile.ConsumeGold(50);
             profile.vitality = 0;
             profile.endurance = 0;
             profile.baseStrength = 0;
@@ -702,6 +707,48 @@ public class RestUIManager : MonoBehaviour
 
             RefreshPlayerStatusUI();
         }
+    }
+
+
+
+    private void OnTimeStatueClicked()
+    {
+        if (GameManager.Instance == null || GameManager.Instance.playerProfile == null) return;
+        var profile = GameManager.Instance.playerProfile;
+
+        if (profile.totalGold >= 50)
+        {
+            profile.ConsumeGold(50);
+            GameManager.Instance.SaveSpecialGame();
+
+            if (transitionUI != null)
+            {
+                transitionUI.ShowTransition("神像发出了神秘的光芒", () =>
+                {
+                    RefreshPlayerStatusUI();
+                });
+            }
+            else
+            {
+                RefreshPlayerStatusUI();
+            }
+            Debug.Log("时光神像：消耗50金币完成特殊存档。");
+        }
+        else
+        {
+            ShowToast("金币不足");
+            Debug.Log("金币不足，无法启用时光神像进行特殊存档！");
+        }
+    }
+
+    private void UpdateTimeStatueButtonState()
+    {
+        if (timeStatueBtn == null) return;
+        if (GameManager.Instance == null || GameManager.Instance.playerProfile == null) return;
+
+        bool hasGold = GameManager.Instance.playerProfile.totalGold >= 50;
+
+        SetButtonVisualState(timeStatueBtn, hasGold);
     }
 
     private Coroutine currentToastCoroutine;
@@ -789,8 +836,8 @@ public class RestUIManager : MonoBehaviour
         // 3. waterfallBtn: 1 day, 0 gold
         SetButtonVisualState(waterfallBtn, profile.currentRestDays >= 1);
 
-        // 4. templeBtn: 1 day, 100 gold
-        SetButtonVisualState(templeBtn, profile.currentRestDays >= 1 && profile.totalGold >= 100);
+        // 4. templeBtn: 50 gold (no rest days)
+        SetButtonVisualState(templeBtn, profile.totalGold >= 50);
 
         // 5. drinkBtn: 1 day, 20 gold
         SetButtonVisualState(drinkBtn, profile.currentRestDays >= 1 && profile.totalGold >= 20);
@@ -812,6 +859,9 @@ public class RestUIManager : MonoBehaviour
         SetButtonVisualState(taskMediumBtn, medAvail);
         SetButtonVisualState(taskHardBtn, hardAvail);
         SetButtonVisualState(taskExtremeBtn, extAvail);
+
+        UpdateTimeStatueButtonState();
+        UpdateShopUpgradeButtonState();
     }
 
     private System.Collections.Generic.List<SkillSlot> GetUpgradableSkills(PlayerProfile profile, int levelReq)
@@ -982,5 +1032,85 @@ public class RestUIManager : MonoBehaviour
                 return true;
         }
         return false;
+    }
+
+    private void UpdateShopUpgradeButtonState()
+    {
+        if (shopUpgradeBtn == null) return;
+        if (GameManager.Instance == null || GameManager.Instance.playerProfile == null) return;
+
+        var profile = GameManager.Instance.playerProfile;
+        if (profile.shopLevel >= 2)
+        {
+            shopUpgradeBtn.gameObject.SetActive(false);
+        }
+        else
+        {
+            shopUpgradeBtn.gameObject.SetActive(true);
+            SetUpgradeButtonVisualState(profile.totalGold >= 100);
+        }
+    }
+
+    private void SetUpgradeButtonVisualState(bool isConditionMet)
+    {
+        if (shopUpgradeBtn == null) return;
+
+        if (originalUpgradeBtnColors == null)
+        {
+            originalUpgradeBtnColors = shopUpgradeBtn.colors;
+        }
+
+        var defaultColors = originalUpgradeBtnColors.Value;
+        if (isConditionMet)
+        {
+            shopUpgradeBtn.colors = defaultColors;
+        }
+        else
+        {
+            ColorBlock disabledBlock = defaultColors;
+            Color disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.5f); // 半透明灰色
+            disabledBlock.normalColor = disabledColor;
+            disabledBlock.highlightedColor = disabledColor;
+            disabledBlock.pressedColor = disabledColor;
+            disabledBlock.selectedColor = disabledColor;
+            shopUpgradeBtn.colors = disabledBlock;
+        }
+    }
+
+    private void OnUpgradeShopClicked()
+    {
+        if (GameManager.Instance == null || GameManager.Instance.playerProfile == null) return;
+        var profile = GameManager.Instance.playerProfile;
+
+        if (profile.totalGold < 100)
+        {
+            ShowToast("金币不足");
+            return;
+        }
+
+        if (transitionUI != null)
+        {
+            transitionUI.ShowTransition("商店中的商品种类增加了", () =>
+            {
+                if (profile.ConsumeGold(100))
+                {
+                    profile.shopLevel = 2;
+                    GameManager.Instance.RefreshAllCategorizedShops(false);
+                    GameManager.Instance.SaveGame();
+                    RefreshPlayerStatusUI();
+                }
+            });
+        }
+        else
+        {
+            if (profile.ConsumeGold(100))
+            {
+                profile.shopLevel = 2;
+                GameManager.Instance.RefreshAllCategorizedShops(false);
+                GameManager.Instance.SaveGame();
+                ShowToast("商店升级成功！商品种类增加了");
+                RefreshPlayerStatusUI();
+            }
+        }
     }
 }
