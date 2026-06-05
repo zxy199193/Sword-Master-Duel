@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   taskTiers:
   - difficulty: 0
-    goldReward: 30
-    expReward: 30
+    goldReward: 20
+    expReward: 20
     rewardPool:
     - rewardType: 0
       equipment: {fileID: 11400000, guid: 14f2cd337c8f2344ea10e2a517c12a90, type: 2}
@@ -90,8 +90,8 @@ MonoBehaviour:
     - {fileID: 11400000, guid: 47a7205160363234185619d582e91ba8, type: 2}
     - {fileID: 11400000, guid: 3e8e879283083424f8e91c4d49aeaba5, type: 2}
   - difficulty: 1
-    goldReward: 50
-    expReward: 50
+    goldReward: 30
+    expReward: 30
     rewardPool:
     - rewardType: 0
       equipment: {fileID: 11400000, guid: b898d35908ddbc64d8aa16cb37a042c1, type: 2}
@@ -142,8 +142,8 @@ MonoBehaviour:
     - {fileID: 11400000, guid: 481450d9bacede542aec9e48d7fc9ff2, type: 2}
     - {fileID: 11400000, guid: 174e26983294db645ae6f07581a049d1, type: 2}
   - difficulty: 2
-    goldReward: 80
-    expReward: 80
+    goldReward: 50
+    expReward: 50
     rewardPool:
     - rewardType: 0
       equipment: {fileID: 11400000, guid: f54c73ed13acdbd488e479c0b6d300b0, type: 2}
@@ -200,8 +200,8 @@ MonoBehaviour:
     - {fileID: 11400000, guid: 738b4e9bb2aa93842af478f4d5792c9f, type: 2}
     - {fileID: 11400000, guid: 7702ed3e60cbd6f46aaa01566851b805, type: 2}
   - difficulty: 3
-    goldReward: 120
-    expReward: 120
+    goldReward: 80
+    expReward: 80
     rewardPool:
     - rewardType: 0
       equipment: {fileID: 11400000, guid: 95aa327f09142614583e81f13efddeb6, type: 2}

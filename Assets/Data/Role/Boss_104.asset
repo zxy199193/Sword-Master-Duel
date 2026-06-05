@@ -18,15 +18,16 @@ MonoBehaviour:
   animatorController: {fileID: 9100000, guid: 692c85c070f93474c88acec72a498873, type: 2}
   maxBasicLife: 2
   maxStamina: 5
-  vitality: 18
-  endurance: 18
-  strength: 18
-  mentality: 18
+  vitality: 16
+  endurance: 16
+  strength: 16
+  mentality: 16
   staminaRecoverPerTurn: 2
   equippedWeapon: {fileID: 11400000, guid: cd44bfb368187a7478aa652e8fd29910, type: 2}
   equippedArmor: {fileID: 11400000, guid: aa681d9e406fe3442abfe988fd4e126d, type: 2}
   equippedAccessories:
   - {fileID: 11400000, guid: 70db0371860161f46b898308bb1381aa, type: 2}
+  - {fileID: 11400000, guid: 4ff661cdb6e7f034a8f67b8be55b0589, type: 2}
   aiReactionTolerance: 0.15
   aiMaxBounces: 2
   npcSkills:
@@ -34,32 +35,37 @@ MonoBehaviour:
       skillData: {fileID: 11400000, guid: f1ee89dc89b397e48a913e8931f79f9e, type: 2}
       level: 3
       quantity: 0
-    phaseWeights: 0a000000ffffffffffffffffffffffff
+    phaseWeights: 0a000000140000001400000014000000
   - skillSlot:
       skillData: {fileID: 11400000, guid: 71f0d27139a6ee7478e95946f2344d08, type: 2}
       level: 3
       quantity: 0
-    phaseWeights: 0a000000ffffffffffffffffffffffff
+    phaseWeights: 0a0000000a0000001400000014000000
   - skillSlot:
       skillData: {fileID: 11400000, guid: c8c81fcc60cc9ce4694de3d313541bf2, type: 2}
       level: 3
       quantity: 0
-    phaseWeights: 0a000000ffffffffffffffffffffffff
+    phaseWeights: 0a0000000a0000001400000014000000
   - skillSlot:
       skillData: {fileID: 11400000, guid: 6f0b31ef5a2024b419dc9ea472969d85, type: 2}
       level: 3
       quantity: 0
-    phaseWeights: 0a000000ffffffffffffffffffffffff
+    phaseWeights: 14000000140000000a0000000a000000
   - skillSlot:
       skillData: {fileID: 11400000, guid: 4cabca3487bfc504cb9c9d38cd24dc4a, type: 2}
       level: 3
       quantity: 0
-    phaseWeights: 0a000000ffffffffffffffffffffffff
+    phaseWeights: 14000000140000000a0000000a000000
+  - skillSlot:
+      skillData: {fileID: 11400000, guid: fa3d1350521b93b4ab6f7b10adf4911e, type: 2}
+      level: 3
+      quantity: 0
+    phaseWeights: 00000000000000001e0000001e000000
   subSkillProbabilities:
-  - 0.5
-  - -1
-  - -1
-  - -1
+  - 0
+  - 0
+  - 0.7
+  - 0.7
   difficultyLevel: 1
   isBoss: 0
   goldReward: 30

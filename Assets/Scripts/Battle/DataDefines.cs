@@ -177,11 +177,10 @@ public class RemoveStatusEffect : SkillEffect
             }
         }
 
-        foreach (var type in toRemove) actualTarget.activeStatuses.Remove(type);
+        foreach (var type in toRemove) actualTarget.RemoveStatus(type, true);
         
         if (toRemove.Count > 0)
         {
-            actualTarget.OnStatusChanged?.Invoke();
             manager.SpawnGeneralPopup(actualTarget.isPlayer, "净化成功");
         }
     }

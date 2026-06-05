@@ -70,15 +70,11 @@ public class SkillListUI : MonoBehaviour
                 : Mathf.RoundToInt(slot.skillData.GetStaminaCost(slot.level));
             bool isNoStamina = (actualCost > availableStamina);
             
-            // 麻痹判定：无法使用攻击和闪避招式
-            bool isParalyzed = caster.activeStatuses.ContainsKey(StatusType.Paralyzed) && 
-                               (slot.skillData.skillType == SkillType.Attack || slot.skillData.skillType == SkillType.Dodge);
-            
             // 猛攻判定：只能使用攻击招式，防御、闪避、特殊、道具等无法使用
             bool isOnslaughtRestricted = caster.activeStatuses.ContainsKey(StatusType.Onslaught) &&
                                          slot.skillData.skillType != SkillType.Attack;
 
-            itemUI.SetAvailable(!isExhausted && !isNoStamina && !isParalyzed && !isOnslaughtRestricted);
+            itemUI.SetAvailable(!isExhausted && !isNoStamina && !isOnslaughtRestricted);
 
             // 按当前 Toggle 状态初始渲染
             itemUI.RefreshStats(showModified);

@@ -35,6 +35,7 @@ public class BattleEntity : MonoBehaviour
     public float tempHitWidthModifier = 0;
     public bool isImmuneToSubSkills = false;
     public bool hasTakenDamageThisBattle = false;
+    public bool isDamageImmuneThisTurn = false;
     [HideInInspector] public bool hasUsedAttackSkillInThisBattle = false;
     private HashSet<GlobalBattleRules.ApplyStatusOnLowHealthEquipEffect> triggeredLowHealthEffects = new HashSet<GlobalBattleRules.ApplyStatusOnLowHealthEquipEffect>();
 
@@ -60,6 +61,7 @@ public class BattleEntity : MonoBehaviour
         isPlayer = playerFlag;
         staminaMaxPenalty = 0;
         hasTakenDamageThisBattle = false;
+        isDamageImmuneThisTurn = false;
         hasUsedAttackSkillInThisBattle = false;
         triggeredLowHealthEffects.Clear();
         consecutiveHitDamageBonus = 0;
@@ -508,8 +510,16 @@ public class BattleEntity : MonoBehaviour
         return false;
     }
 
-    public bool TakeDamage(int rawDamage, bool ignoreShield = false)
+    public bool TakeDamage(int rawDamage, bool ignoreShield = false, bool ignoreClone = false)
     {
+        if (isDamageImmuneThisTurn)
+        {
+            BattleManager bm = GameObject.FindObjectOfType<BattleManager>();
+            if (bm != null) bm.SpawnGeneralPopup(isPlayer, "<color=yellow>免疫伤害!</color>");
+            Debug.Log($"[{roleData.roleName}] 本回合已处于伤害免疫状态，免受 {rawDamage} 点伤害！");
+            return false;
+        }
+
         if (rawDamage > 0 && !hasTakenDamageThisBattle)
         {
             if (HasFirstDamageImmunity())
@@ -524,10 +534,9 @@ public class BattleEntity : MonoBehaviour
         }
 
         // 分身防御拦截
-        if (activeStatuses.ContainsKey(StatusType.Clone))
+        if (!ignoreClone && activeStatuses.ContainsKey(StatusType.Clone))
         {
-            activeStatuses.Remove(StatusType.Clone);
-            OnStatusChanged?.Invoke();
+            RemoveStatus(StatusType.Clone, true);
             BattleManager bm = GameObject.FindObjectOfType<BattleManager>();
             if (bm != null) bm.SpawnGeneralPopup(isPlayer, "<color=cyan>分身抵挡!</color>");
             Debug.Log($"<color=cyan>[{roleData.roleName}] 的【分身】抵挡了一次伤害并消失了。</color>");
@@ -619,6 +628,8 @@ public class BattleEntity : MonoBehaviour
 
     public void RecoverStamina()
     {
+        isDamageImmuneThisTurn = false;
+
         // 记录恢复前的数值用于判断
         int oldStamina = currentStamina;
         int oldHp = currentBasicLife;
@@ -656,6 +667,21 @@ public class BattleEntity : MonoBehaviour
 
         OnStaminaChanged?.Invoke();
         TickStatuses(); 
+    }
+
+    public void RemoveStatus(StatusType type, bool isNaturalOrPurge = true)
+    {
+        if (activeStatuses.ContainsKey(type))
+        {
+            activeStatuses.Remove(type);
+            if (isNaturalOrPurge && type == StatusType.Cursed)
+            {
+                TakeDamage(999, ignoreShield: true, ignoreClone: true);
+                BattleManager bm = GameObject.FindObjectOfType<BattleManager>();
+                if (bm != null) bm.SpawnGeneralPopup(isPlayer, "<color=#800080>诅咒爆发!</color>");
+            }
+            OnStatusChanged?.Invoke();
+        }
     }
 
     public void AddStatus(StatusType type, int duration, BattleEntity source = null, bool ignoreModifiers = false)
@@ -809,29 +835,36 @@ public class BattleEntity : MonoBehaviour
             // 中毒：每回合开始基础生命值-5 (若对手装备了中毒增幅，额外造成10%最大生命值伤害)
             if (key == StatusType.Poisoned)
             {
-                int poisonDamage = 5;
-                BattleEntity opponent = GetOpponent();
-                if (opponent != null)
+                if (isDamageImmuneThisTurn)
                 {
-                    var enhanceEffects = opponent.GetAllEquipEffects<GlobalBattleRules.PoisonEnhanceEquipEffect>();
-                    if (enhanceEffects.Count > 0)
-                    {
-                        int extra = Mathf.RoundToInt(GetFinalMaxLife() * 0.1f);
-                        poisonDamage += extra;
-                    }
+                    Debug.Log($"[{roleData.roleName}] 本回合处于伤害免疫状态，免受中毒伤害！");
                 }
-
-                currentBasicLife -= poisonDamage;
-                if (currentBasicLife < 0) currentBasicLife = 0;
-                OnHpChanged?.Invoke();
-                BattleManager bm = GameObject.FindObjectOfType<BattleManager>();
-                if (bm != null) bm.SpawnGeneralPopup(isPlayer, $"<color=green>中毒 -{poisonDamage}</color>");
-                if (currentBasicLife <= 0) 
-                { 
-                    if (!CheckRebirth())
+                else
+                {
+                    int poisonDamage = 5;
+                    BattleEntity opponent = GetOpponent();
+                    if (opponent != null)
                     {
-                        Die(); 
-                        PlayDieAnim(); 
+                        var enhanceEffects = opponent.GetAllEquipEffects<GlobalBattleRules.PoisonEnhanceEquipEffect>();
+                        if (enhanceEffects.Count > 0)
+                        {
+                            int extra = Mathf.RoundToInt(GetFinalMaxLife() * 0.1f);
+                            poisonDamage += extra;
+                        }
+                    }
+
+                    currentBasicLife -= poisonDamage;
+                    if (currentBasicLife < 0) currentBasicLife = 0;
+                    OnHpChanged?.Invoke();
+                    BattleManager bm = GameObject.FindObjectOfType<BattleManager>();
+                    if (bm != null) bm.SpawnGeneralPopup(isPlayer, $"<color=green>中毒 -{poisonDamage}</color>");
+                    if (currentBasicLife <= 0) 
+                    { 
+                        if (!CheckRebirth())
+                        {
+                            Die(); 
+                            PlayDieAnim(); 
+                        }
                     }
                 }
             }
@@ -839,34 +872,40 @@ public class BattleEntity : MonoBehaviour
             // 灼烧特殊逻辑：每回合扣除额外生命，若没了则熄灭
             if (key == StatusType.Burn)
             {
-                // 分身可以抵挡灼烧伤害
-                if (activeStatuses.ContainsKey(StatusType.Clone))
+                if (isDamageImmuneThisTurn)
                 {
-                    activeStatuses.Remove(StatusType.Clone);
-                    OnStatusChanged?.Invoke();
-                    BattleManager bm = GameObject.FindObjectOfType<BattleManager>();
-                    if (bm != null) bm.SpawnGeneralPopup(isPlayer, "<color=cyan>分身抵挡!</color>");
-                    Debug.Log($"<color=cyan>[{roleData.roleName}] 的【分身】抵挡了灼烧伤害！</color>");
+                    Debug.Log($"[{roleData.roleName}] 本回合处于伤害免疫状态，免受灼烧伤害！");
                 }
                 else
                 {
-                    int burnDmg = 10;
-                    if (currentExtraLife > 0)
+                    // 分身可以抵挡灼烧伤害
+                    if (activeStatuses.ContainsKey(StatusType.Clone))
                     {
+                        RemoveStatus(StatusType.Clone, true);
                         BattleManager bm = GameObject.FindObjectOfType<BattleManager>();
-                        int actualBurn = Mathf.Min(currentExtraLife, burnDmg);
-                        currentExtraLife -= actualBurn;
-                        
-                        if (currentExtraLife <= 0)
+                        if (bm != null) bm.SpawnGeneralPopup(isPlayer, "<color=cyan>分身抵挡!</color>");
+                        Debug.Log($"<color=cyan>[{roleData.roleName}] 的【分身】抵挡了灼烧伤害！</color>");
+                    }
+                    else
+                    {
+                        int burnDmg = 10;
+                        if (currentExtraLife > 0)
                         {
-                            currentExtraLife = 0;
-                            if (bm != null) bm.SpawnGeneralPopup(isPlayer, "<color=red>防具损坏!</color>");
-                            Debug.Log($"<color=red>[{roleData.roleName}] 的防具在灼烧中损坏了！</color>");
-                        }
+                            BattleManager bm = GameObject.FindObjectOfType<BattleManager>();
+                            int actualBurn = Mathf.Min(currentExtraLife, burnDmg);
+                            currentExtraLife -= actualBurn;
+                            
+                            if (currentExtraLife <= 0)
+                            {
+                                currentExtraLife = 0;
+                                if (bm != null) bm.SpawnGeneralPopup(isPlayer, "<color=red>防具损坏!</color>");
+                                Debug.Log($"<color=red>[{roleData.roleName}] 的防具在灼烧中损坏了！</color>");
+                            }
 
-                        OnHpChanged?.Invoke();
-                        
-                        if (bm != null) bm.SpawnGeneralPopup(isPlayer, $"<color=#FF4500>灼烧 -{actualBurn}</color>");
+                            OnHpChanged?.Invoke();
+                            
+                            if (bm != null) bm.SpawnGeneralPopup(isPlayer, $"<color=#FF4500>灼烧 -{actualBurn}</color>");
+                        }
                     }
                 }
                 
@@ -911,13 +950,7 @@ public class BattleEntity : MonoBehaviour
         
         foreach (var key in toRemove) 
         { 
-            activeStatuses.Remove(key); 
-            if (key == StatusType.Cursed)
-            {
-                TakeDamage(999);
-                BattleManager bm = GameObject.FindObjectOfType<BattleManager>();
-                if (bm != null) bm.SpawnGeneralPopup(isPlayer, "<color=#800080>诅咒爆发!</color>");
-            }
+            RemoveStatus(key, true);
         }
         OnStatusChanged?.Invoke();
     }
@@ -942,11 +975,18 @@ public class BattleEntity : MonoBehaviour
     {
         if (activeStatuses.ContainsKey(StatusType.Rebirth))
         {
-            activeStatuses.Remove(StatusType.Rebirth);
+            RemoveStatus(StatusType.Rebirth, false);
             
             // 复活并恢复25%最大生命值
             currentBasicLife = Mathf.FloorToInt(GetFinalMaxLife() * 0.25f);
             if (currentBasicLife < 1) currentBasicLife = 1;
+            
+            // 恢复全部体力
+            currentStamina = GetFinalMaxStamina();
+            OnStaminaChanged?.Invoke();
+            
+            // 该回合不会受到伤害
+            isDamageImmuneThisTurn = true;
             
             // 移除身上所有负面效果（正面状态保留）
             var toRemove = new List<StatusType>();
@@ -956,7 +996,7 @@ public class BattleEntity : MonoBehaviour
             }
             foreach (var type in toRemove)
             {
-                activeStatuses.Remove(type);
+                RemoveStatus(type, false);
             }
             
             OnHpChanged?.Invoke();
@@ -964,7 +1004,7 @@ public class BattleEntity : MonoBehaviour
             
             BattleManager bm = GameObject.FindObjectOfType<BattleManager>();
             if (bm != null) bm.SpawnGeneralPopup(isPlayer, "<color=yellow>重生复活!</color>");
-            Debug.Log($"<color=yellow>[{roleData.roleName}] 触发了【重生】！复活并恢复了 25% 生命值，清除了所有负面状态！</color>");
+            Debug.Log($"<color=yellow>[{roleData.roleName}] 触发了【重生】！复活并恢复了 25% 生命值，恢复全部体力，且本回合免伤，清除了所有负面状态！</color>");
             return true;
         }
         return false;

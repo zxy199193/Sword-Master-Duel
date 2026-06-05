@@ -562,6 +562,13 @@ public class BattleManager : MonoBehaviour
             cost = Mathf.Max(0, cost - 1);
         }
 
+        // 麻痹状态：如果是攻击或闪避招式，体力消耗 +4
+        if (entity.activeStatuses.ContainsKey(StatusType.Paralyzed) &&
+            (slot.skillData.skillType == SkillType.Attack || slot.skillData.skillType == SkillType.Dodge))
+        {
+            cost += 4;
+        }
+
         // 装备效果：特殊招式减耗
         if (slot.skillData.skillType == SkillType.Special && entity.HasEquipEffect<GlobalBattleRules.ReduceSpecialSkillCostEquipEffect>(out var reduceCostEff))
         {
@@ -589,11 +596,11 @@ public class BattleManager : MonoBehaviour
             }
         }
 
-        // 压迫感状态：如果对方拥有压迫感，我方所有招式消耗体力 +2
+        // 压迫感状态：如果对方拥有压迫感，我方所有招式消耗体力 +1
         BattleEntity opponent = (entity == playerEntity) ? enemyEntity : playerEntity;
         if (opponent != null && opponent.activeStatuses.ContainsKey(StatusType.Oppression))
         {
-            cost += 2;
+            cost += 1;
         }
 
         return cost;
@@ -840,8 +847,7 @@ public class BattleManager : MonoBehaviour
                 // 第二回合：执行真正的攻击，并在结算前清除蓄力状态
                 if (!isCheckOnly)
                 {
-                    entity.activeStatuses.Remove(StatusType.Charging);
-                    entity.OnStatusChanged?.Invoke();
+                    entity.RemoveStatus(StatusType.Charging, true);
                 }
                 return true;
             }
@@ -1074,12 +1080,7 @@ public class BattleManager : MonoBehaviour
                 // 检查体力是否足够
                 if (GetActualSkillCost(enemyEntity, slot) > enemyEntity.currentStamina) continue;
 
-                // 麻痹判定：无法使用攻击 and 闪避招式
-                if (enemyEntity.activeStatuses.ContainsKey(StatusType.Paralyzed) &&
-                    (slot.skillData.skillType == SkillType.Attack || slot.skillData.skillType == SkillType.Dodge))
-                {
-                    continue;
-                }
+
 
                 // 猛攻判定：只能使用攻击招式，防御、闪避、特殊、道具等无法使用
                 if (enemyEntity.activeStatuses.ContainsKey(StatusType.Onslaught) &&

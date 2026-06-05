@@ -194,7 +194,6 @@ public class ActionPanelUI : MonoBehaviour
         }
 
         bool isOnslaught = player.activeStatuses.ContainsKey(StatusType.Onslaught);
-        bool isParalyzed = player.activeStatuses.ContainsKey(StatusType.Paralyzed);
 
         foreach (var slot in player.runtimeSkills)
         {
@@ -205,10 +204,9 @@ public class ActionPanelUI : MonoBehaviour
             {
                 int actualCost = battleManager.GetActualSkillCost(player, slot, selectedSubAction);
                 bool isNoStamina = (actualCost > availableStamina);
-                bool isSkillParalyzed = isParalyzed && (type == SkillType.Attack || type == SkillType.Dodge);
                 bool isSkillOnslaughtRestricted = isOnslaught && (type != SkillType.Attack);
 
-                if (!isNoStamina && !isSkillParalyzed && !isSkillOnslaughtRestricted)
+                if (!isNoStamina && !isSkillOnslaughtRestricted)
                 {
                     return true;
                 }

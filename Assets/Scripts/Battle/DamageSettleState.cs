@@ -258,11 +258,11 @@ public class DamageSettleState : BattleState
                 );
             }
 
-            // 分身增伤：伤害增加50%
+            // 分身增伤：伤害增加20%
             if (attacker.activeStatuses.ContainsKey(StatusType.Clone))
             {
-                finalDamage = Mathf.RoundToInt(finalDamage * 1.5f);
-                Debug.Log($"<color=cyan>[{attacker.roleData.roleName}] 触发分身！伤害增加50% -> {finalDamage}</color>");
+                finalDamage = Mathf.RoundToInt(finalDamage * 1.2f);
+                Debug.Log($"<color=cyan>[{attacker.roleData.roleName}] 触发分身！伤害增加20% -> {finalDamage}</color>");
             }
 
             // 造成最终伤害
