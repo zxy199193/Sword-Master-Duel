@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b1c18f77113ee6c43b287b2cfa33d68f, type: 3}
+  m_Name: EQ-VLV-03
+  m_EditorClassIdentifier: 
+  id: EQ-VLV-03
+  pathTag: 3
+  enablesArmDiff: 1
+  equipName: "\u5F15\u706B\u5BFC\u6C7D\u9600"
+  description: "\u4E13\u4E3A\u4EE5\u6C14\u70E7\u6C7D\u6DF7\u4FEE\u6253\u5236\u7684\u5BFC\u6D41\u62A4\u81C2\uFF1A\u4EE5\u6C14\u5F15\u7089\u989D\u5916\u8F6C\u5316+12\u7089\u538B\uFF0C\u6218\u521D\u5404\u5E2612\u5FC3\u706B\u4E0E\u7089\u538B\u3002"
+  icon: {fileID: 0}
+  equipType: 3
+  quality: 1
+  weight: 3
+  price: 75
+  bonusLife: 0
+  bonusStamina: 0
+  bonusVitality: 0
+  bonusEndurance: 0
+  bonusStrength: 0
+  bonusMentality: 0
+  atkFactor: 1
+  durability: 0
+  maxFurnacePressureBonus: 10
+  slowdownBonusMultiplier: 0.1
+  qiToFurnaceBonus: 12
+  equipEffects:
+  - rid: 4068133150220091393
+  references:
+    version: 2
+    RefIds:
+    - rid: 4068133150220091393
+      type: {class: GlobalBattleRules/DualResourceEquipEffect, ns: , asm: Assembly-CSharp}
+      data:
+        triggerTiming: 0
+        heartFireDelta: 12
+        furnacePressureDelta: 12

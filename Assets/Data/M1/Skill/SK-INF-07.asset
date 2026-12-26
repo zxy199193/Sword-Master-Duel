@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 608e1027dbec7dc4a8438b4248abfb17, type: 3}
+  m_Name: SK-INF-07
+  m_EditorClassIdentifier: 
+  id: SK-INF-07
+  skillPath: 1
+  isFreeUtility: 0
+  endsPlayerTurn: 1
+  triggersInterceptOnDefend: 1
+  isSteamVentSkill: 0
+  consumesBlazeSteam: 0
+  enablesArmDiff: 0
+  skillName: "\u56DE\u98CE\u53CD\u65A9"
+  description: "\u5185\u529B\u95EA\u53CD\u67B6\u52BF\uFF1A\u5B8C\u7F8E\u622A\u62DB\u53EF0\u4F24\u95EA\u907F\u5E76\u53CD\u65A9\u7834\u7EFD\u771F\u4F24\uFF0C\u540C\u65F6\u4EE4\u5BF9\u624B\u3010\u7D27\u5F20\u3011\u3002"
+  skillIcon: {fileID: 0}
+  skillType: 2
+  animationTriggerName: Dodge
+  staminaCosts: 010000000100000001000000
+  basicDamages:
+  - 0
+  - 0
+  - 0
+  basicDefends:
+  - 0
+  - 0
+  - 0
+  hitAmends:
+  - -6
+  - -8
+  - -10
+  coalBoostCost: 0
+  heartFireDeltas: 080000000a0000000c000000
+  furnacePressureDeltas: 000000000000000000000000
+  interceptSteadyWidths:
+  - 38
+  - 41
+  - 44
+  interceptPerfectWidths:
+  - 15
+  - 17
+  - 19
+  isConsumable: 0
+  price: 55
+  hitTimes: 1
+  hitBarConfig:
+    baseSpeed: 95
+    baseSlowdown: 110
+    actionTime: 0
+    sections: []
+  castEffectPrefab: {fileID: 0}
+  castSoundEffect: {fileID: 0}
+  effects:
+  - rid: 4068133150220091398
+  - rid: 4068133150220091399
+  references:
+    version: 2
+    RefIds:
+    - rid: 4068133150220091398
+      type: {class: CounterAttackOnEvadeEffect, ns: , asm: Assembly-CSharp}
+      data:
+        counterDamages: 07000000090000000c000000
+    - rid: 4068133150220091399
+      type: {class: CounterStatusOnEvadeEffect, ns: , asm: Assembly-CSharp}
+      data:
+        statusToApply: 0
+        durations: 010000000200000002000000

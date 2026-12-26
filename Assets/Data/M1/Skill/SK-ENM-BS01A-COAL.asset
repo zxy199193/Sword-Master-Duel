@@ -1,0 +1,72 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 608e1027dbec7dc4a8438b4248abfb17, type: 3}
+  m_Name: SK-ENM-BS01A-COAL
+  m_EditorClassIdentifier: 
+  id: SK-ENM-BS01A-COAL
+  skillPath: 2
+  isFreeUtility: 0
+  endsPlayerTurn: 0
+  triggersInterceptOnDefend: 0
+  isSteamVentSkill: 0
+  consumesBlazeSteam: 0
+  enablesArmDiff: 1
+  skillName: "\u6DFB\u70AD\u9501\u95E8"
+  description: "\u5411\u80F8\u8179\u94C1\u6805\u7089\u95E8\u6DFB\u70AD\u9501\u6B7B\uFF0C\u5927\u5E45\u4FEE\u8865\u70AD\u76FE\u5E76\u67B6\u9632\u3002"
+  skillIcon: {fileID: 0}
+  skillType: 1
+  animationTriggerName: Defend
+  staminaCosts: 010000000100000001000000
+  basicDamages:
+  - 0
+  - 0
+  - 0
+  basicDefends:
+  - 6
+  - 8
+  - 10
+  hitAmends:
+  - 0
+  - 0
+  - 0
+  coalBoostCost: 0
+  heartFireDeltas: 000000000000000000000000
+  furnacePressureDeltas: 000000000000000000000000
+  interceptSteadyWidths:
+  - 0
+  - 0
+  - 0
+  interceptPerfectWidths:
+  - 0
+  - 0
+  - 0
+  isConsumable: 0
+  price: 0
+  hitTimes: 1
+  hitBarConfig:
+    baseSpeed: 95
+    baseSlowdown: 110
+    actionTime: 0
+    sections: []
+  castEffectPrefab: {fileID: 0}
+  castSoundEffect: {fileID: 0}
+  effects:
+  - rid: 4068133150220091456
+  references:
+    version: 2
+    RefIds:
+    - rid: 4068133150220091456
+      type: {class: ArmorRepairEffect, ns: , asm: Assembly-CSharp}
+      data:
+        amount: 16
+        repairAmounts: 100000001200000016000000
+        applyToSelf: 1

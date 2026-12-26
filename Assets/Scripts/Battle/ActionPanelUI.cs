@@ -46,8 +46,9 @@ public class ActionPanelUI : MonoBehaviour
         selectedMainAction = null;
         selectedSubAction  = null;
 
-        bool isBoss = battleManager.enemyEntity.roleData.isBoss;
-        retreatBtn.interactable = !isBoss;
+        // 修复基线隐患 #3：空安全校验 + 覆盖 isBoss / isFinalBoss / Boss archetype
+        bool isBoss = battleManager != null && battleManager.IsCurrentBattleBoss();
+        if (retreatBtn != null) retreatBtn.interactable = !isBoss;
 
         // 猛攻判定：只能使用攻击招式，防御、闪避、特殊、道具等无法使用
         bool isOnslaught = battleManager != null && battleManager.playerEntity != null && 
@@ -70,14 +71,14 @@ public class ActionPanelUI : MonoBehaviour
 
         bool isOpeningMainAction = Array.Exists(typesToOpen, t => t == SkillType.Attack || t == SkillType.Defend || t == SkillType.Dodge);
 
-        // 读取耗蓝时，必须传入等级
+        // 修复基线隐患 #7：统一走 BattleManager.GetActualSkillCost()，计入状态/负重/装备修正
         if (isOpeningMainAction && selectedSubAction != null)
         {
-            availableStamina -= selectedSubAction.skillData.GetStaminaCost(selectedSubAction.level);
+            availableStamina -= battleManager.GetActualSkillCost(battleManager.playerEntity, selectedSubAction);
         }
         else if (!isOpeningMainAction && selectedMainAction != null)
         {
-            availableStamina -= selectedMainAction.skillData.GetStaminaCost(selectedMainAction.level);
+            availableStamina -= battleManager.GetActualSkillCost(battleManager.playerEntity, selectedMainAction, selectedSubAction);
         }
 
         skillListUI.OpenList(playerSkills, battleManager.playerEntity, availableStamina, 
@@ -262,25 +263,41 @@ public class ActionPanelUI : MonoBehaviour
         battleManager.OnPlayerActionConfirmed(skipSlot, selectedSubAction);
     }
 
+    private SkillData cachedSkipSkillData;
+
+    private void OnDestroy()
+    {
+        if (cachedSkipSkillData != null)
+        {
+            Destroy(cachedSkipSkillData);
+            cachedSkipSkillData = null;
+        }
+    }
+
     private SkillSlot GetSkipSkillSlot()
     {
-        SkillData skipData = ScriptableObject.CreateInstance<SkillData>();
-        skipData.skillName = "力竭/空过";
-        skipData.description = "体力不足无法出招，露出巨大防守空隙。";
-        skipData.skillType = SkillType.Defend; // 视为防御招式，但不提供防御值，且大幅增加对手命中范围
-        skipData.staminaCosts = new int[] { 0, 0, 0 };
-        skipData.basicDamages = new float[] { 0, 0, 0 };
-        skipData.basicDefends = new float[] { 0, 0, 0 };
-        skipData.hitAmends = new float[] { 20f, 20f, 20f }; // 大幅提高对手命中区间，这里是 +20
-        
-        SkillSlot skipSlot = new SkillSlot();
-        skipSlot.skillData = skipData;
-        skipSlot.level = 1;
-        return skipSlot;
+        if (cachedSkipSkillData == null)
+        {
+            cachedSkipSkillData = ScriptableObject.CreateInstance<SkillData>();
+            cachedSkipSkillData.skillName = "力竭/空过";
+            cachedSkipSkillData.description = "体力不足无法出招，露出巨大防守空隙。";
+            cachedSkipSkillData.skillType = SkillType.Defend;
+            cachedSkipSkillData.staminaCosts = new int[] { 0, 0, 0 };
+            cachedSkipSkillData.basicDamages = new float[] { 0, 0, 0 };
+            cachedSkipSkillData.basicDefends = new float[] { 0, 0, 0 };
+            cachedSkipSkillData.hitAmends = new float[] { 20f, 20f, 20f };
+        }
+
+        return new SkillSlot { skillData = cachedSkipSkillData, level = 1 };
     }
 
     private void OnRetreatClicked()
     {
+        if (battleManager != null && battleManager.IsCurrentBattleBoss())
+        {
+            Debug.LogWarning("[ActionPanelUI] Boss 战禁止撤退！");
+            return;
+        }
         Debug.Log("<color=orange>玩家选择了撤退！</color>");
         battleManager.playerInfoUI.SetPendingStamina(0);
         gameObject.SetActive(false);

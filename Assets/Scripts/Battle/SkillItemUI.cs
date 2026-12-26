@@ -137,10 +137,10 @@ public class SkillItemUI : MonoBehaviour
         {
             float rawBaseDamage = boundSlot.skillData.GetBasicDamage(boundSlot.level);
 
-            // 1. 力量加成
+            // 1. 力量加成（统一走 CombatMath 单乘区软衰减公式）
             int finalStr = boundCaster.GetFinalStrength();
-            int strengthFlatBonus = finalStr / 4;               // 每4点力量 +1 基础伤害
-            float strengthPercentBonus = 1f + 0.03f * finalStr; // 每点力量 +3% 技能伤害
+            int strengthFlatBonus = CombatMath.CalculateStrengthFlatBonus(finalStr);
+            float strengthPercentBonus = CombatMath.CalculateStrengthDamageMultiplier(finalStr);
 
             // 2. 武器攻击倍率
             float weaponFactor = 1.0f;

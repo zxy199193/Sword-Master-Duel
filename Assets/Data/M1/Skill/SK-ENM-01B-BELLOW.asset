@@ -1,0 +1,73 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 608e1027dbec7dc4a8438b4248abfb17, type: 3}
+  m_Name: SK-ENM-01B-BELLOW
+  m_EditorClassIdentifier: 
+  id: SK-ENM-01B-BELLOW
+  skillPath: 2
+  isFreeUtility: 0
+  endsPlayerTurn: 0
+  triggersInterceptOnDefend: 0
+  isSteamVentSkill: 0
+  consumesBlazeSteam: 0
+  enablesArmDiff: 1
+  skillName: "\u9F13\u7BB1\u84C4\u52BF"
+  description: "\u9F13\u52A8\u80CC\u8D1F\u5C0F\u6728\u98CE\u7BB1\u84C4\u529B\uFF0C\u83B7\u5F972\u56DE\u5408\u3010\u96C6\u4E2D\u3011\u3002"
+  skillIcon: {fileID: 0}
+  skillType: 3
+  animationTriggerName: Defend
+  staminaCosts: 010000000100000001000000
+  basicDamages:
+  - 0
+  - 0
+  - 0
+  basicDefends:
+  - 0
+  - 0
+  - 0
+  hitAmends:
+  - 0
+  - 0
+  - 0
+  coalBoostCost: 0
+  heartFireDeltas: 000000000000000000000000
+  furnacePressureDeltas: 000000000000000000000000
+  interceptSteadyWidths:
+  - 0
+  - 0
+  - 0
+  interceptPerfectWidths:
+  - 0
+  - 0
+  - 0
+  isConsumable: 0
+  price: 0
+  hitTimes: 1
+  hitBarConfig:
+    baseSpeed: 95
+    baseSlowdown: 110
+    actionTime: 0
+    sections: []
+  castEffectPrefab: {fileID: 0}
+  castSoundEffect: {fileID: 0}
+  effects:
+  - rid: 4068133150220091407
+  references:
+    version: 2
+    RefIds:
+    - rid: 4068133150220091407
+      type: {class: ApplyStatusEffect, ns: , asm: Assembly-CSharp}
+      data:
+        statusType: 1
+        baseDurations: 020000000200000002000000
+        applyToSelf: 1
+        ignoreMentalityBonus: 1

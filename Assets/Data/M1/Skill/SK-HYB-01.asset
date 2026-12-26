@@ -1,0 +1,94 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 608e1027dbec7dc4a8438b4248abfb17, type: 3}
+  m_Name: SK-HYB-01
+  m_EditorClassIdentifier: 
+  id: SK-HYB-01
+  skillPath: 3
+  isFreeUtility: 0
+  endsPlayerTurn: 0
+  triggersInterceptOnDefend: 0
+  isSteamVentSkill: 0
+  consumesBlazeSteam: 1
+  enablesArmDiff: 1
+  skillName: "\u70BD\u6C7D\u7206\u71C3"
+  description: "\u4EE5\u6C14\u70E7\u6C7D\u7EC8\u7ED3\u6280\uFF1A\u53CC\u8017\u5FC3\u706B\u4E0E\u7089\u538B\u65A9\u51FA\u6781\u70ED\u7834\u58F3\u7206\u65A9\uFF0C\u5E76\u9644\u52A02\u56DE\u5408\u3010\u707C\u70E7\u3011\u3002"
+  skillIcon: {fileID: 0}
+  skillType: 0
+  animationTriggerName: HeavyAttack
+  staminaCosts: 030000000300000002000000
+  basicDamages:
+  - 10
+  - 12
+  - 14
+  basicDefends:
+  - 0
+  - 0
+  - 0
+  hitAmends:
+  - 0
+  - 0
+  - 0
+  coalBoostCost: 0
+  heartFireDeltas: 000000000000000000000000
+  furnacePressureDeltas: 000000000000000000000000
+  interceptSteadyWidths:
+  - 0
+  - 0
+  - 0
+  interceptPerfectWidths:
+  - 0
+  - 0
+  - 0
+  isConsumable: 0
+  price: 80
+  hitTimes: 1
+  hitBarConfig:
+    baseSpeed: 95
+    baseSlowdown: 110
+    actionTime: 0
+    sections:
+    - level: 1
+      axisPosition: 50
+      width: 38
+    - level: 2
+      axisPosition: 50
+      width: 20
+    - level: 3
+      axisPosition: 50
+      width: 10
+    - level: 4
+      axisPosition: 50
+      width: 4
+  castEffectPrefab: {fileID: 0}
+  castSoundEffect: {fileID: 0}
+  effects:
+  - rid: 4068133150220091464
+  - rid: 4068133150220091465
+  references:
+    version: 2
+    RefIds:
+    - rid: 4068133150220091464
+      type: {class: BlazeSteamFinisherEffect, ns: , asm: Assembly-CSharp}
+      data:
+        bonusDamagePer10Resource:
+        - 1.5
+        - 1.8
+        - 2.2
+        extraArmorBreaks: 06000000080000000a000000
+    - rid: 4068133150220091465
+      type: {class: ApplyStatusEffect, ns: , asm: Assembly-CSharp}
+      data:
+        statusType: 12
+        baseDurations: 020000000200000003000000
+        applyToSelf: 0
+        ignoreMentalityBonus: 1

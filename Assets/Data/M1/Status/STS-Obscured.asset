@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 880029687ada51244b47bfe6ad397314, type: 3}
+  m_Name: STS-Obscured
+  m_EditorClassIdentifier: 
+  id: STS-Obscured
+  statusType: 9
+  statusName: "\u906E\u853D"
+  icon: {fileID: 0}
+  isNegative: 1
+  enemyIntentDamagePctMod: -0.25
+  playerInterceptWidthBonus: 4
+  turnStartHpDelta: 0
+  turnEndArmorDelta: 0
+  description: "\u70AD\u7070\u8FF7\u773C\uFF1A\u6211\u65B9\u6253\u51FB\u6761\u968F\u673A\u751F\u6210\u7070\u96FE\u96F7\u533A\uFF08\u8E29\u4E2D\u5224Miss\uFF09\uFF1B\u654C\u65B9\u906E\u853D\u65F6\u610F\u56FE\u4F24\u5BB3-25%\u3002"

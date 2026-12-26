@@ -1,0 +1,168 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eaeda2a9dd9bdf249ac6273ae9f9b53e, type: 3}
+  m_Name: STG-01
+  m_EditorClassIdentifier: 
+  stageId: STG-01
+  stageName: "\u7126\u7164\u5173"
+  stageOrder: 1
+  isFinalStage: 0
+  enableStageMist: 1
+  steps:
+  - stepIndex: 1
+    isBranching: 0
+    nodeTypeA: 0
+    nodeTypeB: 0
+    enemyPoolIdsA:
+    - EN-01A
+    - EN-01D
+    enemyPoolIdsB: []
+    eventPoolIdsB: []
+    guestIntrusionChanceOverride: 0
+    rewardCoalMin: 20
+    rewardCoalMax: 26
+    rewardWater: 0
+  - stepIndex: 2
+    isBranching: 1
+    nodeTypeA: 0
+    nodeTypeB: 3
+    enemyPoolIdsA:
+    - EN-01B
+    - EN-01C
+    enemyPoolIdsB: []
+    eventPoolIdsB:
+    - EVT-STG01-01
+    - EVT-STG01-02
+    - EVT-STG01-03
+    - EVT-STG01-JIARUI
+    guestIntrusionChanceOverride: -1
+    rewardCoalMin: 24
+    rewardCoalMax: 30
+    rewardWater: 0
+  - stepIndex: 3
+    isBranching: 0
+    nodeTypeA: 1
+    nodeTypeB: 1
+    enemyPoolIdsA:
+    - EN-01B
+    - EN-01C
+    - EN-01D
+    enemyPoolIdsB: []
+    eventPoolIdsB: []
+    guestIntrusionChanceOverride: 0
+    rewardCoalMin: 26
+    rewardCoalMax: 32
+    rewardWater: 1
+  - stepIndex: 4
+    isBranching: 1
+    nodeTypeA: 2
+    nodeTypeB: 4
+    enemyPoolIdsA:
+    - EN-01B-ELITE
+    enemyPoolIdsB: []
+    eventPoolIdsB: []
+    guestIntrusionChanceOverride: -1
+    rewardCoalMin: 45
+    rewardCoalMax: 55
+    rewardWater: 1
+  - stepIndex: 5
+    isBranching: 0
+    nodeTypeA: 5
+    nodeTypeB: 5
+    enemyPoolIdsA: []
+    enemyPoolIdsB: []
+    eventPoolIdsB: []
+    guestIntrusionChanceOverride: 0
+    rewardCoalMin: 0
+    rewardCoalMax: 0
+    rewardWater: 0
+  - stepIndex: 6
+    isBranching: 0
+    nodeTypeA: 6
+    nodeTypeB: 6
+    enemyPoolIdsA:
+    - BS-01A
+    enemyPoolIdsB: []
+    eventPoolIdsB: []
+    guestIntrusionChanceOverride: 0
+    rewardCoalMin: 55
+    rewardCoalMax: 62
+    rewardWater: 2
+  guaranteedFirstBossId: BS-01A
+  bossPoolIds:
+  - BS-01A
+  guestBossPoolIds:
+  - BS-EX01
+  - BS-EX02
+  - BS-EX03
+  campfireHealPct: 0.35
+  campfireUpgradeCoalCost: 25
+  campfireWaterHealPct: 0.6
+  campfireWaterBuffStatus: 1
+  k1SacrificeOptions:
+  - sacrificeType: 0
+    value: 12
+    label: "\u65AD\u8840\u71C3\u79CD\uFF08\u672C\u5C40\u6700\u5927\u751F\u547D-12%\uFF09"
+  - sacrificeType: 1
+    value: 1
+    label: "\u5F03\u5668\u6295\u7089\uFF08\u9500\u6BC11\u4EF6\u9057\u7269\u6216\u4EE41\u62DB\u964D\u7EA7\uFF09"
+  shopSkillPoolIds:
+  - SK-INF-01
+  - SK-INF-02
+  - SK-INF-03
+  - SK-INF-04
+  - SK-INF-05
+  - SK-INF-06
+  - SK-INF-07
+  - SK-INF-08
+  - SK-STM-01
+  - SK-STM-02
+  - SK-STM-03
+  - SK-STM-04
+  - SK-STM-05
+  - SK-STM-06
+  - SK-STM-07
+  - SK-STM-08
+  - SK-HYB-01
+  - SK-HYB-02
+  shopEquipPoolIds:
+  - EQ-WPN-02
+  - EQ-WPN-03
+  - EQ-WPN-04
+  - EQ-WPN-05
+  - EQ-ARM-02
+  - EQ-ARM-03
+  - EQ-ARM-04
+  - EQ-ARM-05
+  - EQ-VLV-01
+  - EQ-VLV-02
+  - EQ-VLV-03
+  - EQ-VLV-04
+  - EQ-RLC-01
+  - EQ-RLC-02
+  - EQ-RLC-03
+  - EQ-RLC-04
+  - EQ-RLC-05
+  - EQ-RLC-06
+  - EQ-RLC-07
+  - EQ-RLC-08
+  - EQ-RLC-09
+  - EQ-RLC-10
+  - EQ-RLC-11
+  - EQ-RLC-12
+  - EQ-RLC-13
+  shopItemPoolIds:
+  - SK-ITM-01
+  - SK-ITM-02
+  - SK-ITM-03
+  - SK-ITM-04
+  - SK-ITM-05

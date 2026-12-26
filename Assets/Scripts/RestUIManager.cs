@@ -362,22 +362,34 @@ public class RestUIManager : MonoBehaviour
 
     private void OnDrinkClicked()
     {
+        // 修复基线隐患 #8：清理空壳 TODO，改为实效小酌调息（回 20% 生命并附下场战斗集中状态）
+        if (GameManager.Instance == null || GameManager.Instance.playerProfile == null) return;
         var profile = GameManager.Instance.playerProfile;
         bool daysIns = profile.currentRestDays < 1;
         bool goldIns = profile.totalGold < 20;
         if (daysIns || goldIns)
         {
-            if (daysIns && goldIns) ShowToast("剩余休息天数不足，金币不足");
+            if (daysIns && goldIns) ShowToast("剩余休息天数不足，黑炭不足");
             else if (daysIns) ShowToast("剩余休息天数不足");
-            else ShowToast("金币不足");
-            Debug.Log("天数或金币不足，无法饮酒！");
+            else ShowToast("黑炭不足");
             return;
         }
 
-        profile.currentRestDays -= 1;
-        profile.ConsumeGold(20);
-        Debug.Log("酒馆饮酒：消耗1天，花费20金币。效果待定 TODO");
-        RefreshPlayerStatusUI();
+        int healAmt = Mathf.Max(5, Mathf.FloorToInt(profile.GetFinalMaxLife() * 0.2f));
+        System.Action applyDrink = () =>
+        {
+            profile.currentRestDays -= 1;
+            profile.ConsumeGold(20);
+            profile.currentHp = Mathf.Min(profile.GetFinalMaxLife(), profile.currentHp + healAmt);
+            profile.hasCampfireFocusBuff = true;
+            RefreshPlayerStatusUI();
+            Debug.Log($"[RestUIManager] 栈中小酌：恢复 {healAmt} HP，下场战斗开局获得【集中】。");
+        };
+
+        if (transitionUI != null)
+            transitionUI.ShowTransition($"饮罢热汤小酌：恢复 {healAmt} 点生命，下战心神【集中】", applyDrink);
+        else
+            applyDrink();
     }
 
     private void OnFeastClicked()

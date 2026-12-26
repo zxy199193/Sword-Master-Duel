@@ -30,8 +30,10 @@ public class RoleInfoUI : MonoBehaviour
     public bool reverseOrder = false;
 
     [Header("Layout Settings")]
-    [Tooltip("1点生命值对应的像素长度。比如填1，则100HP对应100宽")]
+    [Tooltip("1点生命值对应的像素长度。比如填1，则100HP对应100宽（仅在 autoResizeHpBars=true 且非横向 Stretch 锚点时生效）")]
     public float hpToWidthMultiplier = 1f;
+    [Tooltip("B-02: M1 竖屏 Stretch 血条必须关闭动态拉宽，防止运行时膨胀侵入顶部中轴镇岁剑禁区")]
+    public bool autoResizeHpBars = false;
 
     [Header("Status System")]
     public Transform statusContainer;
@@ -59,13 +61,23 @@ public class RoleInfoUI : MonoBehaviour
 
     public void BindEntity(BattleEntity entity)
     {
+        // 修复基线隐患 #1：重新绑定前强制解绑旧实体事件，杜绝重复订阅导致的双倍刷新与内存泄漏
+        if (targetEntity != null)
+        {
+            targetEntity.OnHpChanged      -= UpdateHpUI;
+            targetEntity.OnStaminaChanged -= UpdateStaminaUI;
+            targetEntity.OnStatusChanged  -= UpdateStatusUI;
+        }
+
         targetEntity = entity;
         pendingStaminaCost = 0;
 
-        if (roleNameText != null) roleNameText.text = entity.roleData.roleName;
+        if (entity == null) return;
+
+        if (roleNameText != null && entity.roleData != null) roleNameText.text = entity.roleData.roleName;
 
         // 初始化基础HP数值
-        basicHpSlider.maxValue = entity.GetFinalMaxLife();
+        if (basicHpSlider != null) basicHpSlider.maxValue = entity.GetFinalMaxLife();
 
         // 订阅事件
         entity.OnHpChanged      += UpdateHpUI;
@@ -93,37 +105,44 @@ public class RoleInfoUI : MonoBehaviour
 
     private void UpdateHpUI()
     {
-        // 1. 处理基础血条 (Basic HP)
-        int finalMaxHp = targetEntity.GetFinalMaxLife();
-        basicHpSlider.maxValue = finalMaxHp;
-        float basicWidth = finalMaxHp * hpToWidthMultiplier;
-        SetRectWidth(basicHpSlider.GetComponent<RectTransform>(), basicWidth);
+        if (targetEntity == null) return;
 
-        basicHpSlider.value = targetEntity.currentBasicLife;
-        if (basicHpText != null) basicHpText.text = targetEntity.currentBasicLife.ToString();
+        // 1. 处理基础血条 (Basic HP)
+        if (basicHpSlider != null)
+        {
+            int finalMaxHp = targetEntity.GetFinalMaxLife();
+            basicHpSlider.maxValue = finalMaxHp;
+            TryResizeBarRect(basicHpSlider.GetComponent<RectTransform>(), finalMaxHp * hpToWidthMultiplier);
+
+            basicHpSlider.value = targetEntity.currentBasicLife;
+            if (basicHpText != null) basicHpText.text = targetEntity.currentBasicLife.ToString();
+        }
 
         // 2. 处理额外血条 (Extra HP / Shield)
-        if (targetEntity.currentExtraLife > 0)
+        if (extraHpSlider != null)
         {
-            extraHpSlider.gameObject.SetActive(true);
+            if (targetEntity.currentExtraLife > 0)
+            {
+                extraHpSlider.gameObject.SetActive(true);
 
-            float extraWidth = targetEntity.currentExtraLife * hpToWidthMultiplier;
-            SetRectWidth(extraHpSlider.GetComponent<RectTransform>(), extraWidth);
+                TryResizeBarRect(extraHpSlider.GetComponent<RectTransform>(), targetEntity.currentExtraLife * hpToWidthMultiplier);
 
-            extraHpSlider.maxValue = targetEntity.currentExtraLife;
-            extraHpSlider.value    = targetEntity.currentExtraLife;
+                int maxArmor = Mathf.Max(targetEntity.GetArmorMaxDurability(), targetEntity.currentExtraLife);
+                extraHpSlider.maxValue = maxArmor;
+                extraHpSlider.value    = targetEntity.currentExtraLife;
 
-            if (extraHpText != null) extraHpText.text = targetEntity.currentExtraLife.ToString();
-        }
-        else
-        {
-            extraHpSlider.gameObject.SetActive(false);
+                if (extraHpText != null) extraHpText.text = targetEntity.currentExtraLife.ToString();
+            }
+            else
+            {
+                extraHpSlider.gameObject.SetActive(false);
+            }
         }
 
         // ==========================================
         // 强制刷新父节点的布局排版，消除缝隙
         // ==========================================
-        if (basicHpSlider.transform.parent != null)
+        if (basicHpSlider != null && basicHpSlider.transform.parent != null)
         {
             RectTransform layoutGroupRect = basicHpSlider.transform.parent.GetComponent<RectTransform>();
             if (layoutGroupRect != null)
@@ -219,6 +238,16 @@ public class RoleInfoUI : MonoBehaviour
     // ==========================================
     // 内部工具逻辑
     // ==========================================
+
+    /// <summary>
+    /// B-02: 仅在明确开启 autoResizeHpBars 且目标非横向 Stretch 锚点（anchorMin.x == anchorMax.x）时允许动态改宽。
+    /// </summary>
+    private void TryResizeBarRect(RectTransform rt, float width)
+    {
+        if (!autoResizeHpBars || rt == null) return;
+        if (!Mathf.Approximately(rt.anchorMin.x, rt.anchorMax.x)) return;
+        SetRectWidth(rt, width);
+    }
 
     /// <summary>
     /// 安全修改 RectTransform 的宽度，保持高度和中心点不变

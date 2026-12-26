@@ -1,0 +1,74 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 608e1027dbec7dc4a8438b4248abfb17, type: 3}
+  m_Name: SK-BAS-01
+  m_EditorClassIdentifier: 
+  id: SK-BAS-01
+  skillPath: 0
+  isFreeUtility: 0
+  endsPlayerTurn: 0
+  triggersInterceptOnDefend: 0
+  isSteamVentSkill: 0
+  consumesBlazeSteam: 0
+  enablesArmDiff: 0
+  skillName: "\u5288\u65A9"
+  description: "\u6563\u4EBA\u57FA\u7840\u76F4\u5200\u5288\u780D\uFF0C\u653B\u52BF\u5747\u8861\u3001\u533A\u95F4\u9002\u4E2D\u3002"
+  skillIcon: {fileID: 0}
+  skillType: 0
+  animationTriggerName: Attack
+  staminaCosts: 020000000200000002000000
+  basicDamages:
+  - 8
+  - 9
+  - 11
+  basicDefends:
+  - 0
+  - 0
+  - 0
+  hitAmends:
+  - 0
+  - 0
+  - 0
+  coalBoostCost: 0
+  heartFireDeltas: 000000000000000000000000
+  furnacePressureDeltas: 000000000000000000000000
+  interceptSteadyWidths:
+  - 0
+  - 0
+  - 0
+  interceptPerfectWidths:
+  - 0
+  - 0
+  - 0
+  isConsumable: 0
+  price: 25
+  hitTimes: 1
+  hitBarConfig:
+    baseSpeed: 95
+    baseSlowdown: 110
+    actionTime: 0
+    sections:
+    - level: 1
+      axisPosition: 50
+      width: 38
+    - level: 2
+      axisPosition: 50
+      width: 20
+    - level: 3
+      axisPosition: 50
+      width: 9
+  castEffectPrefab: {fileID: 0}
+  castSoundEffect: {fileID: 0}
+  effects: []
+  references:
+    version: 2
+    RefIds: []

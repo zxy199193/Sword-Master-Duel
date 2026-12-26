@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b1c18f77113ee6c43b287b2cfa33d68f, type: 3}
+  m_Name: EQ-RLC-10
+  m_EditorClassIdentifier: 
+  id: EQ-RLC-10
+  pathTag: 3
+  enablesArmDiff: 1
+  equipName: "\u70AD\u7A91\u706B\u79CD\u5323"
+  description: "\u5C0F\u5DE7\u94DC\u94C1\u706B\u5323\uFF1A\u89E6\u53D1\u3010\u70BD\u6C7D\u3011\u5171\u9E23\u65F6\u7ACB\u523B\u83B7\u5F971\u56DE\u5408\u3010\u96C6\u4E2D\u3011\uFF0C\u8FDE\u8D2F\u53CC\u9053\u7206\u53D1\u3002"
+  icon: {fileID: 0}
+  equipType: 2
+  quality: 1
+  weight: 2
+  price: 68
+  bonusLife: 0
+  bonusStamina: 0
+  bonusVitality: 0
+  bonusEndurance: 0
+  bonusStrength: 0
+  bonusMentality: 0
+  atkFactor: 1
+  durability: 0
+  maxFurnacePressureBonus: 0
+  slowdownBonusMultiplier: 0
+  qiToFurnaceBonus: 0
+  equipEffects:
+  - rid: 4068133150220091462
+  references:
+    version: 2
+    RefIds:
+    - rid: 4068133150220091462
+      type: {class: GlobalBattleRules/ApplyStatusEquipEffect, ns: , asm: Assembly-CSharp}
+      data:
+        triggerTiming: 12
+        statusType: 1
+        duration: 1
+        applyToSelf: 1

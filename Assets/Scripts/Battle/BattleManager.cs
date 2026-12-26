@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -5,17 +6,31 @@ using static GlobalBattleRules;
 
 public class BattleManager : MonoBehaviour
 {
+    [Header("M1 融合战斗模式开关")]
+    [Tooltip("开启后运行方向 B+2A+5A（敌方明牌意图、B-UI-1 扁平底栏、无常规超时打击条、按需 1.5s 防守截招、双道联动）")]
+    public bool useFusionModeV2 = true;
+
     [Header("Core Systems & Entities")]
     public HitBarManager hitBarManager;
     public BattleEntity playerEntity;
     public BattleEntity enemyEntity;
+    public StatusDatabase statusDatabase;
 
-    [Header("UI References")]
+    [Header("M1 竖屏战斗 UI & VFX 绑定 (详见 UI_Contract_M1.md)")]
+    public BattleHUDV2 battleHUDV2;
+    public EnemyIntentUI enemyIntentUI;
+    public FlatActionBarUI flatActionBarUI;
+    public ArmDiffVisualController playerVisualController;
+    public BossVfxController bossVfxController;
+    [Tooltip("M6-v1.19 关卡轻雾带图层（STG-01 开启 #CABAA8 暖灰轻雾；STG-02 背雾够亮关闭，仅留脚底接触影）")]
+    public GameObject stageMistOverlayRoot;
+
+    [Header("UI References (Legacy 兼容)")]
     public ActionPanelUI actionPanelUI;
     public RoleInfoUI playerInfoUI;
     public RoleInfoUI enemyInfoUI;
 
-    [Header("Battle Tutorial Panel (New)")]
+    [Header("Battle Tutorial Panel")]
     public GameObject battleTutorialPanel;
     public UnityEngine.UI.Button closeTutorialBtn;
     public UnityEngine.UI.Button openTutorialBtn;
@@ -25,6 +40,73 @@ public class BattleManager : MonoBehaviour
     public GameObject gameDefeatPanel;
     public UnityEngine.UI.Button victoryMainMenuBtn;
     public UnityEngine.UI.Button defeatMainMenuBtn;
+
+    [Header("飘字挂点 (1) 通用 - Miss/Debuff等提示文字")]
+    public Transform playerGeneralAnchor;
+    public Transform enemyGeneralAnchor;
+    [Header("飘字挂点 (2) 战斗伤害 - 随机偏移")]
+    public Transform playerDamageAnchor;
+    public Transform enemyDamageAnchor;
+    [Header("飘字挂点 (3) 恢复信息（HP+体力合并，挂 VerticalLayoutGroup）")]
+    public Transform playerRecoverAnchor;
+    public Transform enemyRecoverAnchor;
+    [Header("飘字挂点 (5) 行动信息")]
+    public Transform playerActionInfoAnchor;
+    public Transform enemyActionInfoAnchor;
+
+    [Header("特效预制体 (Effect Prefabs)")]
+    public GameObject hitEffectPrefab;
+    [Tooltip("不同命中区间的特效，索引 0-6 对应 Level0-Level6。留空则使用默认特效")]
+    public GameObject[] leveledHitEffectPrefabs;
+    public float hitEffectLifeTime = 0.5f;
+
+    [Header("Broadcast UI (广播系统)")]
+    public GameObject broadcastUIRoot;
+    public UnityEngine.UI.Text broadcastText;
+
+    [Header("VFX & Prefabs")]
+    public GameObject actionInfoPrefab;
+    public GameObject normalDamagePrefab;
+    public GameObject critDamagePrefab;
+    public GameObject infoPopupPrefab;
+
+    [Header("Hyper-Sense (剑心洞察 2.0 / 旧超感应兼容)")]
+    public UnityEngine.UI.Button hyperSenseBtn;
+    public UnityEngine.UI.Text hyperSenseCountText;
+    public GameObject hyperSenseTipNode;
+    public UnityEngine.UI.Text hyperSenseTipText;
+    public GameObject hyperSenseVfxPrefab;
+    public AudioClip hyperSenseSfx;
+
+    [HideInInspector] public int currentHyperSenseCount = 0;
+
+    // ==========================================
+    // 运行时状态 (Runtime State)
+    // ==========================================
+    private BattleState currentState;
+
+    [HideInInspector] public RoleData pendingPlayerRoleData;
+    [HideInInspector] public RoleData pendingEnemyRoleData;
+    [HideInInspector] public bool isPendingInquiryWeakened = false;
+    [HideInInspector] public int pendingStageOrder = 1;
+    [HideInInspector] public bool pendingEnableStageMist = true;
+
+    [HideInInspector] public int currentTurnNumber = 0;
+    [HideInInspector] public EnemyIntentData currentEnemyIntent;
+    public event Action<EnemyIntentData> OnEnemyIntentUpdated;
+
+    [HideInInspector] public List<HitSection?> currentHitResults = new List<HitSection?>();
+    [HideInInspector] public bool currentAttackTimeout;
+    [HideInInspector] public bool isPlayerAttacking;
+
+    [HideInInspector] public SkillSlot currentPlayerSkill;
+    [HideInInspector] public SkillSlot currentPlayerSubSkill;
+    [HideInInspector] public SkillSlot currentEnemySkill;
+    [HideInInspector] public SkillSlot currentEnemySubSkill;
+    [HideInInspector] public SkillSlot currentExecutingSkill;
+
+    [HideInInspector] public bool isPlayerAttackResolved;
+    [HideInInspector] public bool isEnemyAttackResolved;
 
     private void Start()
     {
@@ -43,72 +125,8 @@ public class BattleManager : MonoBehaviour
 
     private void OnEndGameReturnToMainMenu()
     {
-        if (GameManager.Instance != null)
-        {
-            GameManager.Instance.ReturnToMainMenu();
-        }
+        GameManager.Instance?.ReturnToMainMenu();
     }
-
-    [Header("飘字挂点 (1) 通用 - Miss/Debuff等提示文字")]
-    public Transform playerGeneralAnchor;
-    public Transform enemyGeneralAnchor;
-    [Header("飘字挂点 (2) 战斗伤害 - 随机偏移")]
-    public Transform playerDamageAnchor;
-    public Transform enemyDamageAnchor;
-    [Header("飘字挂点 (3) 恢复信息（HP+体力合并，挂 VerticalLayoutGroup）")]
-    public Transform playerRecoverAnchor;
-    public Transform enemyRecoverAnchor;
-    [Header("飘字挂点 (5) 行动信息")]
-    public Transform playerActionInfoAnchor;
-    public Transform enemyActionInfoAnchor;
-
-    [Header("特效预制体 (Effect Prefabs)")]
-    public GameObject hitEffectPrefab;
-    [Tooltip("不同命中区间的特效，索引 0-6 对应 Level0-Level6。留空则使用上面的默认特效")]
-    public GameObject[] leveledHitEffectPrefabs;
-    public float hitEffectLifeTime = 0.5f;
-
-    [Header("Broadcast UI (广播系统)")]
-    public GameObject broadcastUIRoot;
-    public UnityEngine.UI.Text broadcastText;
-
-    [Header("VFX & Prefabs")]
-    public GameObject actionInfoPrefab;
-    public GameObject normalDamagePrefab; // 普通伤害 + Miss 飘字
-    public GameObject critDamagePrefab;   // 暴击伤害飘字
-    public GameObject infoPopupPrefab;    // 通用信息飘字（恢复、状态提示等）
-
-    [Header("Hyper-Sense (超感应)")]
-    public UnityEngine.UI.Button hyperSenseBtn;
-    public UnityEngine.UI.Text hyperSenseCountText;
-    public GameObject hyperSenseTipNode;
-    public UnityEngine.UI.Text hyperSenseTipText;
-    public GameObject hyperSenseVfxPrefab;
-    public AudioClip hyperSenseSfx;
-
-    [HideInInspector] public int currentHyperSenseCount = 0;
-
-    // ==========================================
-    // 运行时状态 (Runtime State)
-    // ==========================================
-    private BattleState currentState;
-
-    [HideInInspector] public List<HitSection?> currentHitResults = new List<HitSection?>();
-    [HideInInspector] public bool currentAttackTimeout;
-    [HideInInspector] public bool isPlayerAttacking;
-
-    // 全部改为接收 SkillSlot 包装盒
-    [HideInInspector] public SkillSlot currentPlayerSkill;
-    [HideInInspector] public SkillSlot currentPlayerSubSkill;
-    [HideInInspector] public SkillSlot currentEnemySkill;
-    [HideInInspector] public SkillSlot currentEnemySubSkill;
-    [HideInInspector] public SkillSlot currentExecutingSkill;
-
-    // ==========================================
-    // 战斗序列追踪 (Queue Tracking)
-    // ==========================================
-    [HideInInspector] public bool isPlayerAttackResolved;
-    [HideInInspector] public bool isEnemyAttackResolved;
 
     private void Update()
     {
@@ -119,37 +137,410 @@ public class BattleManager : MonoBehaviour
     {
         if (currentState != null) currentState.Exit();
         currentState = newState;
-        Debug.Log($"<color=cyan>[BattleManager] 进入状态：{newState.GetType().Name}</color>");
+        Debug.Log($"<color=#F2C14E>[BattleManager] 进入状态：{newState.GetType().Name}</color>");
         currentState.Enter();
     }
 
+    public bool IsCurrentBattleBoss()
+    {
+        RoleData enemyRole = enemyEntity != null && enemyEntity.roleData != null
+            ? enemyEntity.roleData
+            : pendingEnemyRoleData;
+        return enemyRole != null && enemyRole.IsAnyBoss;
+    }
+
+    public StatusData GetStatusData(StatusType type)
+    {
+        if (statusDatabase != null) return statusDatabase.GetStatus(type);
+        if (GameManager.Instance != null && GameManager.Instance.contentRegistry != null &&
+            GameManager.Instance.contentRegistry.statusDatabase != null)
+        {
+            return GameManager.Instance.contentRegistry.statusDatabase.GetStatus(type);
+        }
+        return null;
+    }
+
+    public void NotifyBossShieldBroken()
+    {
+        if (bossVfxController != null)
+        {
+            bossVfxController.PlayShieldBreak();
+            bossVfxController.SetChargeStage(0, false);
+        }
+        if (currentEnemyIntent != null && (currentEnemyIntent.isBossUltimate || currentEnemyIntent.intentType == EnemyIntentType.Charge))
+        {
+            // 蓄力被打断，本回合强行转为气息未稳
+            currentEnemyIntent.intentType = EnemyIntentType.None;
+            currentEnemyIntent.isBossUltimate = false;
+            currentEnemyIntent.forcesIntercept = false;
+            currentEnemyIntent.displayTitle = "破盾失衡";
+            currentEnemyIntent.subTagText = "蓄力中断";
+            NotifyEnemyIntentUpdated();
+        }
+    }
+
+    // ==========================================
+    // M1 方向 B + 2A 玩家单手直选执行入口
+    // ==========================================
+
+    public void ExecutePlayerSkillV2(SkillSlot slot, bool isAutoCast = false)
+    {
+        if (slot == null || slot.skillData == null || playerEntity == null || enemyEntity == null) return;
+        if (!(currentState is PlayerActionState)) return;
+
+        var skill = slot.skillData;
+        int cost = isAutoCast ? 0 : GetActualSkillCost(playerEntity, slot);
+
+        if (playerEntity.activeStatuses.ContainsKey(StatusType.Onslaught) && skill.skillType != SkillType.Attack)
+        {
+            SpawnGeneralPopup(true, "<color=#D93829>猛攻受限·仅可进攻</color>");
+            return;
+        }
+
+        if (skill.skillType == SkillType.Item && slot.quantity <= 0)
+        {
+            SpawnGeneralPopup(true, "<color=#D93829>物品已耗尽</color>");
+            return;
+        }
+
+        if (cost > playerEntity.currentStamina)
+        {
+            SpawnGeneralPopup(true, "<color=#D93829>体力不足</color>");
+            return;
+        }
+
+        // 扣体力
+        playerEntity.ConsumeStamina(cost);
+        if (skill.skillType == SkillType.Attack) playerEntity.hasUsedAttackSkillInThisBattle = true;
+
+        // 钉刺场地惩罚检测
+        if (playerEntity.activeStatuses.ContainsKey(StatusType.Spikes) &&
+            (skill.skillType == SkillType.Attack || skill.skillType == SkillType.Dodge))
+        {
+            if (playerEntity.TakeDamage(5))
+                SpawnGeneralPopup(true, "<color=#D93829>扎伤 -5</color>");
+            if (playerEntity.currentBasicLife <= 0)
+            {
+                ChangeState(new BattleEndState(this));
+                return;
+            }
+        }
+
+        // 双道资源变动与【以气引炉】【泄汽平心】混修联动
+        playerEntity.ProcessDualPathOnSkillCast(slot, this);
+        if (playerEntity.currentBasicLife <= 0)
+        {
+            ChangeState(new BattleEndState(this));
+            return;
+        }
+
+        // 按招式类型分派
+        if (skill.skillType == SkillType.Attack)
+        {
+            currentPlayerSkill = slot;
+            // 处理 2 回合蓄力攻击（如炽汽贯甲）
+            if (TryProcessChargeAttack(playerEntity, slot, false, out bool isChargingNow) && isChargingNow)
+            {
+                SpawnGeneralPopup(true, "<color=#E88B2E>蓄势待发...</color>");
+                ChangeState(new EnemyActionState(this));
+                return;
+            }
+            ChangeState(new HitBarActionState(this));
+        }
+        else if (skill.skillType == SkillType.Defend || skill.skillType == SkillType.Dodge)
+        {
+            currentPlayerSkill = slot;
+            ApplyNonAttackSkills(playerEntity, slot);
+            playerEntity.activeDefendInterceptSlot = slot;
+            playerEntity.isStanceInterceptReady = skill.triggersInterceptOnDefend || skill.skillType == SkillType.Defend || skill.skillType == SkillType.Dodge;
+
+            if (skill.skillType == SkillType.Defend) playerEntity.PlayDefendAnim();
+            else playerEntity.PlayDodgeAnim();
+
+            SpawnGeneralPopup(true, $"<color=#F2C14E>架势·{skill.skillName}</color>");
+            if (battleHUDV2 != null) battleHUDV2.RefreshAll();
+
+            // 架招/闪反默认结束玩家行动，直接迎击敌方进攻并弹出截招条
+            ChangeState(new EnemyActionState(this));
+        }
+        else
+        {
+            // Special / Item 辅助招式
+            currentPlayerSubSkill = slot;
+            ExecuteSecondaryAction(playerEntity, enemyEntity, slot);
+            if (battleHUDV2 != null) battleHUDV2.RefreshAll();
+
+            if (playerEntity.currentBasicLife <= 0 || enemyEntity.currentBasicLife <= 0)
+            {
+                ChangeState(new BattleEndState(this));
+                return;
+            }
+
+            RefreshCurrentEnemyIntentDisplay();
+            if (skill.endsPlayerTurn) ChangeState(new EnemyActionState(this));
+            else if (flatActionBarUI != null) flatActionBarUI.RefreshSlots();
+        }
+    }
+
+    public void PlayerUseEmergencyWaterV2()
+    {
+        if (!(currentState is PlayerActionState) || playerEntity == null) return;
+        if (playerEntity.UseEmergencyCleanWater(this))
+        {
+            if (battleHUDV2 != null) battleHUDV2.RefreshAll();
+            if (flatActionBarUI != null) flatActionBarUI.RefreshSlots();
+        }
+        else
+        {
+            SpawnGeneralPopup(true, "<color=#D93829>净水不足</color>");
+        }
+    }
+
+    public void PlayerEndTurnV2()
+    {
+        if (!(currentState is PlayerActionState)) return;
+        ChangeState(new EnemyActionState(this));
+    }
+
+    // ==========================================
+    // 2A 敌方 AI 决策 + 全明牌意图构建
+    // ==========================================
+
+    public void DecideEnemyActionAndBuildIntent()
+    {
+        currentEnemySkill = null;
+        currentEnemySubSkill = null;
+
+        // 优先处理 Boss 蓄满必杀释放回合
+        if (enemyEntity != null && enemyEntity.isBossUltimateReady && enemyEntity.roleData != null)
+        {
+            SkillSlot ultSlot = FindEnemyUltimateSkillSlot();
+            if (ultSlot != null)
+            {
+                currentEnemySkill = ultSlot;
+                Debug.Log($"<color=#D93829>[Boss 必杀明牌] {enemyEntity.roleData.roleName} 本回合释放必杀：{ultSlot.skillData.skillName}！</color>");
+            }
+        }
+
+        if (currentEnemySkill == null)
+        {
+            DecideEnemyAction();
+        }
+
+        // Boss 蓄力推进检测：若选到 Charge 类型或蓄力招式，同步独立 VFX
+        BuildCurrentEnemyIntentSnapshot();
+        NotifyEnemyIntentUpdated();
+    }
+
+    private SkillSlot FindEnemyUltimateSkillSlot()
+    {
+        if (enemyEntity == null || enemyEntity.runtimeSkills == null) return null;
+        string targetUltId = enemyEntity.roleData != null ? enemyEntity.roleData.bossUltimateSkillId : "";
+
+        foreach (var kvp in enemyEntity.runtimeNpcActionMap)
+        {
+            if (kvp.Value != null && kvp.Value.isBossUltimate) return kvp.Key;
+        }
+        if (!string.IsNullOrEmpty(targetUltId))
+        {
+            foreach (var slot in enemyEntity.runtimeSkills)
+            {
+                if (slot != null && slot.skillData != null && slot.skillData.GetStableId() == targetUltId)
+                    return slot;
+            }
+        }
+        return null;
+    }
+
+    private void BuildCurrentEnemyIntentSnapshot()
+    {
+        currentEnemyIntent = new EnemyIntentData
+        {
+            mainSkill = currentEnemySkill,
+            subSkill = currentEnemySubSkill,
+            bossChargeStage = enemyEntity != null ? enemyEntity.bossChargeProgress : 0
+        };
+
+        if (enemyEntity == null || currentEnemySkill == null || currentEnemySkill.skillData == null)
+        {
+            currentEnemyIntent.intentType = EnemyIntentType.None;
+            currentEnemyIntent.displayTitle = "调息";
+            return;
+        }
+
+        SkillData skill = currentEnemySkill.skillData;
+        int lvl = currentEnemySkill.level;
+        NPCActionConfig cfg = null;
+        enemyEntity.runtimeNpcActionMap.TryGetValue(currentEnemySkill, out cfg);
+
+        bool isUlt = enemyEntity.isBossUltimateReady || (cfg != null && cfg.isBossUltimate);
+        EnemyIntentType resolvedType = cfg != null && cfg.intentType != EnemyIntentType.None
+            ? cfg.intentType
+            : InferIntentType(skill, isUlt);
+
+        // 若敌方选到 ChargeAttackEffect 尚未蓄力，归类为 Charge
+        if (skill.effects != null && skill.effects.Exists(e => e is ChargeAttackEffect) && !enemyEntity.activeStatuses.ContainsKey(StatusType.Charging))
+        {
+            resolvedType = EnemyIntentType.Charge;
+            isUlt = false;
+        }
+
+        // M-01 兜底保护：凡 Attack 招式且基础伤害 > 0，除非处于蓄力/必杀分支，否则强制归为进攻意图（防止误标 Debuff 跳过伤害）
+        if (!isUlt && skill.skillType == SkillType.Attack && skill.GetBasicDamage(lvl) > 0f &&
+            resolvedType != EnemyIntentType.Charge &&
+            resolvedType != EnemyIntentType.Attack &&
+            resolvedType != EnemyIntentType.HeavyAttack &&
+            resolvedType != EnemyIntentType.BossUltimate)
+        {
+            resolvedType = skill.GetBasicDamage(lvl) >= 12f ? EnemyIntentType.HeavyAttack : EnemyIntentType.Attack;
+        }
+
+        currentEnemyIntent.intentType = isUlt ? EnemyIntentType.BossUltimate : resolvedType;
+        currentEnemyIntent.isBossUltimate = isUlt;
+        currentEnemyIntent.forcesIntercept = isUlt;
+        currentEnemyIntent.displayTitle = skill.skillName;
+        currentEnemyIntent.hitTimes = Mathf.Max(1, skill.hitTimes);
+
+        if (currentEnemyIntent.IsOffensive)
+        {
+            float baseDmg = skill.GetBasicDamage(lvl) + CombatMath.CalculateStrengthFlatBonus(enemyEntity.GetFinalStrength());
+            float weaponFactor = enemyEntity.GetEquippedWeapon() != null ? enemyEntity.GetEquippedWeapon().atkFactor : 1f;
+            float strMult = CombatMath.CalculateStrengthDamageMultiplier(enemyEntity.GetFinalStrength());
+            float statusMult = CombatMath.CalculateEnemyStatusIntentDamageMultiplier(enemyEntity, statusDatabase);
+            float stageScaleMult = enemyEntity.runtimeDamageScale > 0f ? enemyEntity.runtimeDamageScale : 1f;
+            if (enemyEntity.activeStatuses.ContainsKey(StatusType.Excited)) baseDmg += 6f;
+            if (enemyEntity.activeStatuses.ContainsKey(StatusType.Enraged)) baseDmg += 6f;
+
+            currentEnemyIntent.estimatedDamagePerHit = Mathf.Max(1, Mathf.RoundToInt(baseDmg * weaponFactor * strMult * statusMult * stageScaleMult));
+            currentEnemyIntent.subTagText = isUlt ? "必杀·截招!" : BuildOffensiveSubTag(skill);
+        }
+        else if (currentEnemyIntent.intentType == EnemyIntentType.Defend || currentEnemyIntent.intentType == EnemyIntentType.RepairArmor)
+        {
+            int endDiv = Mathf.Max(1, CombatMath.ActiveConfig.endurancePerDefendBonus);
+            currentEnemyIntent.estimatedDefendOrRepair = Mathf.RoundToInt(skill.GetBasicDefend(lvl)) + enemyEntity.GetFinalEndurance() / endDiv;
+            currentEnemyIntent.subTagText = currentEnemyIntent.intentType == EnemyIntentType.RepairArmor ? "修补护壳" : "架防";
+        }
+        else if (currentEnemyIntent.intentType == EnemyIntentType.Charge)
+        {
+            currentEnemyIntent.subTagText = "蓄势预告";
+            if (bossVfxController != null)
+                bossVfxController.SetChargeStage(enemyEntity.bossChargeProgress + 1, enemyEntity.isBossUltimateReady);
+        }
+        else
+        {
+            currentEnemyIntent.subTagText = BuildOffensiveSubTag(skill);
+        }
+    }
+
+    private EnemyIntentType InferIntentType(SkillData skill, bool isUlt)
+    {
+        if (isUlt) return EnemyIntentType.BossUltimate;
+        switch (skill.skillType)
+        {
+            case SkillType.Attack:
+                return skill.GetBasicDamage(1) >= 12f ? EnemyIntentType.HeavyAttack : EnemyIntentType.Attack;
+            case SkillType.Defend:
+            case SkillType.Dodge:
+                return EnemyIntentType.Defend;
+            case SkillType.Special:
+            case SkillType.Item:
+                if (skill.effects != null && skill.effects.Exists(e => e is ArmorRepairEffect)) return EnemyIntentType.RepairArmor;
+                return IsSelfTargetSkill(skill) ? EnemyIntentType.Buff : EnemyIntentType.Debuff;
+            default:
+                return EnemyIntentType.None;
+        }
+    }
+
+    private string BuildOffensiveSubTag(SkillData skill)
+    {
+        if (skill == null || skill.effects == null) return "";
+        foreach (var eff in skill.effects)
+        {
+            if (eff is ApplyStatusEffect ase && !ase.applyToSelf) return GetStatusDisplayName(ase.statusType);
+            if (eff is ApplyStatusOnHitLevelEffect hse) return GetStatusDisplayName(hse.statusType);
+            if (eff is AntiShieldDamageEffect) return "碎甲";
+        }
+        return "";
+    }
+
+    public void RefreshCurrentEnemyIntentDisplay()
+    {
+        if (!useFusionModeV2 || currentEnemyIntent == null) return;
+        BuildCurrentEnemyIntentSnapshot();
+        NotifyEnemyIntentUpdated();
+    }
+
+    public void NotifyEnemyIntentUpdated()
+    {
+        if (enemyIntentUI != null) enemyIntentUI.RefreshIntent(currentEnemyIntent);
+        OnEnemyIntentUpdated?.Invoke(currentEnemyIntent);
+    }
+
+    /// <summary>
+    /// M-02: 方向 B 回合初敌方预决策出 Defend / Dodge 明牌意图后，立即激活当回合 tempDamageReduction / tempHitWidthModifier，
+    /// 确保玩家在 PlayerAction 阶段出刀时立即面对敌方真实架防减伤与闪避区间修正（而非等到 EnemyAction 写入后下回合初即清零）。
+    /// </summary>
+    public void ApplyEnemyTurnStartDefensiveIntent()
+    {
+        if (!useFusionModeV2 || enemyEntity == null || currentEnemyIntent == null) return;
+        SkillSlot mainSlot = currentEnemyIntent.mainSkill;
+        if (mainSlot == null || mainSlot.skillData == null) return;
+
+        SkillData skill = mainSlot.skillData;
+        int lvl = mainSlot.level;
+
+        if (skill.skillType == SkillType.Defend)
+        {
+            int equipBonus = GetSkillTypeBonus(enemyEntity, SkillType.Defend);
+            int endDiv = Mathf.Max(1, CombatMath.ActiveConfig.endurancePerDefendBonus);
+            float defVal = skill.GetBasicDefend(lvl) + enemyEntity.GetFinalEndurance() / endDiv + equipBonus;
+            enemyEntity.tempDamageReduction += defVal;
+            enemyEntity.tempHitWidthModifier += skill.GetHitAmend(lvl);
+            if (defVal > 0f)
+                SpawnGeneralPopup(false, $"<color=#F2C14E>架防 +{Mathf.RoundToInt(defVal)}</color>");
+        }
+        else if (skill.skillType == SkillType.Dodge)
+        {
+            float agileBonus = enemyEntity.activeStatuses.ContainsKey(StatusType.Agile) ? 6f : 0f;
+            float equipBonus = GetSkillTypeBonus(enemyEntity, SkillType.Dodge);
+            float widthMod = skill.GetHitAmend(lvl) - Mathf.FloorToInt(enemyEntity.GetFinalMentality() / 4f) * 3f - agileBonus - equipBonus;
+            enemyEntity.tempHitWidthModifier += widthMod;
+            SpawnGeneralPopup(false, "<color=#EAE6DC>身法戒备</color>");
+        }
+    }
+
+    // ==========================================
+    // Legacy & Shared Methods
+    // ==========================================
+
     public void OnPlayerSelectedAction() { }
 
-    // 参数类型改为 SkillSlot
     public void OnPlayerActionConfirmed(SkillSlot mainSkill, SkillSlot subSkill, bool isAutoCast = false)
     {
+        if (useFusionModeV2 && currentState is PlayerActionState)
+        {
+            // 若旧 ActionPanelUI 回调到这里，自动桥接到 V2 执行流
+            if (subSkill != null) ExecutePlayerSkillV2(subSkill, isAutoCast);
+            if (mainSkill != null && currentState is PlayerActionState) ExecutePlayerSkillV2(mainSkill, isAutoCast);
+            return;
+        }
+
         playerEntity.ResetTurnData();
         enemyEntity.ResetTurnData();
 
         currentPlayerSkill = mainSkill;
         currentPlayerSubSkill = subSkill;
 
-        if (hyperSenseTipNode != null)
-        {
-            hyperSenseTipNode.SetActive(false);
-        }
+        if (hyperSenseTipNode != null) hyperSenseTipNode.SetActive(false);
 
-        // 更新敌人招式的连续使用次数
         if (enemyEntity.runtimeSkills != null && enemyEntity.runtimeSkills.Count > 0)
         {
             foreach (var slot in enemyEntity.runtimeSkills)
             {
                 if (slot != null && (slot == currentEnemySkill || slot == currentEnemySubSkill))
                 {
-                    if (enemyEntity.skillConsecutiveUses.ContainsKey(slot))
-                        enemyEntity.skillConsecutiveUses[slot]++;
-                    else
-                        enemyEntity.skillConsecutiveUses[slot] = 1;
+                    if (enemyEntity.skillConsecutiveUses.ContainsKey(slot)) enemyEntity.skillConsecutiveUses[slot]++;
+                    else enemyEntity.skillConsecutiveUses[slot] = 1;
                 }
                 else if (slot != null)
                 {
@@ -158,97 +549,63 @@ public class BattleManager : MonoBehaviour
             }
         }
 
-        string pMain = currentPlayerSkill != null ? currentPlayerSkill.skillData.skillName : "无";
-        string pSub = currentPlayerSubSkill != null ? currentPlayerSubSkill.skillData.skillName : "无";
-        string eMain = currentEnemySkill != null ? currentEnemySkill.skillData.skillName : "无";
-        string eSub = currentEnemySubSkill != null ? currentEnemySubSkill.skillData.skillName : "无";
-
-        Debug.Log($"<color=cyan>[Combat] 玩家: 主[{pMain}] 副[{pSub}] | 敌人: 主[{eMain}] 副[{eSub}]</color>");
-
-        // 判定双方是否都选择了防御/闪避（这种情况下不消耗主技能体力）
         bool isBothDefensive = false;
         if (currentPlayerSkill != null && currentEnemySkill != null)
         {
             var pType = currentPlayerSkill.skillData.skillType;
             var eType = currentEnemySkill.skillData.skillType;
-            bool pIsDef = (pType == SkillType.Defend || pType == SkillType.Dodge);
-            bool eIsDef = (eType == SkillType.Defend || eType == SkillType.Dodge);
-            if (pIsDef && eIsDef)
-            {
+            if ((pType == SkillType.Defend || pType == SkillType.Dodge) && (eType == SkillType.Defend || eType == SkillType.Dodge))
                 isBothDefensive = true;
-                Debug.Log("<color=orange>[Combat] 双方均选择了防守，本轮主技能体力消耗豁免！</color>");
-            }
         }
 
-        // 动态获取费用并扣除体力
-        if (currentPlayerSkill != null) 
+        if (currentPlayerSkill != null)
         {
             int cost = isAutoCast ? 0 : (isBothDefensive ? 0 : GetActualSkillCost(playerEntity, currentPlayerSkill, currentPlayerSubSkill));
             playerEntity.ConsumeStamina(cost);
-            if (currentPlayerSkill.skillData.skillType == SkillType.Attack)
-            {
-                playerEntity.hasUsedAttackSkillInThisBattle = true;
-            }
+            if (currentPlayerSkill.skillData.skillType == SkillType.Attack) playerEntity.hasUsedAttackSkillInThisBattle = true;
         }
-        if (currentPlayerSubSkill != null) 
+        if (currentPlayerSubSkill != null)
         {
             playerEntity.ConsumeStamina(GetActualSkillCost(playerEntity, currentPlayerSubSkill));
-            if (currentPlayerSubSkill.skillData.skillType == SkillType.Attack)
-            {
-                playerEntity.hasUsedAttackSkillInThisBattle = true;
-            }
+            if (currentPlayerSubSkill.skillData.skillType == SkillType.Attack) playerEntity.hasUsedAttackSkillInThisBattle = true;
         }
-
-        if (currentEnemySkill != null) 
+        if (currentEnemySkill != null)
         {
             int cost = isBothDefensive ? 0 : GetActualSkillCost(enemyEntity, currentEnemySkill, currentEnemySubSkill);
             enemyEntity.ConsumeStamina(cost);
-            if (currentEnemySkill.skillData.skillType == SkillType.Attack)
-            {
-                enemyEntity.hasUsedAttackSkillInThisBattle = true;
-            }
+            if (currentEnemySkill.skillData.skillType == SkillType.Attack) enemyEntity.hasUsedAttackSkillInThisBattle = true;
         }
-        if (currentEnemySubSkill != null) 
+        if (currentEnemySubSkill != null)
         {
             enemyEntity.ConsumeStamina(GetActualSkillCost(enemyEntity, currentEnemySubSkill));
-            if (currentEnemySubSkill.skillData.skillType == SkillType.Attack)
-            {
-                enemyEntity.hasUsedAttackSkillInThisBattle = true;
-            }
+            if (currentEnemySubSkill.skillData.skillType == SkillType.Attack) enemyEntity.hasUsedAttackSkillInThisBattle = true;
         }
-        // ==========================================
-        // 钉刺的动作惩罚检测
-        // ==========================================
+
         void ApplySpikesDamage(BattleEntity entity, SkillSlot skill)
         {
-            if (skill != null && entity.activeStatuses.ContainsKey(StatusType.Spikes))
+            if (skill != null && entity.activeStatuses.ContainsKey(StatusType.Spikes) &&
+                (skill.skillData.skillType == SkillType.Attack || skill.skillData.skillType == SkillType.Dodge))
             {
-                if (skill.skillData.skillType == SkillType.Attack || skill.skillData.skillType == SkillType.Dodge)
-                {
-                    bool hitLanded = entity.TakeDamage(5);
-                    if (hitLanded)
-                    {
-                        SpawnGeneralPopup(entity.isPlayer, "<color=#8B0000>扎伤 -5</color>");
-                        Debug.Log($"[场地魔法] {entity.roleData.roleName} 因为动作幅度过大，触发了钉刺，受到 5 点伤害！");
-                    }
-                }
+                if (entity.TakeDamage(5)) SpawnGeneralPopup(entity.isPlayer, "<color=#D93829>扎伤 -5</color>");
             }
         }
 
         ApplySpikesDamage(playerEntity, currentPlayerSkill);
         ApplySpikesDamage(enemyEntity, currentEnemySkill);
 
-        // 防御性拦截：如果有人按完技能直接被钉刺扎死了，立刻结束战斗
         if (playerEntity.currentBasicLife <= 0 || enemyEntity.currentBasicLife <= 0)
         {
             ChangeState(new BattleEndState(this));
             return;
         }
 
-        // ==========================================
         ChangeState(new ActionBroadcastState(this));
     }
 
+    public void ExecuteSecondaryActionPublic(BattleEntity user, BattleEntity target, SkillSlot slot)
+    {
+        ExecuteSecondaryAction(user, target, slot);
+    }
 
     private void ApplyNonAttackSkills(BattleEntity entity, SkillSlot slot)
     {
@@ -264,19 +621,18 @@ public class BattleManager : MonoBehaviour
             else
             {
                 int equipBonus = GetSkillTypeBonus(entity, SkillType.Defend);
-                entity.tempDamageReduction = slot.skillData.GetBasicDefend(slot.level) + entity.GetFinalEndurance() / 4 + equipBonus;  // 每4点耐力 +1 基础减伤
+                int endDiv = Mathf.Max(1, CombatMath.ActiveConfig.endurancePerDefendBonus);
+                entity.tempDamageReduction = slot.skillData.GetBasicDefend(slot.level) + entity.GetFinalEndurance() / endDiv + equipBonus;
                 entity.tempHitWidthModifier = slot.skillData.GetHitAmend(slot.level);
             }
         }
         else if (slot.skillData.skillType == SkillType.Dodge)
         {
-            // 如果有灵动状态，额外提供 6 点判定缩减！
             float agileBonus = entity.activeStatuses.ContainsKey(StatusType.Agile) ? 6f : 0f;
             float equipBonus = GetSkillTypeBonus(entity, SkillType.Dodge);
             entity.tempHitWidthModifier = slot.skillData.GetHitAmend(slot.level) - Mathf.FloorToInt(entity.GetFinalMentality() / 4f) * 3f - agileBonus - equipBonus;
         }
 
-        // 触发闪避/防御技能自带的特效 (比如启动免疫状态)
         if (slot.skillData.effects != null && slot.skillData.effects.Count > 0)
         {
             BattleEntity target = (entity == playerEntity) ? enemyEntity : playerEntity;
@@ -303,45 +659,31 @@ public class BattleManager : MonoBehaviour
             if (slot.sourceSlot != null)
             {
                 slot.sourceSlot.quantity--;
-                
-                // 当已装备的道具持有数量为 0 时，自动卸下该道具
-                if (slot.sourceSlot.quantity <= 0)
+                if (slot.sourceSlot.quantity <= 0 && GameManager.Instance != null && GameManager.Instance.playerProfile != null)
                 {
-                    if (GameManager.Instance != null && GameManager.Instance.playerProfile != null)
-                    {
-                        var profile = GameManager.Instance.playerProfile;
-                        int idx = profile.equippedItems.IndexOf(slot.sourceSlot);
-                        if (idx != -1)
-                        {
-                            profile.equippedItems[idx] = null;
-                            Debug.Log($"<color=orange>[自动卸下] 道具 {slot.skillData.skillName} 的数量已为0，已自动从装备栏卸下。</color>");
-                        }
-                    }
+                    var profile = GameManager.Instance.playerProfile;
+                    int idx = profile.equippedItems.IndexOf(slot.sourceSlot);
+                    if (idx != -1) profile.equippedItems[idx] = null;
                 }
             }
         }
 
         if (slot.skillData.castEffectPrefab != null)
         {
-            // applyToSelf 的技能特效显示在自己身上，否则显示在对方身上
             Transform effectTarget = IsSelfTargetSkill(slot.skillData) ? user.transform : target.transform;
             SpawnCastEffect(effectTarget, slot.skillData.castEffectPrefab, slot.skillData.castSoundEffect);
         }
 
-        if (slot.skillData.effects != null && slot.skillData.effects.Count > 0)
+        if (slot.skillData.effects != null)
         {
             foreach (var effect in slot.skillData.effects)
             {
                 if (effect == null) continue;
-
-                // 免疫拦截机制：如果是害人的特效，且目标处于后撤步的免疫状态，直接没收效果！
-                if (effect.IsHarmfulToTarget() && target.isImmuneToSubSkills)
+                if (effect.IsHarmfulToTarget() && target != null && target.isImmuneToSubSkills)
                 {
-                    SpawnGeneralPopup(target.isPlayer, "<color=#888888>免疫!</color>");
-                    Debug.Log($"[战术拦截] {target.roleData.roleName} 通过后撤步免疫了 {slot.skillData.skillName} 的负面效果！");
+                    SpawnGeneralPopup(target.isPlayer, "<color=#EAE6DC>化劲免疫!</color>");
                     continue;
                 }
-
                 currentExecutingSkill = slot;
                 effect.Execute(user, target, this, slot.level);
                 currentExecutingSkill = null;
@@ -351,111 +693,113 @@ public class BattleManager : MonoBehaviour
 
     public void SpawnDamagePopup(bool isPlayerTakingDamage, string textContent, int hitLevel)
     {
-        // hitLevel 0 = Miss，1 = 普通，>= 2 = 暴击
-        // Miss 和 普通伤害 共用 normalDamagePrefab，暴击单独用 critDamagePrefab
         GameObject prefabToSpawn = (hitLevel >= 2) ? critDamagePrefab : normalDamagePrefab;
-
         if (prefabToSpawn == null) return;
+        if (prefabToSpawn.GetComponent<DamagePopup>() == null)
+        {
+            Debug.LogWarning($"[BattleManager] {prefabToSpawn.name} 缺少 DamagePopup 组件，已跳过生成以防占位气泡残留。");
+            return;
+        }
 
         Transform targetAnchor = isPlayerTakingDamage ? playerDamageAnchor : enemyDamageAnchor;
         if (targetAnchor == null) return;
 
         GameObject popupObj = Instantiate(prefabToSpawn, targetAnchor);
-        float randomRadius = 50f;
-        Vector2 randomOffset = UnityEngine.Random.insideUnitCircle * randomRadius;
+        Vector2 randomOffset = UnityEngine.Random.insideUnitCircle * 50f;
         popupObj.transform.localPosition = new Vector3(randomOffset.x, randomOffset.y, 0);
-
-        DamagePopup popupScript = popupObj.GetComponent<DamagePopup>();
-        if (popupScript != null) popupScript.Setup(textContent);
+        DamagePopup popup = popupObj.GetComponent<DamagePopup>();
+        if (popup == null)
+        {
+            Destroy(popupObj);
+            return;
+        }
+        popup.Setup(textContent);
     }
 
-    /// <summary>
-    /// 恢复飘字：生命/体力恢复共用同一挂点，由挂点上的 VerticalLayoutGroup 自动排列
-    /// isHp 参数保留以备将来区分样式，当前不影响挂点选择
-    /// </summary>
     public void SpawnRecoverPopup(bool isPlayer, string textContent, bool isHp)
     {
         if (infoPopupPrefab == null) return;
-
+        if (infoPopupPrefab.GetComponent<DamagePopup>() == null)
+        {
+            Debug.LogWarning($"[BattleManager] infoPopupPrefab ({infoPopupPrefab.name}) 缺少 DamagePopup 组件，已跳过生成以防占位气泡残留。");
+            return;
+        }
         Transform targetAnchor = isPlayer ? playerRecoverAnchor : enemyRecoverAnchor;
         if (targetAnchor == null) return;
 
         GameObject popupObj = Instantiate(infoPopupPrefab, targetAnchor);
         popupObj.transform.localPosition = Vector3.zero;
-
-        DamagePopup popupScript = popupObj.GetComponent<DamagePopup>();
-        if (popupScript != null) popupScript.Setup(textContent);
+        DamagePopup popup = popupObj.GetComponent<DamagePopup>();
+        if (popup == null)
+        {
+            Destroy(popupObj);
+            return;
+        }
+        popup.Setup(textContent);
     }
 
-    /// <summary>
-    /// 通用信息飘字：固定挂点，用于状态提示、防具损坏、扎伤等非伤害数值信息
-    /// </summary>
     public void SpawnGeneralPopup(bool isPlayer, string textContent)
     {
         if (infoPopupPrefab == null) return;
-
+        if (infoPopupPrefab.GetComponent<DamagePopup>() == null)
+        {
+            Debug.LogWarning($"[BattleManager] infoPopupPrefab ({infoPopupPrefab.name}) 缺少 DamagePopup 组件，已跳过生成以防占位气泡残留。");
+            return;
+        }
         Transform targetAnchor = isPlayer ? playerGeneralAnchor : enemyGeneralAnchor;
         if (targetAnchor == null) return;
 
         GameObject popupObj = Instantiate(infoPopupPrefab, targetAnchor);
         popupObj.transform.localPosition = Vector3.zero;
-
-        DamagePopup popupScript = popupObj.GetComponent<DamagePopup>();
-        if (popupScript != null) popupScript.Setup(textContent);
+        DamagePopup popup = popupObj.GetComponent<DamagePopup>();
+        if (popup == null)
+        {
+            Destroy(popupObj);
+            return;
+        }
+        popup.Setup(textContent);
     }
 
-    // ==========================================
-    // 行动信息工具方法
-    // ==========================================
-
-    /// <summary>
-    /// 根据技能类型返回带颜色标签的技能名，用于行动信息文字
-    /// </summary>
     private string GetSkillNameColored(SkillData skill)
     {
         if (skill == null) return "???";
-        string colorHex = skill.skillType switch
-        {
-            SkillType.Attack  => "#FF4444",
-            SkillType.Defend  => "#4499FF",
-            SkillType.Dodge   => "#4499FF",
-            SkillType.Special => "#44CC44",
-            SkillType.Item    => "#CD853F",
-            _                 => "#FFFFFF"
-        };
+        string colorHex = GetSkillColorHex(skill);
         return $"<color={colorHex}>《{skill.skillName}》</color>";
     }
 
-    /// <summary>
-    /// 在指定挂点生成行动信息气泡（1s显示 + 0.5s淡出）
-    /// </summary>
     private void SpawnActionInfo(Transform anchor, string text)
     {
         if (actionInfoPrefab == null || anchor == null) return;
+        if (actionInfoPrefab.GetComponent<ActionInfoPopup>() == null)
+        {
+            Debug.LogWarning($"[BattleManager] actionInfoPrefab ({actionInfoPrefab.name}) 缺少 ActionInfoPopup 组件，已跳过生成以防占位气泡残留。");
+            return;
+        }
         GameObject obj = Instantiate(actionInfoPrefab, anchor);
         obj.transform.localPosition = Vector3.zero;
         ActionInfoPopup popup = obj.GetComponent<ActionInfoPopup>();
-        if (popup != null) popup.Setup(text);
+        if (popup == null)
+        {
+            Destroy(obj);
+            return;
+        }
+        popup.Setup(text);
     }
 
-    /// <summary>
-    /// 清理所有挂点下的残留飘字（战斗开始/结束时调用）
-    /// </summary>
     public void ClearAllPopups()
     {
         Transform[] allAnchors = new Transform[]
         {
-            playerGeneralAnchor,    enemyGeneralAnchor,
-            playerDamageAnchor,     enemyDamageAnchor,
-            playerRecoverAnchor,    enemyRecoverAnchor,
-            playerActionInfoAnchor, enemyActionInfoAnchor,
+            playerGeneralAnchor, enemyGeneralAnchor,
+            playerDamageAnchor, enemyDamageAnchor,
+            playerRecoverAnchor, enemyRecoverAnchor,
+            playerActionInfoAnchor, enemyActionInfoAnchor
         };
 
         foreach (var anchor in allAnchors)
         {
             if (anchor == null) continue;
-            foreach (Transform child in anchor)
-                GameObject.Destroy(child.gameObject);
+            foreach (Transform child in anchor) Destroy(child.gameObject);
         }
     }
 
@@ -466,14 +810,11 @@ public class BattleManager : MonoBehaviour
         {
             int levelInt = (int)hitLevel.Value;
             if (levelInt >= 0 && levelInt < leveledHitEffectPrefabs.Length && leveledHitEffectPrefabs[levelInt] != null)
-            {
                 effectPrefab = leveledHitEffectPrefabs[levelInt];
-            }
         }
 
         if (effectPrefab == null || characterRoot == null) return;
-        Transform spawnPoint = characterRoot.Find("Effect Point");
-        if (spawnPoint == null) spawnPoint = characterRoot;
+        Transform spawnPoint = characterRoot.Find("Effect Point") ?? characterRoot;
         GameObject effect = Instantiate(effectPrefab, spawnPoint);
         effect.transform.localPosition = Vector3.zero;
         Destroy(effect, hitEffectLifeTime);
@@ -482,19 +823,13 @@ public class BattleManager : MonoBehaviour
     public void SpawnCastEffect(Transform characterRoot, GameObject effectPrefab, AudioClip soundEffect = null)
     {
         if (effectPrefab == null || characterRoot == null) return;
-        Transform spawnPoint = characterRoot.Find("Effect Point");
-        if (spawnPoint == null) spawnPoint = characterRoot;
+        Transform spawnPoint = characterRoot.Find("Effect Point") ?? characterRoot;
         GameObject effect = Instantiate(effectPrefab, spawnPoint);
         effect.transform.localPosition = Vector3.zero;
 
-        // 播放技能音效（走 AudioManager 统一管理音量）
-        if (soundEffect != null && AudioManager.Instance != null)
-        {
-            AudioManager.Instance.PlaySFX(soundEffect);
-        }
+        if (soundEffect != null && AudioManager.Instance != null) AudioManager.Instance.PlaySFX(soundEffect);
 
-        // 根据 Animator 序列帧动画的实际时长来决定销毁时机，避免播放完后残留在最后一帧
-        float destroyDelay = 2f; // 兜底默认值
+        float destroyDelay = 2f;
         Animator anim = effect.GetComponentInChildren<Animator>();
         if (anim != null && anim.runtimeAnimatorController != null)
         {
@@ -502,26 +837,19 @@ public class BattleManager : MonoBehaviour
             if (clips != null && clips.Length > 0)
             {
                 float maxLength = 0f;
-                foreach (var clip in clips)
-                {
-                    if (clip.length > maxLength) maxLength = clip.length;
-                }
+                foreach (var clip in clips) if (clip.length > maxLength) maxLength = clip.length;
                 destroyDelay = maxLength + 0.05f;
             }
         }
         Destroy(effect, destroyDelay);
     }
 
-    // ==========================================
-    // 获取技能最终的真实体力消耗 (支持向前预测与新状态)
-    // ==========================================
     public int GetActualSkillCost(BattleEntity entity, SkillSlot slot, SkillSlot pairedSubSkill = null)
     {
-        if (slot == null || slot.skillData == null) return 0;
+        if (entity == null || slot == null || slot.skillData == null) return 0;
         if (slot.skillData.skillName == "力竭" || slot.skillData.skillName == "空过" || slot.skillData.skillName == "力竭/空过")
-        {
             return 0;
-        }
+
         int cost = slot.skillData.GetStaminaCost(slot.level);
 
         bool hasAgile = entity.activeStatuses.ContainsKey(StatusType.Agile);
@@ -529,7 +857,6 @@ public class BattleManager : MonoBehaviour
         bool hasOverdrawn = entity.activeStatuses.ContainsKey(StatusType.Overdrawn);
         bool hasUltInstinct = entity.activeStatuses.ContainsKey(StatusType.UltInstinct);
 
-        // 前瞻预测（看这回合是不是要立刻上状态）
         if (pairedSubSkill != null && pairedSubSkill.skillData != null && pairedSubSkill.skillData.effects != null)
         {
             foreach (var effect in pairedSubSkill.skillData.effects)
@@ -544,87 +871,49 @@ public class BattleManager : MonoBehaviour
             }
         }
 
-        // 透支状态绝对优先：招式不消耗体力
         if (hasOverdrawn) return 0;
-
-        // 亢奋状态发威：所有招式体力消耗 + 1
         if (hasExcited) cost += 1;
+        if (slot.skillData.skillType == SkillType.Dodge && hasAgile) cost = Mathf.Max(0, cost - 1);
+        if (slot.skillData.skillType == SkillType.Attack && hasUltInstinct) cost = Mathf.Max(0, cost - 1);
 
-        // 灵动状态发威：如果是闪避技能，体力消耗 -1
-        if (slot.skillData.skillType == SkillType.Dodge && hasAgile)
-        {
-            cost = Mathf.Max(0, cost - 1);
-        }
-
-        // 极意状态发威：如果是攻击技能，体力消耗 -1
-        if (slot.skillData.skillType == SkillType.Attack && hasUltInstinct)
-        {
-            cost = Mathf.Max(0, cost - 1);
-        }
-
-        // 麻痹状态：如果是攻击或闪避招式，体力消耗 +4
         if (entity.activeStatuses.ContainsKey(StatusType.Paralyzed) &&
             (slot.skillData.skillType == SkillType.Attack || slot.skillData.skillType == SkillType.Dodge))
-        {
             cost += 4;
-        }
 
-        // 装备效果：特殊招式减耗
-        if (slot.skillData.skillType == SkillType.Special && entity.HasEquipEffect<GlobalBattleRules.ReduceSpecialSkillCostEquipEffect>(out var reduceCostEff))
-        {
+        if (slot.skillData.skillType == SkillType.Special &&
+            entity.HasEquipEffect<ReduceSpecialSkillCostEquipEffect>(out var reduceCostEff))
             cost = Mathf.Max(0, cost - reduceCostEff.costReduction);
-        }
 
-        // 装备效果：每场战斗第一个使用的攻击招式体力消耗 - 2
-        if (slot.skillData.skillType == SkillType.Attack && !entity.hasUsedAttackSkillInThisBattle && entity.HasEquipEffect<GlobalBattleRules.FirstAttackSkillCostReductionEquipEffect>(out var firstAttackEff))
-        {
+        if (slot.skillData.skillType == SkillType.Attack && !entity.hasUsedAttackSkillInThisBattle &&
+            entity.HasEquipEffect<FirstAttackSkillCostReductionEquipEffect>(out var firstAttackEff))
             cost = Mathf.Max(0, cost - firstAttackEff.costReduction);
-        }
 
-        // 负重效果：仅对攻击/闪避招式生效，防御招式不受负重影响（仅玩家）
         var skillType = slot.skillData.skillType;
-        bool isMainSkillType = (skillType == SkillType.Attack || skillType == SkillType.Dodge);
-        if (isMainSkillType && entity.isPlayer)
+        if ((skillType == SkillType.Attack || skillType == SkillType.Dodge) && entity.isPlayer)
         {
-            var loadState = entity.GetEffectiveLoadState();
-            switch (loadState)
-            {
-                case GlobalBattleRules.LoadWeightState.Light:   cost = Mathf.Max(0, cost - 1); break;
-                case GlobalBattleRules.LoadWeightState.Heavy:   cost += 1; break;
-                case GlobalBattleRules.LoadWeightState.Extreme: cost += 2; break;
-                // Medium: 无修正
-            }
+            cost = Mathf.Max(0, cost + CombatMath.ActiveConfig.GetLoadStaminaCostMod(entity.GetEffectiveLoadState()));
         }
 
-        // 压迫感状态：如果对方拥有压迫感，我方所有招式消耗体力 +1
         BattleEntity opponent = (entity == playerEntity) ? enemyEntity : playerEntity;
         if (opponent != null && opponent.activeStatuses.ContainsKey(StatusType.Oppression))
-        {
             cost += 1;
-        }
 
-        return cost;
+        return Mathf.Max(0, cost);
     }
 
     private SkillSlot SelectSkillByWeight(List<KeyValuePair<SkillSlot, int>> weightedSkills)
     {
         if (weightedSkills == null || weightedSkills.Count == 0) return null;
-
         int totalWeight = 0;
         foreach (var kvp in weightedSkills) totalWeight += kvp.Value;
-
         if (totalWeight <= 0) return null;
 
-        int randomPoint = Random.Range(0, totalWeight);
+        int randomPoint = UnityEngine.Random.Range(0, totalWeight);
         int currentSum = 0;
-
         foreach (var kvp in weightedSkills)
         {
             currentSum += kvp.Value;
-            if (randomPoint < currentSum)
-            {
-                return kvp.Key;
-            }
+            if (randomPoint < currentSum) return kvp.Key;
         }
         return weightedSkills[weightedSkills.Count - 1].Key;
     }
@@ -633,7 +922,7 @@ public class BattleManager : MonoBehaviour
     {
         if (broadcastUIRoot != null) broadcastUIRoot.SetActive(true);
         if (broadcastText != null) broadcastText.text = msg;
-        Debug.Log($"<color=#FFD700>[广播] {msg}</color>");
+        Debug.Log($"<color=#F2C14E>[广播] {msg}</color>");
     }
 
     public void HideBroadcast()
@@ -641,14 +930,11 @@ public class BattleManager : MonoBehaviour
         if (broadcastUIRoot != null) broadcastUIRoot.SetActive(false);
     }
 
-    // 【判断这个副技能是给自己上的 Buff，还是给别人上的 Debuff/炸弹】
     private bool IsSelfTargetSkill(SkillData skill)
     {
-        if (skill == null || skill.effects == null || skill.effects.Count == 0) return true; // 没效果默认安全
+        if (skill == null || skill.effects == null || skill.effects.Count == 0) return true;
         foreach (var effect in skill.effects)
-        {
-            if (effect != null && effect.IsHarmfulToTarget()) return false; // 只要有一个害人的效果，就是敌对技能
-        }
+            if (effect != null && effect.IsHarmfulToTarget()) return false;
         return true;
     }
 
@@ -657,116 +943,65 @@ public class BattleManager : MonoBehaviour
         bool pSubIsSelf = currentPlayerSubSkill != null && IsSelfTargetSkill(currentPlayerSubSkill.skillData);
         bool eSubIsSelf = currentEnemySubSkill != null && IsSelfTargetSkill(currentEnemySubSkill.skillData);
 
-        // 阶段 A：双方自身目的恢复道具（同时显示）
         bool pHasSelfSub = currentPlayerSubSkill != null && pSubIsSelf;
         bool eHasSelfSub = currentEnemySubSkill != null && eSubIsSelf;
         if (pHasSelfSub || eHasSelfSub)
         {
             if (pHasSelfSub) SpawnActionInfo(playerActionInfoAnchor, $"使用{GetSkillNameColored(currentPlayerSubSkill.skillData)}");
-            if (eHasSelfSub) SpawnActionInfo(enemyActionInfoAnchor,  $"使用{GetSkillNameColored(currentEnemySubSkill.skillData)}");
-            yield return new WaitForSeconds(1f);
+            if (eHasSelfSub) SpawnActionInfo(enemyActionInfoAnchor, $"使用{GetSkillNameColored(currentEnemySubSkill.skillData)}");
+            yield return new WaitForSeconds(0.8f);
             if (pHasSelfSub) ExecuteSecondaryAction(playerEntity, enemyEntity, currentPlayerSubSkill);
             if (eHasSelfSub) ExecuteSecondaryAction(enemyEntity, playerEntity, currentEnemySubSkill);
-            yield return new WaitForSeconds(0.5f);
-
-            if (playerEntity.currentBasicLife <= 0 || enemyEntity.currentBasicLife <= 0)
-            {
-                ChangeState(new BattleEndState(this));
-                yield break;
-            }
+            yield return new WaitForSeconds(0.4f);
+            if (playerEntity.currentBasicLife <= 0 || enemyEntity.currentBasicLife <= 0) { ChangeState(new BattleEndState(this)); yield break; }
         }
 
-        // 阶段 B：双方防守/闪避主技能（同时显示）
         bool pDefends = currentPlayerSkill != null && currentPlayerSkill.skillData != null &&
-                        (currentPlayerSkill.skillData.skillType == SkillType.Defend ||
-                         currentPlayerSkill.skillData.skillType == SkillType.Dodge);
+                        (currentPlayerSkill.skillData.skillType == SkillType.Defend || currentPlayerSkill.skillData.skillType == SkillType.Dodge);
         bool eDefends = currentEnemySkill != null && currentEnemySkill.skillData != null &&
-                        (currentEnemySkill.skillData.skillType == SkillType.Defend ||
-                         currentEnemySkill.skillData.skillType == SkillType.Dodge);
+                        (currentEnemySkill.skillData.skillType == SkillType.Defend || currentEnemySkill.skillData.skillType == SkillType.Dodge);
         if (pDefends || eDefends)
         {
-            if (pDefends)
-            {
-                if (currentPlayerSkill.skillData.skillName == "力竭" || currentPlayerSkill.skillData.skillName == "空过" || currentPlayerSkill.skillData.skillName == "力竭/空过")
-                {
-                    SpawnActionInfo(playerActionInfoAnchor, "<color=red>力竭，无法动弹</color>");
-                }
-                else
-                {
-                    SpawnActionInfo(playerActionInfoAnchor, $"使用{GetSkillNameColored(currentPlayerSkill.skillData)}");
-                }
-            }
-            if (eDefends)
-            {
-                if (currentEnemySkill.skillData.skillName == "力竭" || currentEnemySkill.skillData.skillName == "空过" || currentEnemySkill.skillData.skillName == "力竭/空过")
-                {
-                    SpawnActionInfo(enemyActionInfoAnchor, "<color=red>力竭，无法动弹</color>");
-                }
-                else
-                {
-                    SpawnActionInfo(enemyActionInfoAnchor, $"使用{GetSkillNameColored(currentEnemySkill.skillData)}");
-                }
-            }
-            yield return new WaitForSeconds(1f);
+            if (pDefends) SpawnActionInfo(playerActionInfoAnchor, $"使用{GetSkillNameColored(currentPlayerSkill.skillData)}");
+            if (eDefends) SpawnActionInfo(enemyActionInfoAnchor, $"使用{GetSkillNameColored(currentEnemySkill.skillData)}");
+            yield return new WaitForSeconds(0.8f);
             if (pDefends) ApplyNonAttackSkills(playerEntity, currentPlayerSkill);
-            if (eDefends) ApplyNonAttackSkills(enemyEntity,  currentEnemySkill);
-            yield return new WaitForSeconds(0.5f);
-
-            if (playerEntity.currentBasicLife <= 0 || enemyEntity.currentBasicLife <= 0)
-            {
-                ChangeState(new BattleEndState(this));
-                yield break;
-            }
+            if (eDefends) ApplyNonAttackSkills(enemyEntity, currentEnemySkill);
+            yield return new WaitForSeconds(0.4f);
+            if (playerEntity.currentBasicLife <= 0 || enemyEntity.currentBasicLife <= 0) { ChangeState(new BattleEndState(this)); yield break; }
         }
 
-        // 阶段 C：双方有害副技能（同时显示）
         bool pHasHarmSub = currentPlayerSubSkill != null && !pSubIsSelf;
         bool eHasHarmSub = currentEnemySubSkill != null && !eSubIsSelf;
         if (pHasHarmSub || eHasHarmSub)
         {
             if (pHasHarmSub) SpawnActionInfo(playerActionInfoAnchor, $"使用{GetSkillNameColored(currentPlayerSubSkill.skillData)}");
-            if (eHasHarmSub) SpawnActionInfo(enemyActionInfoAnchor,  $"使用{GetSkillNameColored(currentEnemySubSkill.skillData)}");
-            yield return new WaitForSeconds(1f);
+            if (eHasHarmSub) SpawnActionInfo(enemyActionInfoAnchor, $"使用{GetSkillNameColored(currentEnemySubSkill.skillData)}");
+            yield return new WaitForSeconds(0.8f);
             if (pHasHarmSub) ExecuteSecondaryAction(playerEntity, enemyEntity, currentPlayerSubSkill);
             if (eHasHarmSub) ExecuteSecondaryAction(enemyEntity, playerEntity, currentEnemySubSkill);
-            yield return new WaitForSeconds(0.5f);
-
-            if (playerEntity.currentBasicLife <= 0 || enemyEntity.currentBasicLife <= 0)
-            {
-                ChangeState(new BattleEndState(this));
-                yield break;
-            }
+            yield return new WaitForSeconds(0.4f);
+            if (playerEntity.currentBasicLife <= 0 || enemyEntity.currentBasicLife <= 0) { ChangeState(new BattleEndState(this)); yield break; }
         }
 
         isPlayerAttackResolved = false;
         isEnemyAttackResolved = false;
 
-        // 阶段 D：双方攻击主技能信息展示（同时显示）
         bool pAttacks = currentPlayerSkill != null && currentPlayerSkill.skillData != null && currentPlayerSkill.skillData.skillType == SkillType.Attack;
         bool eAttacks = currentEnemySkill != null && currentEnemySkill.skillData != null && currentEnemySkill.skillData.skillType == SkillType.Attack;
 
         bool pIsChargingTurn1 = false;
         if (pAttacks) TryProcessChargeAttack(playerEntity, currentPlayerSkill, true, out pIsChargingTurn1);
-
         bool eIsChargingTurn1 = false;
         if (eAttacks) TryProcessChargeAttack(enemyEntity, currentEnemySkill, true, out eIsChargingTurn1);
 
         if (pAttacks || eAttacks)
         {
-            if (pAttacks) 
-            {
-                if (pIsChargingTurn1) SpawnActionInfo(playerActionInfoAnchor, "<color=#FF8C00>正在蓄力...</color>");
-                else SpawnActionInfo(playerActionInfoAnchor, $"发动{GetSkillNameColored(currentPlayerSkill.skillData)}");
-            }
-            if (eAttacks) 
-            {
-                if (eIsChargingTurn1) SpawnActionInfo(enemyActionInfoAnchor, "<color=#FF8C00>正在蓄力...</color>");
-                else SpawnActionInfo(enemyActionInfoAnchor,  $"发动{GetSkillNameColored(currentEnemySkill.skillData)}");
-            }
-            yield return new WaitForSeconds(1.5f);
+            if (pAttacks) SpawnActionInfo(playerActionInfoAnchor, pIsChargingTurn1 ? "<color=#E88B2E>正在蓄力...</color>" : $"发动{GetSkillNameColored(currentPlayerSkill.skillData)}");
+            if (eAttacks) SpawnActionInfo(enemyActionInfoAnchor, eIsChargingTurn1 ? "<color=#E88B2E>正在蓄力...</color>" : $"发动{GetSkillNameColored(currentEnemySkill.skillData)}");
+            yield return new WaitForSeconds(1.0f);
         }
 
-        // 阶段 E：攻击判定阶段（由 ProceedNextAttack 驱动）
         ProceedNextAttack();
     }
 
@@ -783,7 +1018,6 @@ public class BattleManager : MonoBehaviour
             isPlayerAttackResolved = true;
             if (TryProcessChargeAttack(playerEntity, currentPlayerSkill, false, out bool isChargingNow) && isChargingNow)
             {
-                // 第一回合蓄力，直接跳过攻击判定阶段
                 ProceedNextAttack();
                 return;
             }
@@ -796,7 +1030,6 @@ public class BattleManager : MonoBehaviour
             isEnemyAttackResolved = true;
             if (TryProcessChargeAttack(enemyEntity, currentEnemySkill, false, out bool isChargingNow) && isChargingNow)
             {
-                // 第一回合蓄力，直接跳过攻击判定阶段
                 ProceedNextAttack();
                 return;
             }
@@ -815,11 +1048,7 @@ public class BattleManager : MonoBehaviour
         ChargeAttackEffect chargeEffect = null;
         foreach (var effect in skill.skillData.effects)
         {
-            if (effect is ChargeAttackEffect ce)
-            {
-                chargeEffect = ce;
-                break;
-            }
+            if (effect is ChargeAttackEffect ce) { chargeEffect = ce; break; }
         }
 
         if (chargeEffect != null)
@@ -829,26 +1058,17 @@ public class BattleManager : MonoBehaviour
                 isChargingNow = true;
                 if (!isCheckOnly)
                 {
-                    // 第一回合：进入蓄力状态（由于回合结束会立刻扣除1回合，因此给2回合寿命，确保下回合还在）
                     entity.AddStatus(StatusType.Charging, 2);
                     entity.lockedNextTurnSkill = skill;
-                    
-                    // 应用防御向宽度修正
-                    int idx = Mathf.Clamp(skill.level - 1, 0, chargeEffect.defenseWidthModifiers.Length - 1);
+                    int idx = Mathf.Clamp(skill.level - 1, 0, Mathf.Max(0, chargeEffect.defenseWidthModifiers.Length - 1));
                     float modifier = chargeEffect.defenseWidthModifiers.Length > 0 ? chargeEffect.defenseWidthModifiers[idx] : 0;
                     entity.tempHitWidthModifier += modifier;
-                    
-                    Debug.Log($"[{entity.roleData.roleName}] 开始蓄力！临时防御修正：{modifier}");
                 }
                 return true;
             }
             else
             {
-                // 第二回合：执行真正的攻击，并在结算前清除蓄力状态
-                if (!isCheckOnly)
-                {
-                    entity.RemoveStatus(StatusType.Charging, true);
-                }
+                if (!isCheckOnly) entity.RemoveStatus(StatusType.Charging, true);
                 return true;
             }
         }
@@ -863,39 +1083,47 @@ public class BattleManager : MonoBehaviour
             ChangeState(new BattleEndState(this));
             return;
         }
-        Debug.Log("[Combat] 双方回合结束。");
         playerEntity.RecoverStamina();
         enemyEntity.RecoverStamina();
 
-        // 再次检查是否有角色因为每回合开始/结束结算的负面状态（如中毒、诅咒等）死亡
         if (playerEntity.currentBasicLife <= 0 || enemyEntity.currentBasicLife <= 0)
         {
             ChangeState(new BattleEndState(this));
             return;
         }
-
         ChangeState(new PreparationState(this));
     }
 
-    public void SetupNewBattle(RoleData playerData, RoleData enemyData)
+    /// <summary>
+    /// 修复基线隐患 #1：此处只传递数据、问心标记、关序与雾带开关并切入 BattleInitState，
+    /// 彻底杜绝与 BattleInitState.Enter() 双重 Initialize / BindEntity 的 Bug！
+    /// </summary>
+    public void SetupNewBattle(RoleData playerData, RoleData enemyData, bool inquiryWeakened = false, int stageOrder = 1, bool enableStageMist = true)
     {
-        playerEntity.Initialize(playerData, true);
-        enemyEntity.Initialize(enemyData, false);
-        playerInfoUI.BindEntity(playerEntity);
-        enemyInfoUI.BindEntity(enemyEntity);
+        pendingPlayerRoleData = playerData;
+        pendingEnemyRoleData = enemyData;
+        isPendingInquiryWeakened = inquiryWeakened;
+        pendingStageOrder = Mathf.Clamp(stageOrder, 1, 4);
+        pendingEnableStageMist = enableStageMist;
+
         CheckFirstTimeBattleTutorial();
         ChangeState(new BattleInitState(this));
     }
 
+    public void ApplyStageMistVisibility(bool enableMist)
+    {
+        if (stageMistOverlayRoot != null)
+        {
+            stageMistOverlayRoot.SetActive(enableMist);
+        }
+    }
+
     public int TriggerEquipEffects(BattleEntity entity, EquipTriggerTiming timing, SectionLevel? hitLevel)
     {
+        if (entity == null) return 0;
         int totalMod = 0;
-        List<EquipmentData> equips = entity.GetAllActiveEquips();
-        
-        foreach (var eq in equips)
-        {
+        foreach (var eq in entity.GetAllActiveEquips())
             totalMod += RunEquipEffect(entity, eq, timing, hitLevel);
-        }
         return totalMod;
     }
 
@@ -903,101 +1131,68 @@ public class BattleManager : MonoBehaviour
     {
         if (equip == null || equip.equipEffects == null) return 0;
         int mod = 0;
-        
         BattleEntity opponent = (wearer == playerEntity) ? enemyEntity : playerEntity;
-
         foreach (var effect in equip.equipEffects)
         {
-            if (effect.triggerTiming == timing)
-            {
+            if (effect != null && effect.triggerTiming == timing)
                 mod += effect.Execute(wearer, opponent, hitLevel, this);
-            }
         }
         return mod;
     }
 
     public int GetSkillTypeBonus(BattleEntity entity, SkillType type)
     {
-        if (!entity.isPlayer || GameManager.Instance == null) return 0;
-        PlayerProfile profile = GameManager.Instance.playerProfile;
-
+        if (entity == null) return 0;
         int totalBonus = 0;
-        System.Action<EquipmentData> checkEquip = (equip) =>
+        foreach (var equip in entity.GetAllActiveEquips())
         {
-            if (equip == null || equip.equipEffects == null) return;
+            if (equip == null || equip.equipEffects == null) continue;
             foreach (var effect in equip.equipEffects)
             {
-                if (effect is GlobalBattleRules.SkillTypeModifierEquipEffect mod && mod.targetSkillType == type)
+                if (effect is SkillTypeModifierEquipEffect mod && mod.targetSkillType == type)
                     totalBonus += mod.bonusValue;
             }
-        };
-
-        checkEquip(profile.equippedWeapon);
-        if (entity.currentExtraLife > 0)
-        {
-            checkEquip(profile.equippedArmor);
         }
-        if (profile.equippedAccessories != null)
-        {
-            foreach (var acc in profile.equippedAccessories) checkEquip(acc);
-        }
-
         return totalBonus;
     }
 
     private void CloseTutorialPanel()
     {
-        if (battleTutorialPanel != null)
-        {
-            battleTutorialPanel.SetActive(false);
-        }
+        if (battleTutorialPanel != null) battleTutorialPanel.SetActive(false);
         PlayerPrefs.SetInt("FirstTimeBattleTutorialShown", 1);
         PlayerPrefs.Save();
     }
 
     private void OpenTutorialPanel()
     {
-        if (battleTutorialPanel != null)
-        {
-            battleTutorialPanel.SetActive(true);
-        }
+        if (battleTutorialPanel != null) battleTutorialPanel.SetActive(true);
     }
 
     private void CheckFirstTimeBattleTutorial()
     {
-        if (PlayerPrefs.GetInt("FirstTimeBattleTutorialShown", 0) == 0)
-        {
-            OpenTutorialPanel();
-        }
-        else
-        {
-            if (battleTutorialPanel != null)
-            {
-                battleTutorialPanel.SetActive(false);
-            }
-        }
+        if (PlayerPrefs.GetInt("FirstTimeBattleTutorialShown", 0) == 0) OpenTutorialPanel();
+        else if (battleTutorialPanel != null) battleTutorialPanel.SetActive(false);
     }
 
     // ==========================================
-    // 超感应 (Hyper-Sense) 功能实现
+    // 剑心洞察 (Hyper-Sense 2.0) + 旧 UI 兼容
     // ==========================================
 
     private void FindHyperSenseUIElements()
     {
+        // m-03: V2 融合模式下由 FlatActionBarUI 唯一托管 HyperSenseBtn 监听，避免与本类互相 RemoveAllListeners 冲突
+        if (useFusionModeV2 && flatActionBarUI != null) return;
+
         Canvas canvas = FindObjectOfType<Canvas>();
         if (canvas != null)
         {
             Transform[] allTransforms = canvas.GetComponentsInChildren<Transform>(true);
             foreach (var t in allTransforms)
             {
-                if (hyperSenseBtn == null && t.name == "HyperSenseBtn")
-                    hyperSenseBtn = t.GetComponent<UnityEngine.UI.Button>();
-                else if (hyperSenseCountText == null && t.name == "HyperSenseCountText")
-                    hyperSenseCountText = t.GetComponent<UnityEngine.UI.Text>();
-                else if (hyperSenseTipNode == null && t.name == "HyperSenseTipNode")
-                    hyperSenseTipNode = t.gameObject;
-                else if (hyperSenseTipText == null && t.name == "HyperSenseTipText")
-                    hyperSenseTipText = t.GetComponent<UnityEngine.UI.Text>();
+                if (hyperSenseBtn == null && t.name == "HyperSenseBtn") hyperSenseBtn = t.GetComponent<UnityEngine.UI.Button>();
+                else if (hyperSenseCountText == null && t.name == "HyperSenseCountText") hyperSenseCountText = t.GetComponent<UnityEngine.UI.Text>();
+                else if (hyperSenseTipNode == null && t.name == "HyperSenseTipNode") hyperSenseTipNode = t.gameObject;
+                else if (hyperSenseTipText == null && t.name == "HyperSenseTipText") hyperSenseTipText = t.GetComponent<UnityEngine.UI.Text>();
             }
         }
 
@@ -1012,12 +1207,7 @@ public class BattleManager : MonoBehaviour
     {
         int maxCount = playerEntity != null ? playerEntity.GetFinalHyperSenseLimit() : 2;
         currentHyperSenseCount = maxCount;
-        
-        if (hyperSenseTipNode != null)
-        {
-            hyperSenseTipNode.SetActive(false);
-        }
-        
+        if (hyperSenseTipNode != null) hyperSenseTipNode.SetActive(false);
         UpdateHyperSenseUI();
     }
 
@@ -1031,16 +1221,10 @@ public class BattleManager : MonoBehaviour
     public void UpdateHyperSenseUI()
     {
         int maxCount = playerEntity != null ? playerEntity.GetFinalHyperSenseLimit() : 2;
-
-        if (hyperSenseCountText != null)
-        {
-            hyperSenseCountText.text = $"{currentHyperSenseCount}/{maxCount}";
-        }
-
+        if (hyperSenseCountText != null) hyperSenseCountText.text = $"{currentHyperSenseCount}/{maxCount}";
         if (hyperSenseBtn != null)
-        {
-            hyperSenseBtn.interactable = (currentHyperSenseCount > 0);
-        }
+            hyperSenseBtn.interactable = currentHyperSenseCount > 0 && (playerEntity == null || !playerEntity.isHyperSenseActiveThisTurn);
+        if (flatActionBarUI != null) flatActionBarUI.RefreshUtilityButtons();
     }
 
     public void DecideEnemyAction()
@@ -1048,205 +1232,163 @@ public class BattleManager : MonoBehaviour
         currentEnemySkill = null;
         currentEnemySubSkill = null;
 
-        // 检查敌人是否有跨回合锁定技能（如蓄力斩第二回合强制释放）
         if (enemyEntity.lockedNextTurnSkill != null)
         {
             currentEnemySkill = enemyEntity.lockedNextTurnSkill;
             enemyEntity.lockedNextTurnSkill = null;
-            string enemyName = enemyEntity.roleData?.roleName ?? "未知";
-            string skillName = currentEnemySkill.skillData?.skillName ?? "未知";
-            Debug.Log($"<color=orange>[AI 锁定] {enemyName} 强制释放锁定技能：{skillName}</color>");
         }
         else if (enemyEntity.runtimeSkills != null && enemyEntity.runtimeSkills.Count > 0)
         {
-            float hpPercentage = (float)enemyEntity.currentBasicLife / enemyEntity.GetFinalMaxLife();
-
-            // 1. 扁平化阶段判定 (0: 100-75%, 1: 75-50%, 2: 50-25%, 3: 25-0%)
-            int phaseIndex = 0;
-            if (hpPercentage <= 0.25f) phaseIndex = 3;
-            else if (hpPercentage <= 0.50f) phaseIndex = 2;
-            else if (hpPercentage <= 0.75f) phaseIndex = 1;
-
-            Debug.Log($"<color=#FFD700>[AI 决策] 血量 {hpPercentage:P0}，进入第 {phaseIndex + 1} 阶段</color>");
+            float hpPercentage = (float)enemyEntity.currentBasicLife / Mathf.Max(1, enemyEntity.GetFinalMaxLife());
+            int phaseIndex = hpPercentage <= 0.25f ? 3 : (hpPercentage <= 0.50f ? 2 : (hpPercentage <= 0.75f ? 1 : 0));
 
             var validMainSkills = new List<KeyValuePair<SkillSlot, int>>();
             var validSubSkills = new List<KeyValuePair<SkillSlot, int>>();
 
-            // 2. 直接根据阶段索引读取权重
             foreach (var slot in enemyEntity.runtimeSkills)
             {
                 if (slot == null || slot.skillData == null) continue;
-
-                // 检查体力是否足够
                 if (GetActualSkillCost(enemyEntity, slot) > enemyEntity.currentStamina) continue;
 
-
-
-                // 猛攻判定：只能使用攻击招式，防御、闪避、特殊、道具等无法使用
-                if (enemyEntity.activeStatuses.ContainsKey(StatusType.Onslaught) &&
-                    slot.skillData.skillType != SkillType.Attack)
-                {
+                // 问心禁修壳（如 BS-02A）
+                if (enemyEntity.isInquiryWeakened && enemyEntity.roleData != null && enemyEntity.roleData.inquiryDisablesRepair &&
+                    slot.skillData.effects != null && slot.skillData.effects.Exists(e => e is ArmorRepairEffect))
                     continue;
-                }
 
-                // 从刚才缓存的字典里，直接拿对应阶段的真实权重
+                if (enemyEntity.activeStatuses.ContainsKey(StatusType.Onslaught) && slot.skillData.skillType != SkillType.Attack)
+                    continue;
+
                 int weight = 0;
-                if (enemyEntity.runtimeSkillWeights != null && enemyEntity.runtimeSkillWeights.TryGetValue(slot, out int[] weights))
+                if (enemyEntity.runtimeSkillWeights != null && enemyEntity.runtimeSkillWeights.TryGetValue(slot, out int[] weights) &&
+                    weights != null && weights.Length > phaseIndex)
                 {
-                    if (weights != null && weights.Length > phaseIndex)
-                    {
-                        weight = weights[phaseIndex];
-                    }
+                    weight = weights[phaseIndex];
                 }
 
-                // 连续使用惩罚：每连续使用一次，下回合权重减半
                 int consecutiveUses = 0;
-                if (enemyEntity.skillConsecutiveUses != null)
-                {
-                    enemyEntity.skillConsecutiveUses.TryGetValue(slot, out consecutiveUses);
-                }
+                if (enemyEntity.skillConsecutiveUses != null) enemyEntity.skillConsecutiveUses.TryGetValue(slot, out consecutiveUses);
                 if (consecutiveUses > 0 && weight > 0)
                 {
-                    int originalWeight = weight;
-                    for (int u = 0; u < consecutiveUses; u++)
-                    {
-                        weight /= 2;
-                    }
-                    if (weight < 1)
-                    {
-                        weight = 1; // 兜底最小权重为1，防止权重为0导致唯一可选技能无法释放
-                    }
-                    Debug.Log($"<color=orange>[AI 权重减损] 招式《{slot.skillData.skillName}》已连续使用 {consecutiveUses} 次，权重由 {originalWeight} 调整为 {weight}</color>");
+                    for (int u = 0; u < consecutiveUses; u++) weight /= 2;
+                    if (weight < 1) weight = 1;
                 }
 
-                // 只要权重 > 0 就放入候选池
                 if (weight > 0)
                 {
-                    if (slot.skillData.skillType == SkillType.Attack || slot.skillData.skillType == SkillType.Defend || slot.skillData.skillType == SkillType.Dodge)
+                    NPCActionConfig actionCfg = null;
+                    if (enemyEntity.runtimeNpcActionMap != null)
+                        enemyEntity.runtimeNpcActionMap.TryGetValue(slot, out actionCfg);
+
+                    // B-03: V2 模式下，若 runtimeNpcActionMap 显式标注主意图为 Charge / RepairArmor / Buff / Debuff，允许 Special 招式进入 validMainSkills 参与主意图抽取
+                    bool explicitV2MainIntent = useFusionModeV2 && actionCfg != null &&
+                        (actionCfg.intentType == EnemyIntentType.Charge ||
+                         actionCfg.intentType == EnemyIntentType.RepairArmor ||
+                         actionCfg.intentType == EnemyIntentType.Buff ||
+                         actionCfg.intentType == EnemyIntentType.Debuff);
+
+                    if (slot.skillData.skillType == SkillType.Attack ||
+                        slot.skillData.skillType == SkillType.Defend ||
+                        slot.skillData.skillType == SkillType.Dodge ||
+                        explicitV2MainIntent)
                     {
-                        validMainSkills.Add(new KeyValuePair<SkillSlot, int>(slot, weight));
+                        bool skipDuplicatePureBuff = explicitV2MainIntent &&
+                            actionCfg.intentType == EnemyIntentType.Buff &&
+                            IsSelfBuffAlreadyActiveOnEntity(enemyEntity, slot.skillData);
+                        if (!skipDuplicatePureBuff)
+                        {
+                            validMainSkills.Add(new KeyValuePair<SkillSlot, int>(slot, weight));
+                        }
                     }
                     else if (slot.skillData.skillType == SkillType.Special || (slot.skillData.skillType == SkillType.Item && slot.quantity > 0))
                     {
-                        // AI 优化：如果该特殊技能会给自己施加 Buff，且该 Buff 已经存在于身上，则不随机该技能
-                        bool buffAlreadyActive = false;
-                        if (slot.skillData.effects != null)
-                        {
-                            foreach (var effect in slot.skillData.effects)
-                            {
-                                if (effect is ApplyStatusEffect se && se.applyToSelf)
-                                {
-                                    if (enemyEntity.activeStatuses.ContainsKey(se.statusType))
-                                    {
-                                        buffAlreadyActive = true;
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-
-                        if (!buffAlreadyActive)
-                        {
+                        if (!IsSelfBuffAlreadyActiveOnEntity(enemyEntity, slot.skillData))
                             validSubSkills.Add(new KeyValuePair<SkillSlot, int>(slot, weight));
-                        }
-                        else
-                        {
-                            Debug.Log($"<color=orange>[AI 优化] 跳过招式《{slot.skillData.skillName}》，因为自身已有该状态！</color>");
-                        }
                     }
                 }
             }
 
-            // 3. 摇骰子决定出招
             currentEnemySkill = SelectSkillByWeight(validMainSkills);
 
-            // 扣除主技能的预估费用，看看还剩多少体力放副技能
             int mainSkillCost = currentEnemySkill != null ? GetActualSkillCost(enemyEntity, currentEnemySkill) : 0;
             int remainingStamina = enemyEntity.currentStamina - mainSkillCost;
 
-            // 从缓存中直接读取对应阶段的副技能概率
-            float subProb = 0f;
-            if (enemyEntity.runtimeSubSkillProbabilities != null && enemyEntity.runtimeSubSkillProbabilities.Length > phaseIndex)
-            {
-                subProb = enemyEntity.runtimeSubSkillProbabilities[phaseIndex];
-            }
+            float subProb = (enemyEntity.runtimeSubSkillProbabilities != null && enemyEntity.runtimeSubSkillProbabilities.Length > phaseIndex)
+                ? enemyEntity.runtimeSubSkillProbabilities[phaseIndex]
+                : 0f;
 
-            if (Random.value < subProb && remainingStamina > 0 && validSubSkills.Count > 0)
+            if (UnityEngine.Random.value < subProb && remainingStamina > 0 && validSubSkills.Count > 0)
             {
-                // 最后再过滤一遍，确保加上主技能消耗后，体力还够放副技能
                 validSubSkills.RemoveAll(kvp => GetActualSkillCost(enemyEntity, kvp.Key) > remainingStamina);
                 currentEnemySubSkill = SelectSkillByWeight(validSubSkills);
             }
         }
     }
 
+    private bool IsSelfBuffAlreadyActiveOnEntity(BattleEntity entity, SkillData skill)
+    {
+        if (entity == null || skill == null || skill.effects == null) return false;
+        foreach (var effect in skill.effects)
+        {
+            if (effect is ApplyStatusEffect se && se.applyToSelf && entity.activeStatuses.ContainsKey(se.statusType))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private string GetSkillColorHex(SkillData skill)
     {
-        if (skill == null) return "#FFFFFF";
+        if (skill == null) return "#EAE6DC";
         return skill.skillType switch
         {
-            SkillType.Attack  => "#FF4444",
-            SkillType.Defend  => "#4499FF",
-            SkillType.Dodge   => "#4499FF",
-            SkillType.Special => "#44CC44",
-            SkillType.Item    => "#CD853F",
-            _                 => "#FFFFFF"
+            SkillType.Attack => "#D93829",
+            SkillType.Defend => "#E88B2E",
+            SkillType.Dodge => "#F2C14E",
+            SkillType.Special => "#EAE6DC",
+            SkillType.Item => "#C9A26B",
+            _ => "#EAE6DC"
         };
     }
 
+    /// <summary>
+    /// 剑心洞察（Hyper-Sense 2.0）：
+    /// - V2 模式下：消耗 1 点（不耗体力），当回合所有打击条大幅降速、高倍/截招完美区加宽、
+    ///   屏蔽眩晕/烟雾/急躁干扰，并对厚甲/架防敌人显露破绽区间；
+    /// - Legacy 模式下：保持揭示敌方动作提示条。
+    /// </summary>
     public void UseHyperSense()
     {
-        if (currentHyperSenseCount <= 0) return;
+        if (currentHyperSenseCount <= 0 || playerEntity == null) return;
+        if (useFusionModeV2 && playerEntity.isHyperSenseActiveThisTurn) return;
 
         currentHyperSenseCount--;
+        if (useFusionModeV2)
+        {
+            playerEntity.isHyperSenseActiveThisTurn = true;
+            SpawnGeneralPopup(true, "<color=#F2C14E>剑心洞察·慢放!</color>");
+            Debug.Log("<color=#F2C14E>[剑心洞察 2.0] 本回合打击条降速、高倍/截招完美区加宽、屏蔽视觉与急躁干扰！</color>");
+        }
+
         UpdateHyperSenseUI();
 
-        // 1. 特效：在玩家角色身上播放（与特殊技能特效挂点一致）
-        if (hyperSenseVfxPrefab != null && playerEntity != null)
+        if (hyperSenseVfxPrefab != null)
         {
-            Transform spawnPoint = playerEntity.transform.Find("Effect Point");
-            if (spawnPoint == null) spawnPoint = playerEntity.transform;
+            Transform spawnPoint = playerEntity.transform.Find("Effect Point") ?? playerEntity.transform;
             GameObject vfx = Instantiate(hyperSenseVfxPrefab, spawnPoint);
             vfx.transform.localPosition = Vector3.zero;
             Destroy(vfx, 2.0f);
         }
 
-        // 2. 音效播放
         if (hyperSenseSfx != null && AudioManager.Instance != null)
-        {
             AudioManager.Instance.PlaySFX(hyperSenseSfx);
-        }
 
-        // 3. 显示提示面板与内容
-        if (hyperSenseTipNode != null && hyperSenseTipText != null)
+        if (!useFusionModeV2 && hyperSenseTipNode != null && hyperSenseTipText != null)
         {
             hyperSenseTipNode.SetActive(true);
-
-            string actionStr = "";
             string mainSkillName = currentEnemySkill != null && currentEnemySkill.skillData != null ? currentEnemySkill.skillData.skillName : "";
             string subSkillName = currentEnemySubSkill != null && currentEnemySubSkill.skillData != null ? currentEnemySubSkill.skillData.skillName : "";
-
-            string mainColor = currentEnemySkill != null && currentEnemySkill.skillData != null ? GetSkillColorHex(currentEnemySkill.skillData) : "#FFFFFF";
-            string subColor = currentEnemySubSkill != null && currentEnemySubSkill.skillData != null ? GetSkillColorHex(currentEnemySubSkill.skillData) : "#FFFFFF";
-
-            if (!string.IsNullOrEmpty(subSkillName) && !string.IsNullOrEmpty(mainSkillName))
-            {
-                actionStr = $"<color={subColor}>【{subSkillName}】</color>和<color={mainColor}>【{mainSkillName}】</color>";
-            }
-            else if (!string.IsNullOrEmpty(mainSkillName))
-            {
-                actionStr = $"<color={mainColor}>【{mainSkillName}】</color>";
-            }
-            else if (!string.IsNullOrEmpty(subSkillName))
-            {
-                actionStr = $"<color={subColor}>【{subSkillName}】</color>";
-            }
-            else
-            {
-                actionStr = "<color=#FFFFFF>【力竭/空过】</color>";
-            }
-
-            hyperSenseTipText.text = actionStr;
+            hyperSenseTipText.text = !string.IsNullOrEmpty(mainSkillName) ? $"【{mainSkillName}】" : (!string.IsNullOrEmpty(subSkillName) ? $"【{subSkillName}】" : "【力竭/空过】");
             RebuildHyperSenseTipLayout();
         }
     }
@@ -1254,9 +1396,7 @@ public class BattleManager : MonoBehaviour
     private void RebuildHyperSenseTipLayout()
     {
         if (hyperSenseTipNode != null && gameObject.activeInHierarchy)
-        {
             StartCoroutine(RebuildHyperSenseTipLayoutRoutine());
-        }
     }
 
     private IEnumerator RebuildHyperSenseTipLayoutRoutine()
@@ -1270,31 +1410,10 @@ public class BattleManager : MonoBehaviour
     {
         if (hyperSenseTipNode == null) return;
         Canvas.ForceUpdateCanvases();
-        
         UnityEngine.UI.LayoutGroup[] childLayouts = hyperSenseTipNode.GetComponentsInChildren<UnityEngine.UI.LayoutGroup>(true);
         for (int i = childLayouts.Length - 1; i >= 0; i--)
-        {
-            if (childLayouts[i] != null)
-            {
-                UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(childLayouts[i].GetComponent<RectTransform>());
-            }
-        }
-        
+            if (childLayouts[i] != null) UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(childLayouts[i].GetComponent<RectTransform>());
         RectTransform rect = hyperSenseTipNode.GetComponent<RectTransform>();
-        if (rect != null)
-        {
-            UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(rect);
-        }
-        
-        Transform current = hyperSenseTipNode.transform.parent;
-        while (current != null)
-        {
-            RectTransform pRect = current.GetComponent<RectTransform>();
-            if (pRect != null)
-            {
-                UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(pRect);
-            }
-            current = current.parent;
-        }
+        if (rect != null) UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(rect);
     }
 }

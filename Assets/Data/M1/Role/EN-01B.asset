@@ -1,0 +1,80 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8e36239bdf90eef4b9aeb698d13592be, type: 3}
+  m_Name: EN-01B
+  m_EditorClassIdentifier: 
+  id: EN-01B
+  stageId: STG-01
+  archetype: 2
+  roleName: "\u94C1\u9505\u7089\u536B"
+  roleDescription: "\u7126\u7164\u5173\u5185\u7A91\u91CD\u88C5\u62A4\u536B\uFF0C\u539A\u94F8\u94C1\u76D4\u7532\u8010\u4E45\u6781\u9AD8\uFF0C\u64C5\u957F\u67B6\u9632\u53CD\u51FB\u4E0E\u91CD\u9524\u7838\u51FB\u3002"
+  roleModel: {fileID: 21300000, guid: 53c4c1583093ccbfd022282d5065bf3e, type: 3}
+  animatorController: {fileID: 0}
+  maxBasicLife: 32
+  maxStamina: 5
+  vitality: 3
+  endurance: 4
+  strength: 3
+  mentality: 2
+  staminaRecoverPerTurn: 2
+  equippedWeapon: {fileID: 11400000, guid: 44e3b99810d8c2d4da7070564956f69f, type: 2}
+  equippedArmor: {fileID: 11400000, guid: d525a6fcc8b4c7a409ae60965453fdde, type: 2}
+  equippedValve: {fileID: 0}
+  equippedAccessories: []
+  aiReactionTolerance: 0.2
+  aiMaxBounces: 2
+  npcSkills:
+  - skillSlot:
+      skillData: {fileID: 11400000, guid: b3240580c464af2458a7b5186b990bfa, type: 2}
+      level: 1
+      quantity: 0
+    phaseWeights: 2d000000280000003200000037000000
+    intentType: 2
+    isBossUltimate: 0
+  - skillSlot:
+      skillData: {fileID: 11400000, guid: 1ae084fbf57be104fbb694d40285ffc7, type: 2}
+      level: 1
+      quantity: 0
+    phaseWeights: 23000000230000001e00000019000000
+    intentType: 4
+    isBossUltimate: 0
+  - skillSlot:
+      skillData: {fileID: 11400000, guid: 92ad88db8edc41548940c8a28b417eb7, type: 2}
+      level: 1
+      quantity: 0
+    phaseWeights: 14000000190000001400000014000000
+    intentType: 5
+    isBossUltimate: 0
+  subSkillProbabilities:
+  - 0.25
+  - 0.3
+  - 0.35
+  - -1
+  difficultyLevel: 2
+  isBoss: 0
+  isFinalBoss: 0
+  isCrossStageGuestBoss: 0
+  hasInquiry: 0
+  hitShiftAllowance: {x: 0, y: 0}
+  chargeVfxSlotNames:
+  - 
+  - 
+  - 
+  bossChargeCycleTurns: 3
+  bossUltimateSkillId: 
+  bossShieldBreakInterruptsCharge: 1
+  inquiryWeakenedArmorPct: 0
+  inquiryDisablesRepair: 0
+  inquiryInterceptBonusWidth: 0
+  goldReward: 28
+  waterReward: 0
+  expReward: 22

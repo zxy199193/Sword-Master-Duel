@@ -1,0 +1,80 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 608e1027dbec7dc4a8438b4248abfb17, type: 3}
+  m_Name: SK-ENM-BS01A-CHARGE
+  m_EditorClassIdentifier: 
+  id: SK-ENM-BS01A-CHARGE
+  skillPath: 2
+  isFreeUtility: 0
+  endsPlayerTurn: 0
+  triggersInterceptOnDefend: 0
+  isSteamVentSkill: 0
+  consumesBlazeSteam: 0
+  enablesArmDiff: 1
+  skillName: "\u7089\u95E8\u70BD\u84C4"
+  description: "\u9762\u5177\u88C2\u7F1D\u4E0E\u7089\u95E8\u7206\u51FA\u6697\u7EA2\u706B\u661F\uFF0C\u53E0\u539A\u70AD\u76FE\u5E76\u9884\u544A\u4E0B\u56DE\u5408\u65BD\u653E\u3010\u5DE8\u94A9\u70BD\u626B\u3011\u3002"
+  skillIcon: {fileID: 0}
+  skillType: 3
+  animationTriggerName: Defend
+  staminaCosts: 010000000100000001000000
+  basicDamages:
+  - 0
+  - 0
+  - 0
+  basicDefends:
+  - 0
+  - 0
+  - 0
+  hitAmends:
+  - 0
+  - 0
+  - 0
+  coalBoostCost: 0
+  heartFireDeltas: 000000000000000000000000
+  furnacePressureDeltas: 000000000000000000000000
+  interceptSteadyWidths:
+  - 0
+  - 0
+  - 0
+  interceptPerfectWidths:
+  - 0
+  - 0
+  - 0
+  isConsumable: 0
+  price: 0
+  hitTimes: 1
+  hitBarConfig:
+    baseSpeed: 95
+    baseSlowdown: 110
+    actionTime: 0
+    sections: []
+  castEffectPrefab: {fileID: 0}
+  castSoundEffect: {fileID: 0}
+  effects:
+  - rid: 4068133150220091443
+  - rid: 4068133150220091444
+  references:
+    version: 2
+    RefIds:
+    - rid: 4068133150220091443
+      type: {class: ArmorRepairEffect, ns: , asm: Assembly-CSharp}
+      data:
+        amount: 22
+        repairAmounts: 16000000180000001c000000
+        applyToSelf: 1
+    - rid: 4068133150220091444
+      type: {class: ApplyStatusEffect, ns: , asm: Assembly-CSharp}
+      data:
+        statusType: 21
+        baseDurations: 010000000100000001000000
+        applyToSelf: 1
+        ignoreMentalityBonus: 1

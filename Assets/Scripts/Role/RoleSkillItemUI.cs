@@ -372,8 +372,8 @@ public class RoleSkillItemUI : MonoBehaviour
     {
         float rawBaseDamage = slot.skillData.GetBasicDamage(effLevel);
         int str = GetStrength(customRole);
-        int strengthFlatBonus = str / 4;               // 每4点力量 +1 基础伤害
-        float strengthPercentBonus = 1f + 0.03f * str; // 每点力量 +3% 技能伤害
+        int strengthFlatBonus = CombatMath.CalculateStrengthFlatBonus(str);
+        float strengthPercentBonus = CombatMath.CalculateStrengthDamageMultiplier(str);
         float weaponFactor = GetWeaponAtkFactor(customRole);
 
         int modifiedDamage = Mathf.RoundToInt((rawBaseDamage + strengthFlatBonus) * weaponFactor * strengthPercentBonus);

@@ -277,7 +277,8 @@ public class RoleUIManager : MonoBehaviour
         if (hitBarSlowdownText) hitBarSlowdownText.text = profile.GetFinalHitBarSlowdown().ToString("F0") + "/秒";
         if (weaponAtkFactorText) weaponAtkFactorText.text = profile.GetWeaponAtkFactor().ToString("F1");
         if (armorExtraLifeText) armorExtraLifeText.text = profile.GetArmorExtraLife().ToString();
-        if (hyperSenseText) hyperSenseText.text = (2 + profile.GetFinalMentality() / 8).ToString();
+        // 修复基线隐患 #5：改用 profile.GetFinalHyperSenseLimit()，计入装备/遗物与局外加成
+        if (hyperSenseText) hyperSenseText.text = profile.GetFinalHyperSenseLimit().ToString();
 
         // Allocate Points
         if (unallocatedPointsText) unallocatedPointsText.text = $"{profile.unallocatedPoints}";

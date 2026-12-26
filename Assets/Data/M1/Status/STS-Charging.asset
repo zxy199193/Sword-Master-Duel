@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 880029687ada51244b47bfe6ad397314, type: 3}
+  m_Name: STS-Charging
+  m_EditorClassIdentifier: 
+  id: STS-Charging
+  statusType: 21
+  statusName: "\u70BD\u84C4"
+  icon: {fileID: 0}
+  isNegative: 0
+  enemyIntentDamagePctMod: 0
+  playerInterceptWidthBonus: 0
+  turnStartHpDelta: 0
+  turnEndArmorDelta: 0
+  description: "\u6B63\u5728\u84C4\u805A\u91CD\u52BF\uFF0C\u4E0B\u56DE\u5408\u5C06\u503E\u6CFB\u5FC5\u6740\u91CD\u51FB\uFF1B\u51FB\u7834\u62A4\u7532\u53EF\u5F3A\u884C\u6253\u65AD\u3002"

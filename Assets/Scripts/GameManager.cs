@@ -23,7 +23,9 @@ public class PlayerProfile
     public int currentHp;
     public int currentStamina;
     public int currentExtraLife; // 护甲耐久度
-    public int totalGold;
+    public int totalGold;        // 黑炭（沿用旧字段名防场景反序列化丢失）
+    public int cleanWater = 1;   // 净水（4A 双通货）
+    public int maxHpSacrificePenalty = 0; // K1 投火点种灼骨割舍上限
 
     [Header("休息场景 (Rest Scene)")]
     public int maxRestDays = 3;
@@ -32,9 +34,12 @@ public class PlayerProfile
     [Header("当前装备 (Equipped)")]
     public EquipmentData equippedWeapon;
     public EquipmentData equippedArmor;
+    public EquipmentData equippedValve; // M1 气阀组件（触发 MC-01_arm_diff 护臂差分）
     public List<EquipmentData> equippedAccessories = new List<EquipmentData>();
 
     [Header("当前战斗配置 (Loadout)")]
+    [Tooltip("M1 B-UI-1 扁平招式槽（4~5 槽直铺底部；非空时优先于旧分类列表）")]
+    public List<SkillSlot> flatDeckSkills = new List<SkillSlot>();
     public List<SkillSlot> equippedAttackSkills = new List<SkillSlot>();
     public List<SkillSlot> equippedDefendSkills = new List<SkillSlot>();
     public List<SkillSlot> equippedSpecialSkills = new List<SkillSlot>();
@@ -48,6 +53,7 @@ public class PlayerProfile
     public bool hasMassageBuff = false;
     public bool hasPurchasedOpponentInfo = false;
     public bool hasFeastBuff = false;
+    public bool hasCampfireFocusBuff = false;
     public int merchantRefreshTimes = 0;
 
     [Header("商店等级")]
@@ -74,125 +80,120 @@ public class PlayerProfile
         if (level >= 12) currentExp = 0;
     }
 
-    public int GetMaxLoad() => 10 + GetFinalEndurance() * 3;
+    public int GetMaxLoad() => CombatMath.CalculateMaxLoad(GetFinalEndurance());
 
     public int GetCurrentLoadWeight()
     {
         int weight = 0;
-        if (equippedWeapon != null) weight += equippedWeapon.weight;
-        if (equippedArmor != null) weight += equippedArmor.weight;
-        foreach (var acc in equippedAccessories) if (acc != null) weight += acc.weight;
+        CombatMath.AccumulateStaticEquipBonus(equippedWeapon, equippedArmor, equippedValve, equippedAccessories, e => weight += e.weight);
         return weight;
     }
 
     public int GetFinalMaxLife()
     {
-        int total = baseMaxLife + GetFinalVitality() * 6;
-        if (equippedWeapon != null) total += equippedWeapon.bonusLife;
-        if (equippedArmor != null && currentExtraLife > 0) total += equippedArmor.bonusLife;
-        foreach (var acc in equippedAccessories) if (acc != null) total += acc.bonusLife;
-        return total;
+        var cfg = CombatMath.ActiveConfig;
+        int total = baseMaxLife + GetFinalVitality() * cfg.hpPerVitality;
+        CombatMath.AccumulateStaticEquipBonus(equippedWeapon, equippedArmor, equippedValve, equippedAccessories, e => total += e.bonusLife);
+        return Mathf.Max(1, total - maxHpSacrificePenalty);
     }
 
     public int GetFinalMaxStamina()
     {
-        int total = baseMaxStamina + Mathf.FloorToInt(GetFinalEndurance() / 4f);
-        if (equippedWeapon != null) total += equippedWeapon.bonusStamina;
-        if (equippedArmor != null && currentExtraLife > 0) total += equippedArmor.bonusStamina;
-        foreach (var acc in equippedAccessories) if (acc != null) total += acc.bonusStamina;
-        return total;
+        var cfg = CombatMath.ActiveConfig;
+        int div = Mathf.Max(1, cfg.endurancePerMaxStamina);
+        int total = baseMaxStamina + (GetFinalEndurance() / div);
+        CombatMath.AccumulateStaticEquipBonus(equippedWeapon, equippedArmor, equippedValve, equippedAccessories, e => total += e.bonusStamina);
+        return Mathf.Max(1, total);
     }
 
     public int GetFinalVitality()
     {
         int total = vitality;
-        if (equippedWeapon != null) total += equippedWeapon.bonusVitality;
-        if (equippedArmor != null && currentExtraLife > 0) total += equippedArmor.bonusVitality;
-        foreach (var acc in equippedAccessories) if (acc != null) total += acc.bonusVitality;
+        CombatMath.AccumulateStaticEquipBonus(equippedWeapon, equippedArmor, equippedValve, equippedAccessories, e => total += e.bonusVitality);
         return total;
     }
 
     public int GetFinalEndurance()
     {
         int total = endurance;
-        if (equippedWeapon != null) total += equippedWeapon.bonusEndurance;
-        if (equippedArmor != null && currentExtraLife > 0) total += equippedArmor.bonusEndurance;
-        foreach (var acc in equippedAccessories) if (acc != null) total += acc.bonusEndurance;
+        CombatMath.AccumulateStaticEquipBonus(equippedWeapon, equippedArmor, equippedValve, equippedAccessories, e => total += e.bonusEndurance);
         return total;
     }
 
     public int GetFinalStrength()
     {
         int total = baseStrength;
-        if (equippedWeapon != null) total += equippedWeapon.bonusStrength;
-        if (equippedArmor != null && currentExtraLife > 0) total += equippedArmor.bonusStrength;
-        foreach (var acc in equippedAccessories) if (acc != null) total += acc.bonusStrength;
+        CombatMath.AccumulateStaticEquipBonus(equippedWeapon, equippedArmor, equippedValve, equippedAccessories, e => total += e.bonusStrength);
         return total;
     }
 
     public int GetFinalMentality()
     {
         int total = baseMentality;
-        if (equippedWeapon != null) total += equippedWeapon.bonusMentality;
-        if (equippedArmor != null && currentExtraLife > 0) total += equippedArmor.bonusMentality;
-        foreach (var acc in equippedAccessories) if (acc != null) total += acc.bonusMentality;
+        CombatMath.AccumulateStaticEquipBonus(equippedWeapon, equippedArmor, equippedValve, equippedAccessories, e => total += e.bonusMentality);
         return total;
     }
 
     public int GetFinalHyperSenseLimit()
     {
-        int baseLimit = 2 + GetFinalMentality() / 8;
-        int extra = 0;
-        if (equippedWeapon != null && equippedWeapon.equipEffects != null)
+        var cfg = CombatMath.ActiveConfig;
+        int div = Mathf.Max(1, cfg.hyperSenseMentalityDivisor);
+        int baseLimit = cfg.hyperSenseBaseLimit + GetFinalMentality() / div;
+        int extra = GameManager.Instance != null ? GameManager.Instance.GetHubBonusHyperSense() : 0;
+
+        System.Action<EquipmentData> scan = (eq) =>
         {
-            foreach (var effect in equippedWeapon.equipEffects)
+            if (eq == null || eq.equipEffects == null) return;
+            foreach (var effect in eq.equipEffects)
             {
-                if (effect is GlobalBattleRules.HyperSenseLimitEquipEffect hEffect)
-                    extra += hEffect.extraLimit;
+                if (effect is GlobalBattleRules.HyperSenseLimitEquipEffect hEffect) extra += hEffect.extraLimit;
             }
-        }
-        if (equippedArmor != null && currentExtraLife > 0 && equippedArmor.equipEffects != null)
-        {
-            foreach (var effect in equippedArmor.equipEffects)
-            {
-                if (effect is GlobalBattleRules.HyperSenseLimitEquipEffect hEffect)
-                    extra += hEffect.extraLimit;
-            }
-        }
-        foreach (var acc in equippedAccessories)
-        {
-            if (acc != null && acc.equipEffects != null)
-            {
-                foreach (var effect in acc.equipEffects)
-                {
-                    if (effect is GlobalBattleRules.HyperSenseLimitEquipEffect hEffect)
-                        extra += hEffect.extraLimit;
-                }
-            }
-        }
-        return baseLimit + extra;
+        };
+
+        scan(equippedWeapon);
+        if (currentExtraLife > 0) scan(equippedArmor);
+        scan(equippedValve);
+        if (equippedAccessories != null) foreach (var acc in equippedAccessories) scan(acc);
+
+        return Mathf.Max(1, baseLimit + extra);
     }
 
     public float GetFinalHitBarSpeed()
     {
+        var cfg = CombatMath.ActiveConfig;
         int mentality = GetFinalMentality();
-        float speedReduction = mentality * 0.03f;
-        float mentalMultiplier = Mathf.Max(0.2f, 1.0f - speedReduction);
-        return GlobalBattleRules.globalHitBarBaseSpeed * mentalMultiplier;
+        float mentalMultiplier = Mathf.Max(cfg.minSpeedMultiplier, 1.0f - mentality * cfg.mentalitySpeedReductionPerPoint);
+        return cfg.globalHitBarBaseSpeed * mentalMultiplier;
     }
 
     public float GetFinalHitBarSlowdown()
     {
-        float loadMultiplier = 1.0f;
-        var loadState = GetLoadWeightState();
-        switch (loadState)
+        var cfg = CombatMath.ActiveConfig;
+        float loadMultiplier = cfg.GetLoadSlowdownMultiplier(GetLoadWeightState());
+        float valveBonus = equippedValve != null ? (1f + equippedValve.slowdownBonusMultiplier) : 1f;
+        return cfg.globalHitBarBaseSlowdown * loadMultiplier * valveBonus;
+    }
+
+    public bool ConsumeCleanWater(int amount)
+    {
+        if (amount <= 0) return true;
+        if (cleanWater >= amount)
         {
-            case GlobalBattleRules.LoadWeightState.Light: loadMultiplier = 1.3f; break;
-            case GlobalBattleRules.LoadWeightState.Medium: loadMultiplier = 1.0f; break;
-            case GlobalBattleRules.LoadWeightState.Heavy: loadMultiplier = 0.7f; break;
-            case GlobalBattleRules.LoadWeightState.Extreme: loadMultiplier = 0.4f; break;
+            cleanWater -= amount;
+            GameManager.Instance?.NotifyRunCurrencyOrProgressChanged();
+            return true;
         }
-        return GlobalBattleRules.globalHitBarBaseSlowdown * loadMultiplier;
+        return false;
+    }
+
+    public List<SkillSlot> GetEffectiveDeckSkills()
+    {
+        if (flatDeckSkills != null && flatDeckSkills.Count > 0) return flatDeckSkills;
+        var merged = new List<SkillSlot>();
+        if (equippedAttackSkills != null) merged.AddRange(equippedAttackSkills);
+        if (equippedDefendSkills != null) merged.AddRange(equippedDefendSkills);
+        if (equippedSpecialSkills != null) merged.AddRange(equippedSpecialSkills);
+        return merged;
     }
 
     public float GetWeaponAtkFactor()
@@ -292,6 +293,7 @@ public class PlayerProfile
     public bool HasSkill(SkillData skillData)
     {
         if (skillData == null) return false;
+        if (flatDeckSkills != null && flatDeckSkills.Exists(s => s != null && s.skillData == skillData)) return true;
         if (equippedAttackSkills != null && equippedAttackSkills.Exists(s => s != null && s.skillData == skillData)) return true;
         if (equippedDefendSkills != null && equippedDefendSkills.Exists(s => s != null && s.skillData == skillData)) return true;
         if (equippedSpecialSkills != null && equippedSpecialSkills.Exists(s => s != null && s.skillData == skillData)) return true;
@@ -302,7 +304,7 @@ public class PlayerProfile
     public bool HasEquipment(EquipmentData equipData)
     {
         if (equipData == null) return false;
-        if (equippedWeapon == equipData || equippedArmor == equipData) return true;
+        if (equippedWeapon == equipData || equippedArmor == equipData || equippedValve == equipData) return true;
         if (equippedAccessories != null && equippedAccessories.Contains(equipData)) return true;
         if (storageEquipments != null && storageEquipments.Contains(equipData)) return true;
         return false;
@@ -315,13 +317,32 @@ public class GameManager : MonoBehaviour
 
     private EquipmentData defaultEquippedWeapon;
     private EquipmentData defaultEquippedArmor;
+    private EquipmentData defaultEquippedValve;
     private List<EquipmentData> defaultEquippedAccessories = new List<EquipmentData>();
+    private List<SkillSlot> defaultFlatDeckSkills = new List<SkillSlot>();
     private List<SkillSlot> defaultEquippedAttackSkills = new List<SkillSlot>();
     private List<SkillSlot> defaultEquippedDefendSkills = new List<SkillSlot>();
     private List<SkillSlot> defaultEquippedSpecialSkills = new List<SkillSlot>();
     private List<SkillSlot> defaultEquippedItems = new List<SkillSlot>();
     private List<EquipmentData> defaultStorageEquipments = new List<EquipmentData>();
     private List<SkillSlot> defaultStorageSkillsAndItems = new List<SkillSlot>();
+
+    [Header("M1 1A 节点路线与双层存档系统")]
+    [Tooltip("开启后走 3+1 关 6 步节点 + HUB-01 歇炭栈 + MetaSave/RunSave 双层存档")]
+    public bool useRunNodeModeV2 = true;
+    public CombatMathConfig combatMathConfig;
+    public SMDContentRegistry contentRegistry;
+
+    [Header("M1 1A 流程 UI 控制器绑定 (详见 UI_Contract_M1.md)")]
+    public HubUIManager hubUIManager;
+    public StageRouteUIManager stageRouteUIManager;
+    public CampfireUIManager campfireUIManager;
+    public InquiryDialogueUI inquiryDialogueUI;
+
+    public MetaSaveData MetaSave { get; set; }
+    public RunSaveData RunSave { get; set; }
+    public RunFlowManager RunFlow { get; private set; }
+    public event System.Action OnRunCurrencyOrProgressChanged;
 
     [Header("主菜单 UI (Main Menu UI)")]
     public GameObject mainMenuPanel;
@@ -415,6 +436,10 @@ public class GameManager : MonoBehaviour
 
     private void Start()
     {
+        if (contentRegistry != null) contentRegistry.RebuildLookup();
+        MetaSave = SaveSystem.LoadMeta();
+        RunFlow = new RunFlowManager(this);
+
         InitializeDataDictionaries();
 
         // 捕获初始默认玩家配置以供重置新游戏使用
@@ -422,9 +447,12 @@ public class GameManager : MonoBehaviour
         {
             defaultEquippedWeapon = playerProfile.equippedWeapon;
             defaultEquippedArmor = playerProfile.equippedArmor;
-            
+            defaultEquippedValve = playerProfile.equippedValve;
+
             if (playerProfile.equippedAccessories != null)
                 defaultEquippedAccessories = new List<EquipmentData>(playerProfile.equippedAccessories);
+            if (playerProfile.flatDeckSkills != null)
+                defaultFlatDeckSkills = DeepCopySkillSlotList(playerProfile.flatDeckSkills);
                 
             if (playerProfile.equippedAttackSkills != null)
                 defaultEquippedAttackSkills = DeepCopySkillSlotList(playerProfile.equippedAttackSkills);
@@ -521,27 +549,52 @@ public class GameManager : MonoBehaviour
 
     public void StartNewGame()
     {
+        if (useRunNodeModeV2 && hubUIManager != null)
+        {
+            EnterHubSceneUI();
+            return;
+        }
+
         PlayerPrefs.DeleteKey("SwordMasterDuel_SpecialSaveData");
         PlayerPrefs.Save();
 
-        // 恢复初始装备与技能库以彻底重置角色状态
-        if (playerProfile != null)
-        {
-            playerProfile.equippedWeapon = defaultEquippedWeapon;
-            playerProfile.equippedArmor = defaultEquippedArmor;
-            playerProfile.equippedAccessories = new List<EquipmentData>(defaultEquippedAccessories);
-            playerProfile.equippedAttackSkills = DeepCopySkillSlotList(defaultEquippedAttackSkills);
-            playerProfile.equippedDefendSkills = DeepCopySkillSlotList(defaultEquippedDefendSkills);
-            playerProfile.equippedSpecialSkills = DeepCopySkillSlotList(defaultEquippedSpecialSkills);
-            playerProfile.equippedItems = DeepCopySkillSlotList(defaultEquippedItems);
-            playerProfile.storageEquipments = new List<EquipmentData>(defaultStorageEquipments);
-            playerProfile.storageSkillsAndItems = DeepCopySkillSlotList(defaultStorageSkillsAndItems);
-            playerProfile.hasMassageBuff = false;
-            playerProfile.hasPurchasedOpponentInfo = false;
-            playerProfile.hasFeastBuff = false;
-            playerProfile.merchantRefreshTimes = 0;
-            playerProfile.shopLevel = 1;
-        }
+        ResetProfileToDefaultsForNewRun();
+
+        currentMainLevelIndex = 0;
+        currentNodeIndex = 0;
+        isEasyTaskCompleted = false;
+        isMediumTaskCompleted = false;
+        isHardTaskCompleted = false;
+        isExtremeTaskCompleted = false;
+
+        RollEnemiesForCurrentLevel();
+        RefreshShopAndDojo();
+        RollTaskRewards();
+        EnterLevelNodeUI();
+    }
+
+    public void ResetProfileToDefaultsForNewRun()
+    {
+        if (playerProfile == null) return;
+
+        playerProfile.equippedWeapon = defaultEquippedWeapon;
+        playerProfile.equippedArmor = defaultEquippedArmor;
+        playerProfile.equippedValve = defaultEquippedValve;
+        playerProfile.equippedAccessories = new List<EquipmentData>(defaultEquippedAccessories);
+        playerProfile.flatDeckSkills = DeepCopySkillSlotList(defaultFlatDeckSkills);
+        playerProfile.equippedAttackSkills = DeepCopySkillSlotList(defaultEquippedAttackSkills);
+        playerProfile.equippedDefendSkills = DeepCopySkillSlotList(defaultEquippedDefendSkills);
+        playerProfile.equippedSpecialSkills = DeepCopySkillSlotList(defaultEquippedSpecialSkills);
+        playerProfile.equippedItems = DeepCopySkillSlotList(defaultEquippedItems);
+        playerProfile.storageEquipments = new List<EquipmentData>(defaultStorageEquipments);
+        playerProfile.storageSkillsAndItems = DeepCopySkillSlotList(defaultStorageSkillsAndItems);
+        playerProfile.hasMassageBuff = false;
+        playerProfile.hasPurchasedOpponentInfo = false;
+        playerProfile.hasFeastBuff = false;
+        playerProfile.hasCampfireFocusBuff = false;
+        playerProfile.maxHpSacrificePenalty = 0;
+        playerProfile.merchantRefreshTimes = 0;
+        playerProfile.shopLevel = 1;
 
         playerProfile.level = 1;
         playerProfile.currentExp = 0;
@@ -559,30 +612,18 @@ public class GameManager : MonoBehaviour
         }
         else
         {
-            playerProfile.baseMaxLife = 10;
+            playerProfile.baseMaxLife = 40;
             playerProfile.baseMaxStamina = 5;
-            playerProfile.vitality = 0;
-            playerProfile.endurance = 0;
-            playerProfile.baseStrength = 0;
-            playerProfile.baseMentality = 0;
+            playerProfile.vitality = 2;
+            playerProfile.endurance = 2;
+            playerProfile.baseStrength = 2;
+            playerProfile.baseMentality = 2;
         }
 
         playerProfile.currentHp = playerProfile.GetFinalMaxLife();
         playerProfile.currentStamina = playerProfile.GetFinalMaxStamina();
         playerProfile.currentExtraLife = playerProfile.equippedArmor != null ? playerProfile.equippedArmor.durability : 0;
         playerProfile.currentRestDays = playerProfile.maxRestDays;
-
-        currentMainLevelIndex = 0;
-        currentNodeIndex = 0;
-        isEasyTaskCompleted = false;
-        isMediumTaskCompleted = false;
-        isHardTaskCompleted = false;
-        isExtremeTaskCompleted = false;
-
-        RollEnemiesForCurrentLevel();
-        RefreshShopAndDojo();
-        RollTaskRewards();
-        EnterLevelNodeUI();
     }
 
     public void AdvanceToNextNode()
@@ -660,14 +701,10 @@ public class GameManager : MonoBehaviour
 
         if (AudioManager.Instance != null)
         {
-            if (currentMainLevelIndex == 7 && currentNodeIndex == 2 && !isDoingTask)
-            {
-                AudioManager.Instance.SwitchBGM(AudioManager.BgmType.Boss);
-            }
-            else
-            {
-                AudioManager.Instance.SwitchBGM(AudioManager.BgmType.Battle);
-            }
+            // 修复基线隐患 #3：按 RoleData.IsAnyBoss 切换 Boss 音乐，消除硬编码 currentMainLevelIndex == 7
+            bool isBossBattle = (currentEnemyData != null && currentEnemyData.IsAnyBoss) ||
+                                (currentMainLevelIndex == 7 && currentNodeIndex == 2 && !isDoingTask);
+            AudioManager.Instance.SwitchBGM(isBossBattle ? AudioManager.BgmType.Boss : AudioManager.BgmType.Battle);
         }
     }
 
@@ -702,8 +739,14 @@ public class GameManager : MonoBehaviour
     // Public Methods - Battle Callbacks
     // ==========================================
 
-    public void OnBattleResolution(bool isWin)
+    public void OnBattleResolution(bool isWin, bool wasInquirySurrender = false)
     {
+        if (useRunNodeModeV2 && RunFlow != null && RunSave != null && RunSave.hasActiveRun)
+        {
+            RunFlow.OnBattleResolvedV2(isWin, wasInquirySurrender);
+            return;
+        }
+
         if (isDoingTask)
         {
             EndTaskBattle(isWin);
@@ -829,7 +872,23 @@ public class GameManager : MonoBehaviour
 
     public void OnBattleRetreat()
     {
+        // 修复基线隐患 #3：控制器层强校验，Boss 战严禁撤退！
+        if (battleManager != null && battleManager.IsCurrentBattleBoss())
+        {
+            Debug.LogWarning("[GameManager] Boss 战强制拦截撤退请求！");
+            return;
+        }
+
         SavePlayerBattleState();
+
+        if (useRunNodeModeV2 && RunFlow != null && RunSave != null && RunSave.hasActiveRun)
+        {
+            // 1A 节点模式撤退返回路线图重新选择，不直接跳过节点获胜
+            if (battleManager != null) battleManager.gameObject.SetActive(false);
+            ShowStageRouteUI();
+            return;
+        }
+
         if (isDoingTask) EndTaskBattle(false);
         else AdvanceToNextNode();
     }
@@ -1241,11 +1300,226 @@ public class GameManager : MonoBehaviour
         return result;
     }
 
+    public void SavePlayerBattleStatePublic() => SavePlayerBattleState();
+
     private void SavePlayerBattleState()
     {
+        if (battleManager == null || battleManager.playerEntity == null || playerProfile == null) return;
         playerProfile.currentHp = battleManager.playerEntity.currentBasicLife;
         playerProfile.currentStamina = battleManager.playerEntity.currentStamina;
         playerProfile.currentExtraLife = battleManager.playerEntity.currentExtraLife;
+    }
+
+    // ==========================================
+    // M1 1A 流程桥接、歇炭栈与双层存档接口
+    // ==========================================
+
+    public void NotifyRunCurrencyOrProgressChanged() => OnRunCurrencyOrProgressChanged?.Invoke();
+
+    public int GetHubBonusHyperSense() => RunFlow != null ? Mathf.RoundToInt(RunFlow.SumHubUpgradeEffect(HubUpgradeEffectType.BonusHyperSense)) : 0;
+    public int GetHubBonusWaterHeal() => RunFlow != null ? Mathf.RoundToInt(RunFlow.SumHubUpgradeEffect(HubUpgradeEffectType.BonusWaterHeal)) : 0;
+    public int GetHubBonusInitArmorDurability() => RunFlow != null ? Mathf.RoundToInt(RunFlow.SumHubUpgradeEffect(HubUpgradeEffectType.BonusInitArmorDurability)) : 0;
+
+    public string GetCurrentStageStepDisplayText()
+    {
+        if (useRunNodeModeV2 && RunSave != null && RunSave.hasActiveRun && RunFlow != null)
+        {
+            var stage = RunFlow.GetCurrentStageMap();
+            string stgName = stage != null ? stage.stageName : "焦煤关";
+            int totalSteps = (stage != null && stage.steps != null && stage.steps.Count > 0) ? stage.steps.Count : 6;
+            return $"{stgName} {Mathf.Min(RunSave.currentStepIndex + 1, totalSteps)}/{totalSteps}";
+        }
+        return $"第 {currentMainLevelIndex + 1} 轮 · {currentNodeIndex + 1}/3";
+    }
+
+    public void HideAllRunOverlays()
+    {
+        if (hubUIManager != null) hubUIManager.HideHub();
+        if (stageRouteUIManager != null) stageRouteUIManager.HideRoute();
+        if (campfireUIManager != null) campfireUIManager.gameObject.SetActive(false);
+        if (levelUIManager != null) levelUIManager.gameObject.SetActive(false);
+        if (restUIManager != null) restUIManager.gameObject.SetActive(false);
+    }
+
+    public void EnterHubSceneUI()
+    {
+        if (battleManager != null) battleManager.gameObject.SetActive(false);
+        HideAllRunOverlays();
+        RunFlow?.RefreshBlacksmithPresenceForHub();
+        if (hubUIManager != null) hubUIManager.ShowHub();
+        if (AudioManager.Instance != null) AudioManager.Instance.SwitchBGM(AudioManager.BgmType.Default);
+    }
+
+    public void ShowStageRouteUI()
+    {
+        if (battleManager != null) battleManager.gameObject.SetActive(false);
+        HideAllRunOverlays();
+        if (stageRouteUIManager != null) stageRouteUIManager.ShowRoute();
+        if (AudioManager.Instance != null) AudioManager.Instance.SwitchBGM(AudioManager.BgmType.None);
+    }
+
+    public void LaunchSingleBattleV2(RoleData enemyData, bool inquiryWeakened, int stageOrder = 1, bool enableStageMist = true)
+    {
+        if (enemyData == null || battleManager == null) return;
+        HideAllRunOverlays();
+        if (playerProfile != null)
+        {
+            playerProfile.currentStamina = playerProfile.GetFinalMaxStamina();
+        }
+        battleManager.gameObject.SetActive(true);
+        battleManager.SetupNewBattle(playerProfile.playerRoleAsset, enemyData, inquiryWeakened, stageOrder, enableStageMist);
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.SwitchBGM(enemyData.IsAnyBoss ? AudioManager.BgmType.Boss : AudioManager.BgmType.Battle);
+        }
+    }
+
+    public void RefreshMerchantFromStagePool(StageNodeMapData stage)
+    {
+        if (stage == null || contentRegistry == null) return;
+        randDojoSkills.Clear();
+        foreach (var id in stage.shopSkillPoolIds)
+        {
+            var sk = contentRegistry.GetSkill(id);
+            if (sk != null) randDojoSkills.Add(sk);
+        }
+        randWeapons.Clear();
+        randArmors.Clear();
+        randAccessories.Clear();
+        foreach (var id in stage.shopEquipPoolIds)
+        {
+            var eq = contentRegistry.GetEquipment(id);
+            if (eq == null) continue;
+            if (eq.equipType == EquipmentType.Weapon) randWeapons.Add(eq);
+            else if (eq.equipType == EquipmentType.Armor) randArmors.Add(eq);
+            else randAccessories.Add(eq);
+        }
+        randItems.Clear();
+        foreach (var id in stage.shopItemPoolIds)
+        {
+            var it = contentRegistry.GetSkill(id);
+            if (it != null) randItems.Add(it);
+        }
+    }
+
+    public void SyncProfileIntoRunSaveAndPersist()
+    {
+        if (RunSave == null || playerProfile == null) return;
+        RunSave.hasActiveRun = true;
+        RunSave.playerRoleId = playerProfile.playerRoleAsset != null ? playerProfile.playerRoleAsset.GetStableId() : SMDL1Registry.MC_MALE;
+        RunSave.level = playerProfile.level;
+        RunSave.currentExp = playerProfile.currentExp;
+        RunSave.unallocatedPoints = playerProfile.unallocatedPoints;
+        RunSave.baseMaxLife = playerProfile.baseMaxLife;
+        RunSave.baseMaxStamina = playerProfile.baseMaxStamina;
+        RunSave.vitality = playerProfile.vitality;
+        RunSave.endurance = playerProfile.endurance;
+        RunSave.baseStrength = playerProfile.baseStrength;
+        RunSave.baseMentality = playerProfile.baseMentality;
+        RunSave.currentHp = playerProfile.currentHp;
+        RunSave.currentStamina = playerProfile.currentStamina;
+        RunSave.currentExtraLife = playerProfile.currentExtraLife;
+        RunSave.maxHpSacrificePenalty = playerProfile.maxHpSacrificePenalty;
+        RunSave.runBlackCoal = playerProfile.totalGold;
+        RunSave.runCleanWater = playerProfile.cleanWater;
+        RunSave.hasCampfireFocusBuff = playerProfile.hasCampfireFocusBuff;
+
+        RunSave.equippedWeaponId = playerProfile.equippedWeapon != null ? playerProfile.equippedWeapon.GetStableId() : "";
+        RunSave.equippedArmorId = playerProfile.equippedArmor != null ? playerProfile.equippedArmor.GetStableId() : "";
+        RunSave.equippedValveId = playerProfile.equippedValve != null ? playerProfile.equippedValve.GetStableId() : "";
+
+        RunSave.equippedAccessoryIds.Clear();
+        if (playerProfile.equippedAccessories != null)
+            foreach (var acc in playerProfile.equippedAccessories) RunSave.equippedAccessoryIds.Add(acc != null ? acc.GetStableId() : "");
+
+        RunSave.flatDeckSkills = ToSaveDataList(playerProfile.flatDeckSkills);
+        RunSave.equippedAttackSkills = ToSaveDataList(playerProfile.equippedAttackSkills);
+        RunSave.equippedDefendSkills = ToSaveDataList(playerProfile.equippedDefendSkills);
+        RunSave.equippedSpecialSkills = ToSaveDataList(playerProfile.equippedSpecialSkills);
+        RunSave.equippedItems = ToSaveDataList(playerProfile.equippedItems);
+
+        RunSave.storageEquipmentIds.Clear();
+        if (playerProfile.storageEquipments != null)
+            foreach (var eq in playerProfile.storageEquipments) RunSave.storageEquipmentIds.Add(eq != null ? eq.GetStableId() : "");
+        RunSave.storageSkillsAndItems = ToSaveDataList(playerProfile.storageSkillsAndItems);
+
+        SaveSystem.SaveRun(RunSave);
+    }
+
+    public bool TryLoadActiveRunV2()
+    {
+        var loaded = SaveSystem.LoadRun();
+        if (loaded == null || !loaded.hasActiveRun) return false;
+
+        InitializeDataDictionaries();
+        RunSave = loaded;
+
+        playerProfile.level = loaded.level;
+        playerProfile.currentExp = loaded.currentExp;
+        playerProfile.unallocatedPoints = loaded.unallocatedPoints;
+        playerProfile.baseMaxLife = loaded.baseMaxLife;
+        playerProfile.baseMaxStamina = loaded.baseMaxStamina;
+        playerProfile.vitality = loaded.vitality;
+        playerProfile.endurance = loaded.endurance;
+        playerProfile.baseStrength = loaded.baseStrength;
+        playerProfile.baseMentality = loaded.baseMentality;
+        playerProfile.currentHp = loaded.currentHp;
+        playerProfile.currentStamina = loaded.currentStamina;
+        playerProfile.currentExtraLife = loaded.currentExtraLife;
+        playerProfile.maxHpSacrificePenalty = loaded.maxHpSacrificePenalty;
+        playerProfile.totalGold = loaded.runBlackCoal;
+        playerProfile.cleanWater = loaded.runCleanWater;
+        playerProfile.hasCampfireFocusBuff = loaded.hasCampfireFocusBuff;
+
+        playerProfile.playerRoleAsset = ResolveRoleById(loaded.playerRoleId);
+        playerProfile.equippedWeapon = ResolveEquipById(loaded.equippedWeaponId);
+        playerProfile.equippedArmor = ResolveEquipById(loaded.equippedArmorId);
+        playerProfile.equippedValve = ResolveEquipById(loaded.equippedValveId);
+
+        playerProfile.equippedAccessories.Clear();
+        foreach (var id in loaded.equippedAccessoryIds) playerProfile.equippedAccessories.Add(ResolveEquipById(id));
+
+        playerProfile.flatDeckSkills = FromSaveDataList(loaded.flatDeckSkills);
+        playerProfile.equippedAttackSkills = FromSaveDataList(loaded.equippedAttackSkills);
+        playerProfile.equippedDefendSkills = FromSaveDataList(loaded.equippedDefendSkills);
+        playerProfile.equippedSpecialSkills = FromSaveDataList(loaded.equippedSpecialSkills);
+        playerProfile.equippedItems = FromSaveDataList(loaded.equippedItems);
+
+        playerProfile.storageEquipments.Clear();
+        foreach (var id in loaded.storageEquipmentIds)
+        {
+            var eq = ResolveEquipById(id);
+            if (eq != null) playerProfile.storageEquipments.Add(eq);
+        }
+        playerProfile.storageSkillsAndItems = FromSaveDataList(loaded.storageSkillsAndItems);
+
+        ShowStageRouteUI();
+        return true;
+    }
+
+    private RoleData ResolveRoleById(string key)
+    {
+        if (string.IsNullOrEmpty(key)) return null;
+        if (contentRegistry != null) { var r = contentRegistry.GetRole(key); if (r != null) return r; }
+        allRolesDict.TryGetValue(key, out var found);
+        return found;
+    }
+
+    private EquipmentData ResolveEquipById(string key)
+    {
+        if (string.IsNullOrEmpty(key)) return null;
+        if (contentRegistry != null) { var e = contentRegistry.GetEquipment(key); if (e != null) return e; }
+        allEquipsDict.TryGetValue(key, out var found);
+        return found;
+    }
+
+    private SkillData ResolveSkillById(string key)
+    {
+        if (string.IsNullOrEmpty(key)) return null;
+        if (contentRegistry != null) { var s = contentRegistry.GetSkill(key); if (s != null) return s; }
+        allSkillsDict.TryGetValue(key, out var found);
+        return found;
     }
 
     private void EnterLevelNodeUI()
@@ -1632,19 +1906,26 @@ public class GameManager : MonoBehaviour
         allSkillsDict.Clear();
         allRolesDict.Clear();
 
+        // 0. 优先纳入 M1 全量内容注册表（稳定 ID + Asset Name 双键注册）
+        if (contentRegistry != null)
+        {
+            contentRegistry.RebuildLookup();
+            RegisterRoleList(contentRegistry.roles);
+            RegisterSkillList(contentRegistry.skills);
+            RegisterEquipList(contentRegistry.equipments);
+        }
+
         if (playerProfile != null)
         {
             RegisterRole(playerProfile.playerRoleAsset);
             RegisterEquip(playerProfile.equippedWeapon);
             RegisterEquip(playerProfile.equippedArmor);
+            RegisterEquip(playerProfile.equippedValve);
             if (playerProfile.equippedAccessories != null)
-            {
                 foreach (var acc in playerProfile.equippedAccessories) RegisterEquip(acc);
-            }
             if (playerProfile.storageEquipments != null)
-            {
                 foreach (var eq in playerProfile.storageEquipments) RegisterEquip(eq);
-            }
+            RegisterSkillSlotList(playerProfile.flatDeckSkills);
             RegisterSkillSlotList(playerProfile.equippedAttackSkills);
             RegisterSkillSlotList(playerProfile.equippedDefendSkills);
             RegisterSkillSlotList(playerProfile.equippedSpecialSkills);
@@ -1682,27 +1963,33 @@ public class GameManager : MonoBehaviour
             }
         }
 
+        // 修复基线隐患 #2：兜底查找 restUIManager，并补齐注册 2 级商店 permanentEquips2 / permanentItems2！
+        if (restUIManager == null) restUIManager = FindObjectOfType<RestUIManager>(true);
         if (restUIManager != null && restUIManager.currentShopConfig != null)
         {
             var shop = restUIManager.currentShopConfig;
             if (shop.weaponShop != null)
             {
                 RegisterEquipList(shop.weaponShop.permanentEquips);
+                RegisterEquipList(shop.weaponShop.permanentEquips2);
                 RegisterEquipList(shop.weaponShop.randomEquipsPool);
             }
             if (shop.armorShop != null)
             {
                 RegisterEquipList(shop.armorShop.permanentEquips);
+                RegisterEquipList(shop.armorShop.permanentEquips2);
                 RegisterEquipList(shop.armorShop.randomEquipsPool);
             }
             if (shop.accessoryShop != null)
             {
                 RegisterEquipList(shop.accessoryShop.permanentEquips);
+                RegisterEquipList(shop.accessoryShop.permanentEquips2);
                 RegisterEquipList(shop.accessoryShop.randomEquipsPool);
             }
             if (shop.itemShop != null)
             {
                 RegisterSkillList(shop.itemShop.permanentItems);
+                RegisterSkillList(shop.itemShop.permanentItems2);
                 RegisterSkillList(shop.itemShop.randomItemsPool);
             }
             if (shop.dojoSkillShop != null)
@@ -1715,26 +2002,39 @@ public class GameManager : MonoBehaviour
 
     private void RegisterEquip(EquipmentData eq)
     {
-        if (eq != null && !string.IsNullOrEmpty(eq.name) && !allEquipsDict.ContainsKey(eq.name))
-            allEquipsDict[eq.name] = eq;
+        if (eq == null) return;
+        string stableId = eq.GetStableId();
+        if (!string.IsNullOrEmpty(stableId) && !allEquipsDict.ContainsKey(stableId)) allEquipsDict[stableId] = eq;
+        if (!string.IsNullOrEmpty(eq.name) && !allEquipsDict.ContainsKey(eq.name)) allEquipsDict[eq.name] = eq;
     }
 
     private void RegisterSkill(SkillData sk)
     {
-        if (sk != null && !string.IsNullOrEmpty(sk.name) && !allSkillsDict.ContainsKey(sk.name))
-            allSkillsDict[sk.name] = sk;
+        if (sk == null) return;
+        string stableId = sk.GetStableId();
+        if (!string.IsNullOrEmpty(stableId) && !allSkillsDict.ContainsKey(stableId)) allSkillsDict[stableId] = sk;
+        if (!string.IsNullOrEmpty(sk.name) && !allSkillsDict.ContainsKey(sk.name)) allSkillsDict[sk.name] = sk;
     }
 
     private void RegisterRole(RoleData rd)
     {
-        if (rd != null && !string.IsNullOrEmpty(rd.name) && !allRolesDict.ContainsKey(rd.name))
+        if (rd == null) return;
+        string stableId = rd.GetStableId();
+        bool newlyAdded = false;
+        if (!string.IsNullOrEmpty(stableId) && !allRolesDict.ContainsKey(stableId)) { allRolesDict[stableId] = rd; newlyAdded = true; }
+        if (!string.IsNullOrEmpty(rd.name) && !allRolesDict.ContainsKey(rd.name)) { allRolesDict[rd.name] = rd; newlyAdded = true; }
+
+        if (newlyAdded)
         {
-            allRolesDict[rd.name] = rd;
+            RegisterEquip(rd.equippedWeapon);
+            RegisterEquip(rd.equippedArmor);
+            RegisterEquip(rd.equippedValve);
+            RegisterEquipList(rd.equippedAccessories);
             if (rd.npcSkills != null)
             {
                 foreach (var skillCfg in rd.npcSkills)
                 {
-                    if (skillCfg != null && skillCfg.skillSlot != null) 
+                    if (skillCfg != null && skillCfg.skillSlot != null)
                         RegisterSkill(skillCfg.skillSlot.skillData);
                 }
             }
@@ -1774,8 +2074,10 @@ public class GameManager : MonoBehaviour
         foreach (var entry in list)
         {
             if (entry == null) continue;
+            // 修复基线隐患 #2：补齐注册 RewardType.Skill（entry.skill）！
             if (entry.rewardType == LevelExtraRewardEntry.RewardType.Equipment) RegisterEquip(entry.equipment);
             else if (entry.rewardType == LevelExtraRewardEntry.RewardType.Item) RegisterSkill(entry.item);
+            else if (entry.rewardType == LevelExtraRewardEntry.RewardType.Skill) RegisterSkill(entry.skill);
         }
     }
 
@@ -1792,7 +2094,7 @@ public class GameManager : MonoBehaviour
             }
             list.Add(new SkillSlotSaveData
             {
-                skillDataName = slot.skillData != null ? slot.skillData.name : "",
+                skillDataName = slot.skillData != null ? slot.skillData.GetStableId() : "",
                 level = slot.level,
                 quantity = slot.quantity
             });
@@ -1811,7 +2113,11 @@ public class GameManager : MonoBehaviour
                 list.Add(null);
                 continue;
             }
-            allSkillsDict.TryGetValue(sd.skillDataName, out var skill);
+            SkillData skill = ResolveSkillById(sd.skillDataName);
+            if (skill == null)
+            {
+                Debug.LogWarning($"[GameManager] 读档未能匹配到技能资产: '{sd.skillDataName}'");
+            }
             list.Add(new SkillSlot
             {
                 skillData = skill,
@@ -2020,6 +2326,13 @@ public class GameManager : MonoBehaviour
 
     public void LoadGame()
     {
+        if (useRunNodeModeV2 && TryLoadActiveRunV2())
+            return;
+        if (useRunNodeModeV2 && hubUIManager != null)
+        {
+            EnterHubSceneUI();
+            return;
+        }
         LoadGameWithKey("SwordMasterDuel_SaveData");
     }
 
@@ -2230,11 +2543,13 @@ public class GameManager : MonoBehaviour
 
     public bool HasSave()
     {
+        if (useRunNodeModeV2 && SaveSystem.HasActiveRun()) return true;
         return PlayerPrefs.HasKey("SwordMasterDuel_SaveData");
     }
 
     public void ClearSave()
     {
+        SaveSystem.ClearRunSave(); // 仅清除单局存档，永不删 MetaSave！
         PlayerPrefs.DeleteKey("SwordMasterDuel_SaveData");
         PlayerPrefs.DeleteKey("FirstTimeBattleTutorialShown");
         PlayerPrefs.DeleteKey("SwordMasterDuel_SpecialSaveData");
@@ -2261,6 +2576,9 @@ public class GameManager : MonoBehaviour
         if (restUIManager != null) restUIManager.gameObject.SetActive(false);
         if (battleResultUI != null) battleResultUI.gameObject.SetActive(false);
         if (intermediateResultUI != null) intermediateResultUI.SetActive(false);
+        HideAllRunOverlays();
+        if (inquiryDialogueUI != null && inquiryDialogueUI.dialoguePanelRoot != null)
+            inquiryDialogueUI.dialoguePanelRoot.SetActive(false);
 
         if (mainMenuPanel != null)
         {
@@ -2279,12 +2597,13 @@ public class GameManager : MonoBehaviour
     [UnityEditor.MenuItem("SwordMaster/Clear Save Data")]
     public static void ClearSaveDataMenu()
     {
+        SaveSystem.ClearAllSaves();
         PlayerPrefs.DeleteKey("SwordMasterDuel_SaveData");
         PlayerPrefs.DeleteKey("FirstTimeBattleTutorialShown");
         PlayerPrefs.DeleteKey("SwordMasterDuel_PlayCount");
         PlayerPrefs.DeleteKey("SwordMasterDuel_SpecialSaveData");
         PlayerPrefs.Save();
-        Debug.Log("<color=red>[Editor] Save data cleared successfully!</color>");
+        Debug.Log("<color=red>[Editor] Legacy & M1 dual-layer save data cleared successfully!</color>");
     }
 #endif
 

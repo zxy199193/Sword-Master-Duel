@@ -487,79 +487,11 @@ public class OpponentInfoPanelUI : MonoBehaviour
         gameObject.SetActive(false);
     }
 
-    private int GetFinalVitality(RoleData role)
-    {
-        int finalVit = role.vitality;
-        if (role.equippedWeapon != null) finalVit += role.equippedWeapon.bonusVitality;
-        if (role.equippedArmor != null) finalVit += role.equippedArmor.bonusVitality;
-        if (role.equippedAccessories != null)
-        {
-            foreach (var acc in role.equippedAccessories) if (acc != null) finalVit += acc.bonusVitality;
-        }
-        return finalVit;
-    }
-
-    private int GetFinalEndurance(RoleData role)
-    {
-        int finalEnd = role.endurance;
-        if (role.equippedWeapon != null) finalEnd += role.equippedWeapon.bonusEndurance;
-        if (role.equippedArmor != null) finalEnd += role.equippedArmor.bonusEndurance;
-        if (role.equippedAccessories != null)
-        {
-            foreach (var acc in role.equippedAccessories) if (acc != null) finalEnd += acc.bonusEndurance;
-        }
-        return finalEnd;
-    }
-
-    private int GetFinalStrength(RoleData role)
-    {
-        int finalStr = role.strength;
-        if (role.equippedWeapon != null) finalStr += role.equippedWeapon.bonusStrength;
-        if (role.equippedArmor != null) finalStr += role.equippedArmor.bonusStrength;
-        if (role.equippedAccessories != null)
-        {
-            foreach (var acc in role.equippedAccessories) if (acc != null) finalStr += acc.bonusStrength;
-        }
-        return finalStr;
-    }
-
-    private int GetFinalMentality(RoleData role)
-    {
-        int finalMen = role.mentality;
-        if (role.equippedWeapon != null) finalMen += role.equippedWeapon.bonusMentality;
-        if (role.equippedArmor != null) finalMen += role.equippedArmor.bonusMentality;
-        if (role.equippedAccessories != null)
-        {
-            foreach (var acc in role.equippedAccessories) if (acc != null) finalMen += acc.bonusMentality;
-        }
-        return finalMen;
-    }
-
-    private int GetFinalMaxLife(RoleData role)
-    {
-        int total = role.maxBasicLife + GetFinalVitality(role) * 6;
-        if (role.equippedWeapon != null) total += role.equippedWeapon.bonusLife;
-        if (role.equippedArmor != null) total += role.equippedArmor.bonusLife;
-        if (role.equippedAccessories != null)
-        {
-            foreach (var acc in role.equippedAccessories) if (acc != null) total += acc.bonusLife;
-        }
-        return total;
-    }
-
-    private int GetFinalMaxStamina(RoleData role)
-    {
-        int baseMax = role.maxStamina + Mathf.FloorToInt(GetFinalEndurance(role) / 4f);
-        if (role.equippedWeapon != null) baseMax += role.equippedWeapon.bonusStamina;
-        if (role.equippedArmor != null) baseMax += role.equippedArmor.bonusStamina;
-        if (role.equippedAccessories != null)
-        {
-            foreach (var acc in role.equippedAccessories) if (acc != null) baseMax += acc.bonusStamina;
-        }
-        if (role.equippedAccessories != null)
-        {
-            foreach (var acc in role.equippedAccessories) if (acc != null) baseMax += acc.bonusStamina;
-        }
-        return Mathf.Max(1, baseMax);
-    }
+    private int GetFinalVitality(RoleData role) => CombatMath.CalculateRoleFinalVitality(role);
+    private int GetFinalEndurance(RoleData role) => CombatMath.CalculateRoleFinalEndurance(role);
+    private int GetFinalStrength(RoleData role) => CombatMath.CalculateRoleFinalStrength(role);
+    private int GetFinalMentality(RoleData role) => CombatMath.CalculateRoleFinalMentality(role);
+    private int GetFinalMaxLife(RoleData role) => CombatMath.CalculateRoleMaxLife(role);
+    // 修复基线隐患 #6：移除重复累加饰品体力的双循环，统一走 CombatMath
+    private int GetFinalMaxStamina(RoleData role) => CombatMath.CalculateRoleMaxStamina(role);
 }

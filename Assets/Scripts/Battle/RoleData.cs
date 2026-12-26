@@ -2,6 +2,18 @@ using System.Collections.Generic;
 using UnityEngine;
 using System;
 
+public enum RoleArchetype
+{
+    Player = 0,
+    Soldier = 1,
+    Knight = 2,
+    Swordsman = 3,
+    Assassin = 4,
+    Boss = 5,
+    FinalBoss = 6,
+    GuestBoss = 7 // 跨关乱入彩蛋 Boss（哈得三友：BS-EX01/02/03）
+}
+
 [Serializable]
 public class SkillSlot
 {
@@ -19,6 +31,11 @@ public class SkillSlot
 [CreateAssetMenu(fileName = "NewRole", menuName = "SwordMaster/Role Data")]
 public class RoleData : ScriptableObject
 {
+    [Header("稳定主键与 L1 归属 (M1)")]
+    public string id;
+    public string stageId = "STG-01";
+    public RoleArchetype archetype = RoleArchetype.Soldier;
+
     [Header("角色信息")]
     public string roleName;
     [TextArea] public string roleDescription;
@@ -41,6 +58,7 @@ public class RoleData : ScriptableObject
     [Header("敌方专属装备配置 (NPC有效)")]
     public EquipmentData equippedWeapon;
     public EquipmentData equippedArmor;
+    public EquipmentData equippedValve;
     public List<EquipmentData> equippedAccessories = new List<EquipmentData>();
 
     [Header("AI 精准度偏差")]
@@ -61,12 +79,39 @@ public class RoleData : ScriptableObject
     [Tooltip("敌人强度等级(1~5)，对应 EnemyDifficultyDatabase 中的分级池，填完后记得将该敌人加入数据库对应等级")]
     [Range(1, 5)] public int difficultyLevel = 1;
 
-    [Tooltip("是否为关底 Boss（开启后无法撤退）")]
+    [Tooltip("是否为关底 Boss（开启后强制禁止撤退、切换 Boss BGM 与触发蓄力 VFX）")]
     public bool isBoss;
+    [Tooltip("是否为唯一终局 Boss (BS-FINAL)")]
+    public bool isFinalBoss;
+    [Tooltip("是否为跨关随机乱入彩蛋 Boss（哈得三友：BS-EX01/02/03，按关序 1/2/3 动态缩放）")]
+    public bool isCrossStageGuestBoss;
+    [Tooltip("是否拥有战前问心环节 (BS-02A / BS-03A)")]
+    public bool hasInquiry;
+
+    [Header("Boss 视觉余量与 3 独立蓄力 VFX 挂点槽 (M6-v1.19)")]
+    [Tooltip("受击/后仰整体偏移余量（1x 像素；如 BS-01A 需填 (-7, 0) 左移 6~8px 避免右侧出屏）")]
+    public Vector2 hitShiftAllowance = Vector2.zero;
+    [Tooltip("3 处独立蓄力 VFX 挂点槽名（如 BS-01A: mask_crack_vfx / chest_furnace_vfx / back_kiln_vfx）")]
+    public string[] chargeVfxSlotNames = new string[3] { "mask_crack_vfx", "chest_furnace_vfx", "back_kiln_vfx" };
+
+    [Header("Boss 蓄力与问心削弱参数 (M1)")]
+    public int bossChargeCycleTurns = 3;
+    public string bossUltimateSkillId;
+    [Tooltip("破除 Boss 护甲耐久时是否打断其蓄力并挂【破绽暴露】")]
+    public bool bossShieldBreakInterruptsCharge = true;
+    [Range(0f, 1f)] public float inquiryWeakenedArmorPct = 0f;
+    public bool inquiryDisablesRepair = false;
+    public float inquiryInterceptBonusWidth = 0f;
     
-    [Tooltip("击败该敌人可获得的金币奖励")]
+    [Tooltip("击败该敌人可获得的黑炭(旧金币) / 净水 / 经验奖励")]
     public int goldReward = 50;
+    public int waterReward = 0;
     public int expReward = 50;
+
+    public string GetStableId() => string.IsNullOrEmpty(id) ? name : id;
+
+    public bool IsAnyBoss => isBoss || isFinalBoss || isCrossStageGuestBoss ||
+                             archetype == RoleArchetype.Boss || archetype == RoleArchetype.FinalBoss || archetype == RoleArchetype.GuestBoss;
 
     // ==========================================
     // 编辑器自动化：强制锁定数组长度并填充默认值
@@ -88,6 +133,7 @@ public class RoleData : ScriptableObject
         {
             foreach (var config in npcSkills)
             {
+                if (config == null) continue;
                 if (config.phaseWeights == null || config.phaseWeights.Length != 4)
                 {
                     int[] newWeights = new int[4] { 10, -1, -1, -1 };

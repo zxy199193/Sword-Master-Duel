@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b8f74d839990204da0b1c3dea4649c3, type: 3}
+  m_Name: DLG-NPC04-SHOP
+  m_EditorClassIdentifier: 
+  id: DLG-NPC04-SHOP
+  speakerNpcOrRoleId: NPC-04
+  triggerContext: 4
+  requiredClueId: 
+  defaultPortrait: {fileID: 0}
+  lines:
+  - speakerId: NPC-04
+    speakerName: "\u7B11\u8BED"
+    text: "\u5443\u2026\u2026\u6B47\u70AD\u6808\u5F80\u54EA\u8FB9\u8D70\u6765\u7740\uFF1F"
+    portraitOverride: {fileID: 0}
+  - speakerId: NPC-04
+    speakerName: "\u7B11\u8BED"
+    text: "\u53C8\u8D70\u5C94\u4E86\uFF0C\u987A\u4FBF\u4E70\u4E24\u5757\u70AD\uFF1F"
+    portraitOverride: {fileID: 0}
+  choices: []

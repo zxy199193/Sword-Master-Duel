@@ -1,0 +1,73 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 608e1027dbec7dc4a8438b4248abfb17, type: 3}
+  m_Name: SK-ITM-03
+  m_EditorClassIdentifier: 
+  id: SK-ITM-03
+  skillPath: 0
+  isFreeUtility: 1
+  endsPlayerTurn: 0
+  triggersInterceptOnDefend: 0
+  isSteamVentSkill: 0
+  consumesBlazeSteam: 0
+  enablesArmDiff: 0
+  skillName: "\u6DEC\u706B\u6CB9"
+  description: "\u62B9\u6CB9\u64E6\u5203\uFF1A\u81EA\u8EAB\u83B7\u5F972\u56DE\u5408\u3010\u96C6\u4E2D\u3011\u5E76\u7ACB\u523B\u63D0\u632F15\u70B9\u5FC3\u706B\u3002"
+  skillIcon: {fileID: 0}
+  skillType: 4
+  animationTriggerName: Defend
+  staminaCosts: 000000000000000000000000
+  basicDamages:
+  - 0
+  - 0
+  - 0
+  basicDefends:
+  - 0
+  - 0
+  - 0
+  hitAmends:
+  - 0
+  - 0
+  - 0
+  coalBoostCost: 0
+  heartFireDeltas: 0f0000000f0000000f000000
+  furnacePressureDeltas: 000000000000000000000000
+  interceptSteadyWidths:
+  - 0
+  - 0
+  - 0
+  interceptPerfectWidths:
+  - 0
+  - 0
+  - 0
+  isConsumable: 1
+  price: 24
+  hitTimes: 1
+  hitBarConfig:
+    baseSpeed: 95
+    baseSlowdown: 110
+    actionTime: 0
+    sections: []
+  castEffectPrefab: {fileID: 0}
+  castSoundEffect: {fileID: 0}
+  effects:
+  - rid: 4068133150220091402
+  references:
+    version: 2
+    RefIds:
+    - rid: 4068133150220091402
+      type: {class: ApplyStatusEffect, ns: , asm: Assembly-CSharp}
+      data:
+        statusType: 1
+        baseDurations: 020000000200000002000000
+        applyToSelf: 1
+        ignoreMentalityBonus: 1

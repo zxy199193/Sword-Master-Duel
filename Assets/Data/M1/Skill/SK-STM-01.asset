@@ -1,0 +1,82 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 608e1027dbec7dc4a8438b4248abfb17, type: 3}
+  m_Name: SK-STM-01
+  m_EditorClassIdentifier: 
+  id: SK-STM-01
+  skillPath: 2
+  isFreeUtility: 0
+  endsPlayerTurn: 0
+  triggersInterceptOnDefend: 0
+  isSteamVentSkill: 0
+  consumesBlazeSteam: 0
+  enablesArmDiff: 1
+  skillName: "\u84C4\u538B\u91CD\u7838"
+  description: "\u501F\u62A4\u81C2\u70ED\u6C7D\u4E0B\u538B\u91CD\u5288\uFF1A\u5927\u5E45\u63A8\u9AD8\u7089\u538B\u5E76\u5BF9\u62A4\u7532\u4E0E\u957F\u751F\u94DC\u58F3\u9020\u6210\u989D\u5916\u788E\u7532\u4F24\u5BB3\u3002"
+  skillIcon: {fileID: 0}
+  skillType: 0
+  animationTriggerName: HeavyAttack
+  staminaCosts: 020000000200000002000000
+  basicDamages:
+  - 8
+  - 10
+  - 12
+  basicDefends:
+  - 0
+  - 0
+  - 0
+  hitAmends:
+  - 0
+  - 0
+  - 0
+  coalBoostCost: 0
+  heartFireDeltas: 000000000000000000000000
+  furnacePressureDeltas: 16000000180000001a000000
+  interceptSteadyWidths:
+  - 0
+  - 0
+  - 0
+  interceptPerfectWidths:
+  - 0
+  - 0
+  - 0
+  isConsumable: 0
+  price: 35
+  hitTimes: 1
+  hitBarConfig:
+    baseSpeed: 95
+    baseSlowdown: 110
+    actionTime: 0
+    sections:
+    - level: 1
+      axisPosition: 50
+      width: 38
+    - level: 2
+      axisPosition: 50
+      width: 20
+    - level: 3
+      axisPosition: 50
+      width: 9
+    - level: 4
+      axisPosition: 50
+      width: 4
+  castEffectPrefab: {fileID: 0}
+  castSoundEffect: {fileID: 0}
+  effects:
+  - rid: 4068133150220091413
+  references:
+    version: 2
+    RefIds:
+    - rid: 4068133150220091413
+      type: {class: AntiShieldDamageEffect, ns: , asm: Assembly-CSharp}
+      data:
+        extraShieldDamages: 06000000080000000a000000

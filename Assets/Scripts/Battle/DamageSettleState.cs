@@ -3,20 +3,21 @@ using UnityEngine;
 using static GlobalBattleRules;
 
 /// <summary>
-/// 伤害结算状态：监听动画事件并逐段结算多段攻击的伤害与表现
+/// 伤害结算状态（M1 升级版）：
+/// 1) 仅订阅当前攻击者的 OnAnimHitPoint，杜绝非攻击方动画事件错乱触发；
+/// 2) 接入 CombatMath 单乘区力量曲线 + 双道心火/炽汽倍率 + 秦老将「残年记忆」；
+/// 3) 多段攻击中途目标阵亡自动短路，且无动画事件兜底保护；
+/// 4) V2 融合模式下支持攻击结算后回到 PlayerActionState 继续出招或进入 EnemyActionState。
 /// </summary>
 public class DamageSettleState : BattleState
 {
     private float stateTimer = 0f;
     private int currentHitIndex = 0;
-    private float animEndTime = 3.5f;
+    private float animEndTime = 2.6f;
     private bool isFinished = false;
+    private BattleEntity subscribedAttacker;
 
     public DamageSettleState(BattleManager manager) : base(manager) { }
-
-    // ==========================================
-    // Lifecycle Methods
-    // ==========================================
 
     public override void Enter()
     {
@@ -24,68 +25,101 @@ public class DamageSettleState : BattleState
         currentHitIndex = 0;
         isFinished = false;
 
-        battleManager.playerEntity.OnAnimHitPoint += ExecuteDamage;
-        battleManager.enemyEntity.OnAnimHitPoint += ExecuteDamage;
-
         BattleEntity attacker = battleManager.isPlayerAttacking ? battleManager.playerEntity : battleManager.enemyEntity;
         SkillSlot attackSlot = battleManager.isPlayerAttacking ? battleManager.currentPlayerSkill : battleManager.currentEnemySkill;
         SkillData attackSkill = attackSlot != null ? attackSlot.skillData : null;
 
+        subscribedAttacker = attacker;
+        if (subscribedAttacker != null)
+        {
+            subscribedAttacker.OnAnimHitPoint += ExecuteDamage;
+        }
+
         if (battleManager.currentHitResults.Count == 0 && battleManager.currentAttackTimeout)
         {
-            Debug.Log("[DamageSettleState] 攻击超时，未输入任何有效指令。");
-            if (attacker != null && attacker.consecutiveHitDamageBonus > 0)
-            {
-                attacker.consecutiveHitDamageBonus = 0;
-                Debug.Log($"[{attacker.roleData.roleName}] 攻击超时，重置连击伤害加成为 0");
-            }
-            battleManager.StartCoroutine(DelayFinish(1.0f));
+            Debug.Log("[DamageSettleState] 攻击超时，未输入有效指令。");
+            if (attacker != null) attacker.consecutiveHitDamageBonus = 0;
+            battleManager.StartCoroutine(DelayFinish(0.6f));
         }
         else if (attacker != null && attackSkill != null)
         {
-            attacker.PlayAnim(attackSkill.animationTriggerName);
+            // 若主角配了独立刀光 VFX，立即触发（按流派自动挑暗红/白汽/双叠）
+            if (attacker.isPlayer && battleManager.playerVisualController != null)
+            {
+                battleManager.playerVisualController.PlaySlashVfx(attackSkill.skillPath);
+            }
+
+            if (attacker.animator != null && attacker.animator.runtimeAnimatorController != null)
+            {
+                attacker.PlayAnim(string.IsNullOrEmpty(attackSkill.animationTriggerName) ? "Attack" : attackSkill.animationTriggerName);
+            }
+            else
+            {
+                // 占位静帧尚无 Animator Controller / AnimationEvent 时，直接按节奏逐段触发结算！
+                battleManager.StartCoroutine(FallbackHitSequenceRoutine());
+            }
+        }
+        else
+        {
+            battleManager.StartCoroutine(DelayFinish(0.2f));
         }
     }
 
     public override void Execute()
     {
         if (isFinished) return;
-
         stateTimer += Time.deltaTime;
-
         if (stateTimer >= animEndTime)
         {
-            isFinished = true;
-            FinishStateAndTurn();
+            // 兜底：若动画缺少 HitPoint 帧事件导致尚未结算完，在超时前补完所有段数
+            while (currentHitIndex < Mathf.Max(1, battleManager.currentHitResults.Count))
+            {
+                ExecuteDamage();
+            }
+            if (!isFinished)
+            {
+                isFinished = true;
+                FinishStateAndTurn();
+            }
         }
     }
 
     public override void Exit()
     {
-        battleManager.playerEntity.OnAnimHitPoint -= ExecuteDamage;
-        battleManager.enemyEntity.OnAnimHitPoint -= ExecuteDamage;
+        if (subscribedAttacker != null)
+        {
+            subscribedAttacker.OnAnimHitPoint -= ExecuteDamage;
+            subscribedAttacker = null;
+        }
     }
 
-    // ==========================================
-    // Damage Execution
-    // ==========================================
+    private IEnumerator FallbackHitSequenceRoutine()
+    {
+        int total = Mathf.Max(1, battleManager.currentHitResults.Count);
+        for (int i = 0; i < total; i++)
+        {
+            if (isFinished) yield break;
+            yield return new WaitForSeconds(i == 0 ? 0.18f : 0.22f);
+            if (!isFinished) ExecuteDamage();
+        }
+    }
 
     private void ExecuteDamage()
     {
-        var results = battleManager.currentHitResults;
-        HitSection? currentHit = null;
+        if (isFinished) return;
 
-        if (currentHitIndex < results.Count)
-        {
-            currentHit = results[currentHitIndex];
-        }
+        var results = battleManager.currentHitResults;
+        HitSection? currentHit = (currentHitIndex < results.Count) ? results[currentHitIndex] : null;
 
         ApplyDamageLogic(currentHit);
         currentHitIndex++;
 
-        if (currentHitIndex >= Mathf.Max(1, results.Count))
+        BattleEntity defender = battleManager.isPlayerAttacking ? battleManager.enemyEntity : battleManager.playerEntity;
+        bool targetDead = defender != null && defender.currentBasicLife <= 0;
+
+        if (targetDead || currentHitIndex >= Mathf.Max(1, results.Count))
         {
-            battleManager.StartCoroutine(DelayFinish(0.5f));
+            battleManager.StartCoroutine(DelayFinish(0.45f));
         }
     }
 
@@ -98,17 +132,14 @@ public class DamageSettleState : BattleState
         SkillData skill = attackSlot != null ? attackSlot.skillData : null;
         int level = attackSlot != null ? attackSlot.level : 1;
 
+        if (attacker == null || defender == null || defender.currentBasicLife <= 0) return;
+
         bool isPlayerTakingDamage = !battleManager.isPlayerAttacking;
 
-        // 看破机制判定：如果防御方有看破，且攻击方技能与上回合一致，则必定闪避
-        bool isInsightDodged = false;
-        if (defender.activeStatuses.ContainsKey(StatusType.Insight) && skill != null && skill == attacker.lastUsedAttackSkill)
-        {
-            isInsightDodged = true;
-            Debug.Log($"<color=#00FFFF>[看破触发] {defender.roleData.roleName} 看穿了 {attacker.roleData.roleName} 的招式 {skill.skillName}！</color>");
-        }
+        bool isInsightDodged = defender.activeStatuses.ContainsKey(StatusType.Insight) &&
+                               skill != null && skill == attacker.lastUsedAttackSkill;
 
-        bool hasMissDamageEffect = attacker.HasEquipEffect<GlobalBattleRules.MissDamageEquipEffect>(out _);
+        bool hasMissDamageEffect = attacker.HasEquipEffect<MissDamageEquipEffect>(out _);
         if (!hit.HasValue && hasMissDamageEffect && !isInsightDodged && skill != null)
         {
             hit = new HitSection { level = SectionLevel.Level0, width = 0, axisPosition = 0 };
@@ -119,301 +150,192 @@ public class DamageSettleState : BattleState
             if (!attacker.isPlayer)
             {
                 attacker.currentAiReactionTolerance = (attacker.roleData != null) ? attacker.roleData.aiReactionTolerance : 0.2f;
-                Debug.Log($"<color=green>[AI 精准度恢复] {attacker.roleData.roleName} 命中目标，精准度偏差恢复至默认值：{attacker.currentAiReactionTolerance}</color>");
             }
 
             float multiplier = GlobalBattleRules.GetHitMultiplier(hit.Value.level);
-            if (hit.Value.level == SectionLevel.Level0 && hasMissDamageEffect)
-            {
-                multiplier = 0.5f;
-                Debug.Log($"[{attacker.roleData.roleName}] 触发必中残响！Miss转化为0.5倍伤害！");
-            }
+            if (hit.Value.level == SectionLevel.Level0 && hasMissDamageEffect) multiplier = 0.5f;
+
             int finalStrength = attacker.GetFinalStrength();
-            float weaponAtkFactor = 1.0f;
+            float weaponAtkFactor = attacker.GetEquippedWeapon() != null ? attacker.GetEquippedWeapon().atkFactor : 1.0f;
+            if (attacker.activeStatuses.ContainsKey(StatusType.Sharpened)) weaponAtkFactor += 0.5f;
 
-            if (battleManager.isPlayerAttacking && GameManager.Instance != null)
-            {
-                PlayerProfile profile = GameManager.Instance.playerProfile;
-                if (profile.equippedWeapon != null) weaponAtkFactor = profile.equippedWeapon.atkFactor;
-            }
-            else
-            {
-                // 敌人：从 roleData 上的装备读取武器攻击倍率
-                if (attacker.roleData.equippedWeapon != null)
-                    weaponAtkFactor = attacker.roleData.equippedWeapon.atkFactor;
-            }
-
-            // 磨刀石效果：锐化状态增加 0.5 倍率
-            if (attacker.activeStatuses.ContainsKey(StatusType.Sharpened))
-            {
-                weaponAtkFactor += 0.5f;
-            }
-
-            if (skill.effects != null && skill.effects.Count > 0)
+            if (skill.effects != null)
             {
                 foreach (var effect in skill.effects)
-                {
-                    if (effect != null)
-                    {
-                        effect.OnPreDamageSettle(attacker, defender, battleManager, level, multiplier, weaponAtkFactor);
-                    }
-                }
+                    effect?.OnPreDamageSettle(attacker, defender, battleManager, level, multiplier, weaponAtkFactor);
             }
 
             int equipDamageModifier = 0;
             equipDamageModifier += battleManager.TriggerEquipEffects(attacker, EquipTriggerTiming.OnAttackHit, hit.Value.level);
             equipDamageModifier += battleManager.TriggerEquipEffects(defender, EquipTriggerTiming.OnDefendHit, hit.Value.level);
 
-            // 1. 收集攻击方的特效增伤
             int skillEffectBaseDamageMod = 0;
-            if (skill.effects != null && skill.effects.Count > 0)
+            if (skill.effects != null)
             {
                 foreach (var effect in skill.effects)
-                {
-                    if (effect != null)
-                    {
-                        skillEffectBaseDamageMod += effect.GetBaseDamageModifier(attacker, defender, battleManager, level);
-                    }
-                }
+                    skillEffectBaseDamageMod += effect != null ? effect.GetBaseDamageModifier(attacker, defender, battleManager, level) : 0;
             }
 
-            // 2. 收集防御方的特效减伤
             SkillSlot defendSlot = battleManager.isPlayerAttacking ? battleManager.currentEnemySkill : battleManager.currentPlayerSkill;
             SkillData defendSkill = defendSlot != null ? defendSlot.skillData : null;
             int defendLevel = defendSlot != null ? defendSlot.level : 1;
 
             int skillEffectDefenseMod = 0;
-            if (defendSkill != null && defendSkill.effects != null && defendSkill.effects.Count > 0)
+            if (defendSkill != null && defendSkill.effects != null)
             {
                 foreach (var effect in defendSkill.effects)
-                {
-                    if (effect != null)
-                    {
-                        skillEffectDefenseMod += effect.GetDefenseModifier(defender, attacker, battleManager, defendLevel, hit.Value.level);
-                    }
-                }
+                    skillEffectDefenseMod += effect != null ? effect.GetDefenseModifier(defender, attacker, battleManager, defendLevel, hit.Value.level) : 0;
             }
 
-            // 3. 计算最终伤害:
-            // (技能基础伤害 + 各类修正 + 每4点力量+1基础伤害 - 减伤) × 武器倍率 × 打击条倍率 × 力量百分比增幅(1 + 0.03×力量)
             int attackTypeBonus = battleManager.GetSkillTypeBonus(attacker, SkillType.Attack);
-            int strengthFlatBonus = finalStrength / 4;  // 每4点力量 +1 基础伤害
-            float totalBaseDamage = skill.GetBasicDamage(level) + strengthFlatBonus + equipDamageModifier + skillEffectBaseDamageMod + attackTypeBonus + attacker.consecutiveHitDamageBonus;
+            int strengthFlatBonus = CombatMath.CalculateStrengthFlatBonus(finalStrength);
+            float totalBaseDamage = skill.GetBasicDamage(level) + strengthFlatBonus + equipDamageModifier +
+                                    skillEffectBaseDamageMod + attackTypeBonus + attacker.consecutiveHitDamageBonus;
 
-            if (defendSkill != null && defendSkill.skillType == SkillType.Defend && attacker.HasEquipEffect<GlobalBattleRules.DoubleDamageOnDefendEquipEffect>(out _))
+            if (defendSkill != null && defendSkill.skillType == SkillType.Defend &&
+                attacker.HasEquipEffect<DoubleDamageOnDefendEquipEffect>(out _))
             {
-                totalBaseDamage *= 2;
-                Debug.Log($"[{attacker.roleData.roleName}] 触发破防增伤！基础伤害翻倍！");
+                totalBaseDamage *= 2f;
             }
 
-            if (attacker.HasEquipEffect<GlobalBattleRules.SubSkillDamageBoostEquipEffect>(out var subSkillBoostEff))
+            if (attacker.HasEquipEffect<SubSkillDamageBoostEquipEffect>(out var subSkillBoostEff))
             {
                 SkillSlot subSlot = battleManager.isPlayerAttacking ? battleManager.currentPlayerSubSkill : battleManager.currentEnemySubSkill;
                 if (subSlot != null && subSlot.skillData != null && subSlot.skillData.skillType == SkillType.Special)
-                {
                     totalBaseDamage += subSkillBoostEff.damageBoost;
-                    Debug.Log($"[{attacker.roleData.roleName}] 触发连击增伤！额外增加 {subSkillBoostEff.damageBoost} 伤害！");
-                }
-            }
-            
-            if (attacker.activeStatuses.ContainsKey(StatusType.Excited))
-            {
-                totalBaseDamage += 6;
             }
 
-            if (attacker.activeStatuses.ContainsKey(StatusType.Enraged))
-            {
-                totalBaseDamage += 6;
-            }
-
-            if (attacker.activeStatuses.ContainsKey(StatusType.FireEnchant) && skill.skillType == SkillType.Attack)
-            {
-                totalBaseDamage += 2;
-            }
-
-            if (attacker.activeStatuses.ContainsKey(StatusType.Drunk) && skill.skillType == SkillType.Attack)
-            {
-                totalBaseDamage += 4;
-            }
+            if (attacker.activeStatuses.ContainsKey(StatusType.Excited)) totalBaseDamage += 6f;
+            if (attacker.activeStatuses.ContainsKey(StatusType.Enraged)) totalBaseDamage += 6f;
+            if (attacker.activeStatuses.ContainsKey(StatusType.FireEnchant) && skill.skillType == SkillType.Attack) totalBaseDamage += 2f;
+            if (attacker.activeStatuses.ContainsKey(StatusType.Drunk) && skill.skillType == SkillType.Attack) totalBaseDamage += 4f;
 
             int totalReduction = Mathf.RoundToInt(defender.tempDamageReduction) + skillEffectDefenseMod;
+            float basePositiveDamage = Mathf.Max(0f, totalBaseDamage);
 
-            float netBaseDamage = Mathf.Max(0, totalBaseDamage - totalReduction);
-            float strengthPercentBonus = 1f + 0.03f * finalStrength;  // 每点力量 +3% 技能伤害
-            int finalDamage = Mathf.RoundToInt(weaponAtkFactor * multiplier * netBaseDamage * strengthPercentBonus);
+            // P0-3(a): 力量与双道乘区由连乘改为单一加法池，防止高力+双道叠爆
+            float strengthMult = CombatMath.CalculateStrengthDamageMultiplier(finalStrength);
+            float dualPathMult = CombatMath.CalculateDualPathDamageMultiplier(attacker);
+            float powerPoolMult = 1f + (strengthMult - 1f) + (dualPathMult - 1f);
 
-            // [伤害公式日志] 每次命中输出计算过程，方便数值验证
+            // P0-3(c): ExposedFlaw（破绽暴露）统一易伤倍率 = 1.25f（对齐 T1 84,000 场仿真模型）
+            float flawVulnerability = defender.activeStatuses.ContainsKey(StatusType.ExposedFlaw)
+                ? CombatMath.ExposedFlawVulnerabilityMultiplier
+                : 1.0f;
+
+            // BS-03A 秦老将「残年记忆」：连续重复使用同一攻击招式产生渐进减伤（问心成功后减半）
+            float memoryResMult = 1.0f;
+            if (!defender.isPlayer && defender.roleData != null && defender.roleData.GetStableId() == SMDL1Registry.BS_03A &&
+                attacker.lastUsedAttackSkill == skill && attacker.lastUsedAttackSkillRepeatCount > 0)
             {
-                int skillBase = Mathf.RoundToInt(skill.GetBasicDamage(level));
-                int excitedBonus = attacker.activeStatuses.ContainsKey(StatusType.Excited) ? 6 : 0;
-                int enragedBonus = attacker.activeStatuses.ContainsKey(StatusType.Enraged) ? 6 : 0;
-                int fireEnchantBonus = (attacker.activeStatuses.ContainsKey(StatusType.FireEnchant) && skill.skillType == SkillType.Attack) ? 2 : 0;
-                int drunkBonus = (attacker.activeStatuses.ContainsKey(StatusType.Drunk) && skill.skillType == SkillType.Attack) ? 4 : 0;
-                int consecutiveHitBonus = attacker.consecutiveHitDamageBonus;
-                string correctionBreakdown = $"力量:{strengthFlatBonus}+装备:{equipDamageModifier}+特效:{skillEffectBaseDamageMod}+攻击类型:{attackTypeBonus}+亢奋:{excitedBonus}+狂暴:{enragedBonus}+火焰附加:{fireEnchantBonus}+醉酒:{drunkBonus}+连击命中:{consecutiveHitBonus}-减伤:{totalReduction}";
-                Debug.Log(
-                    $"<color=#FFD700>[伤害结算] {attacker.roleData.roleName} -> {defender.roleData.roleName}\n" +
-                    $"最终伤害 = (基础伤害[{skillBase}] + 修正[{correctionBreakdown}]) " +
-                    $"× 武器倍率[{weaponAtkFactor:F2}] × 打击条倍率[{multiplier:F2}] × 力量增幅[{strengthPercentBonus:F2}] = {finalDamage}</color>"
-                );
+                float step = defender.isInquiryWeakened ? 0.08f : 0.15f;
+                memoryResMult = Mathf.Max(0.45f, 1.0f - step * attacker.lastUsedAttackSkillRepeatCount);
+                battleManager.SpawnGeneralPopup(false, "<color=#E88B2E>残年识招</color>");
             }
 
-            // 分身增伤：伤害增加20%
-            if (attacker.activeStatuses.ContainsKey(StatusType.Clone))
-            {
-                finalDamage = Mathf.RoundToInt(finalDamage * 1.2f);
-                Debug.Log($"<color=cyan>[{attacker.roleData.roleName}] 触发分身！伤害增加20% -> {finalDamage}</color>");
-            }
+            float stageScaleMult = attacker.runtimeDamageScale > 0f ? attacker.runtimeDamageScale : 1f;
+            float cloneMult = attacker.activeStatuses.ContainsKey(StatusType.Clone) ? 1.2f : 1.0f;
 
-            // 造成最终伤害
-            bool hitLanded = false;
-            if (attacker.HasEquipEffect<GlobalBattleRules.DirectBasicLifeDamageEquipEffect>(out var directLifeEffect) && 
+            // P0-3(b): 防具/架防固定减伤移至乘区之后，并保留 25% 伤害保底（仅命中态生效，Miss/免疫仍为 0）
+            float rawAfterPower = weaponAtkFactor * multiplier * basePositiveDamage * powerPoolMult;
+            int damageFloor = Mathf.Max(1, Mathf.FloorToInt(rawAfterPower * 0.25f));
+            int rawPostMult = Mathf.RoundToInt(rawAfterPower * flawVulnerability * memoryResMult * stageScaleMult * cloneMult);
+            int finalDamage = Mathf.Max(damageFloor, rawPostMult - totalReduction);
+
+            Debug.Log(
+                $"<color=#F2C14E>[伤害结算] {attacker.roleData?.roleName} -> {defender.roleData?.roleName}: " +
+                $"基伤[{basePositiveDamage:F1}] × 武器[{weaponAtkFactor:F2}] × 打击条[{multiplier:F2}] × 加法池[{powerPoolMult:F2} (力{strengthMult:F2}/道{dualPathMult:F2})] " +
+                $"× 破绽[{flawVulnerability:F2}] - 减伤[{totalReduction}] (保底{damageFloor}) = {finalDamage}</color>"
+            );
+
+            bool hitLanded;
+            if (attacker.HasEquipEffect<DirectBasicLifeDamageEquipEffect>(out var directLifeEffect) &&
                 hit.Value.level >= directLifeEffect.minLevel && hit.Value.level <= directLifeEffect.maxLevel)
             {
-                hitLanded = defender.TakeDamage(finalDamage, true);
-                battleManager.SpawnGeneralPopup(defender.isPlayer, "<color=#FF0000>贯穿!</color>");
+                hitLanded = defender.TakeDamage(finalDamage, ignoreShield: true);
+                battleManager.SpawnGeneralPopup(defender.isPlayer, "<color=#D93829>贯穿!</color>");
             }
             else
             {
                 hitLanded = defender.TakeDamage(finalDamage);
             }
 
-            int consecutiveHitEquips = attacker.GetAllEquipEffects<GlobalBattleRules.ConsecutiveHitDamageEquipEffect>().Count;
-            if (consecutiveHitEquips > 0)
-            {
-                attacker.consecutiveHitDamageBonus += consecutiveHitEquips;
-                Debug.Log($"[{attacker.roleData.roleName}] 攻击命中，连击伤害加成增加到: +{attacker.consecutiveHitDamageBonus}");
-            }
+            int consecutiveHitEquips = attacker.GetAllEquipEffects<ConsecutiveHitDamageEquipEffect>().Count;
+            if (consecutiveHitEquips > 0) attacker.consecutiveHitDamageBonus += consecutiveHitEquips;
 
             if (hitLanded)
             {
-                if (attackSlot != null && attackSlot.skillData.skillType == SkillType.Attack)
-                {
+                if (skill.skillType == SkillType.Attack)
                     battleManager.TriggerEquipEffects(defender, EquipTriggerTiming.OnTakeAttackSkillDamage, hit.Value.level);
-                }
 
-                // 火焰附加特效：命中时给对方上 1 回合灼烧
                 if (attacker.activeStatuses.ContainsKey(StatusType.FireEnchant))
                 {
                     defender.AddStatus(StatusType.Burn, 1, attacker);
                     battleManager.SpawnGeneralPopup(defender.isPlayer, "[灼烧]");
-                    Debug.Log($"<color=orange>[{attacker.roleData.roleName}] 触发火焰附加！给 [{defender.roleData.roleName}] 施加了 1 回合灼烧。</color>");
                 }
 
-                // 血战：恢复造成最终伤害 30% 的基础生命值
                 if (attacker.activeStatuses.ContainsKey(StatusType.Bloodlust))
                 {
                     int healAmount = Mathf.FloorToInt(finalDamage * 0.3f);
                     if (healAmount > 0)
                     {
-                        attacker.currentBasicLife += healAmount;
-                        if (attacker.currentBasicLife > attacker.GetFinalMaxLife()) attacker.currentBasicLife = attacker.GetFinalMaxLife();
+                        attacker.currentBasicLife = Mathf.Min(attacker.GetFinalMaxLife(), attacker.currentBasicLife + healAmount);
                         attacker.OnHpChanged?.Invoke();
-                        battleManager.SpawnGeneralPopup(!defender.isPlayer, $"<color=green>血战 +{healAmount}</color>");
+                        battleManager.SpawnGeneralPopup(attacker.isPlayer, $"<color=#F2C14E>血战 +{healAmount}</color>");
                     }
                 }
 
-                // 播放音效
-                int hitSoundType = 1; // 正常命中
-                if (defendSkill != null && defendSkill.skillType == SkillType.Defend)
-                {
-                    hitSoundType = 2; // 被防御
-                }
+                int hitSoundType = (defendSkill != null && defendSkill.skillType == SkillType.Defend) ? 2 : 1;
+                if (AudioManager.Instance != null) AudioManager.Instance.PlayHitSound(hitSoundType);
 
-                if (AudioManager.Instance != null)
-                {
-                    AudioManager.Instance.PlayHitSound(hitSoundType);
-                }
-
-                // 播放特效和飘字
                 battleManager.SpawnHitEffect(defender.transform, hit.Value.level);
-                int hitLevelTag = (int)hit.Value.level >= 3 ? 2 : 1;
-                battleManager.SpawnDamagePopup(isPlayerTakingDamage, finalDamage.ToString(), hitLevelTag);
+                battleManager.SpawnDamagePopup(isPlayerTakingDamage, finalDamage.ToString(), (int)hit.Value.level >= 3 ? 2 : 1);
 
-                // 非防御命中时触发屏幕震动
-                if (hitSoundType != 2 && CameraShake.Instance != null)
-                {
-                    CameraShake.Instance.Shake();
-                }
+                if (hitSoundType != 2 && CameraShake.Instance != null) CameraShake.Instance.Shake();
 
-                // 触发特效 OnAttackHit 钩子
-                if (skill.effects != null && skill.effects.Count > 0)
+                if (skill.effects != null)
                 {
                     foreach (var effect in skill.effects)
                     {
-                        if (effect != null)
-                        {
-                            battleManager.currentExecutingSkill = attackSlot;
-                            effect.Execute(attacker, defender, battleManager, level);
-                            effect.OnAttackHit(attacker, defender, battleManager, level, hit.Value.level);
-                            battleManager.currentExecutingSkill = null;
-                        }
+                        if (effect == null) continue;
+                        battleManager.currentExecutingSkill = attackSlot;
+                        effect.Execute(attacker, defender, battleManager, level);
+                        effect.OnAttackHit(attacker, defender, battleManager, level, hit.Value.level);
+                        battleManager.currentExecutingSkill = null;
                     }
                 }
 
-                // 触发防御方的 OnBeingHit 钩子 (用于受击反制类技能)
-                if (defendSkill != null && defendSkill.effects != null && defendSkill.effects.Count > 0)
+                if (defendSkill != null && defendSkill.effects != null)
                 {
                     foreach (var effect in defendSkill.effects)
-                    {
-                        if (effect != null)
-                        {
-                            effect.OnBeingHit(defender, attacker, battleManager, defendLevel, hit.Value.level);
-                        }
-                    }
+                        effect?.OnBeingHit(defender, attacker, battleManager, defendLevel, hit.Value.level);
                 }
             }
 
-            // 判断生死与动画
             if (defender.currentBasicLife <= 0) defender.PlayDieAnim();
             else defender.PlayHitAnim();
         }
         else
         {
-            if (attacker.consecutiveHitDamageBonus > 0)
-            {
-                attacker.consecutiveHitDamageBonus = 0;
-                Debug.Log($"[{attacker.roleData.roleName}] 攻击落空，重置连击伤害加成为 0");
-            }
+            attacker.consecutiveHitDamageBonus = 0;
             if (!attacker.isPlayer)
-            {
-                float oldTolerance = attacker.currentAiReactionTolerance;
                 attacker.currentAiReactionTolerance = Mathf.Max(0f, attacker.currentAiReactionTolerance - 0.05f);
-                Debug.Log($"<color=orange>[AI 精准度提升] {attacker.roleData.roleName} 攻击落空，精准度偏差由 {oldTolerance:F2} 降低至 {attacker.currentAiReactionTolerance:F2} (偏差越小越精准)</color>");
-            }
 
-            Debug.Log($"[DamageSettleState] {attacker.roleData.roleName} 的该段攻击 Miss！");
             defender.PlayMissAnim();
             battleManager.SpawnGeneralPopup(isPlayerTakingDamage, "MISS");
-
             battleManager.TriggerEquipEffects(defender, EquipTriggerTiming.OnEvade, null);
+            if (AudioManager.Instance != null) AudioManager.Instance.PlayHitSound(0);
 
-            if (AudioManager.Instance != null)
-            {
-                AudioManager.Instance.PlayHitSound(0); // Miss 音效
-            }
-
-            // 触发防守方闪避成功时的特效 (如：无刀取)
             SkillSlot defendSlot = battleManager.isPlayerAttacking ? battleManager.currentEnemySkill : battleManager.currentPlayerSkill;
             SkillData defendSkill = defendSlot != null ? defendSlot.skillData : null;
             int defendLevel = defendSlot != null ? defendSlot.level : 1;
-
-            if (defendSkill != null && defendSkill.effects != null && defendSkill.effects.Count > 0)
+            if (defendSkill != null && defendSkill.effects != null)
             {
                 foreach (var effect in defendSkill.effects)
-                {
-                    if (effect != null)
-                    {
-                        effect.OnEvadeSuccess(defender, attacker, battleManager, defendLevel);
-                    }
-                }
+                    effect?.OnEvadeSuccess(defender, attacker, battleManager, defendLevel);
             }
         }
     }
-
-    // ==========================================
-    // State Control
-    // ==========================================
 
     private IEnumerator DelayFinish(float delayTime)
     {
@@ -427,12 +349,30 @@ public class DamageSettleState : BattleState
 
     private void FinishStateAndTurn()
     {
-        // 更新上回合使用的攻击技能记录（仅限攻击技能）
         BattleEntity attacker = battleManager.isPlayerAttacking ? battleManager.playerEntity : battleManager.enemyEntity;
         SkillSlot attackSlot = battleManager.isPlayerAttacking ? battleManager.currentPlayerSkill : battleManager.currentEnemySkill;
-        if (attackSlot != null && attackSlot.skillData != null && attackSlot.skillData.skillType == SkillType.Attack)
+
+        if (attacker != null && attackSlot != null && attackSlot.skillData != null && attackSlot.skillData.skillType == SkillType.Attack)
         {
+            if (attacker.lastUsedAttackSkill == attackSlot.skillData) attacker.lastUsedAttackSkillRepeatCount++;
+            else attacker.lastUsedAttackSkillRepeatCount = 0;
             attacker.lastUsedAttackSkill = attackSlot.skillData;
+        }
+
+        if (battleManager.useFusionModeV2)
+        {
+            if (battleManager.playerEntity.currentBasicLife <= 0 || battleManager.enemyEntity.currentBasicLife <= 0)
+            {
+                battleManager.ChangeState(new BattleEndState(battleManager));
+                return;
+            }
+
+            bool endsTurn = attackSlot != null && attackSlot.skillData != null && attackSlot.skillData.endsPlayerTurn;
+            if (endsTurn)
+                battleManager.ChangeState(new EnemyActionState(battleManager));
+            else
+                battleManager.ChangeState(new PlayerActionState(battleManager));
+            return;
         }
 
         battleManager.ProceedNextAttack();

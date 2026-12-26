@@ -1,0 +1,72 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 608e1027dbec7dc4a8438b4248abfb17, type: 3}
+  m_Name: SK-STM-05
+  m_EditorClassIdentifier: 
+  id: SK-STM-05
+  skillPath: 2
+  isFreeUtility: 0
+  endsPlayerTurn: 0
+  triggersInterceptOnDefend: 0
+  isSteamVentSkill: 0
+  consumesBlazeSteam: 0
+  enablesArmDiff: 1
+  skillName: "\u9F13\u98CE\u52A0\u70AD"
+  description: "\u5411\u6C14\u9600\u62A4\u81C2\u52A0\u70AD\u9F13\u98CE\uFF08\u4EE5\u6C14\u5F15\u7089\u65F6\u514D\u8017\u9ED1\u70AD\uFF09\uFF1A\u7ACB\u523B\u4FEE\u8865\u62A4\u7532\u8010\u4E45\u5E76\u5927\u5E45\u63D0\u5347\u7089\u538B\u3002"
+  skillIcon: {fileID: 0}
+  skillType: 3
+  animationTriggerName: Defend
+  staminaCosts: 010000000100000001000000
+  basicDamages:
+  - 0
+  - 0
+  - 0
+  basicDefends:
+  - 0
+  - 0
+  - 0
+  hitAmends:
+  - 0
+  - 0
+  - 0
+  coalBoostCost: 3
+  heartFireDeltas: 000000000000000000000000
+  furnacePressureDeltas: 1a0000001c0000001e000000
+  interceptSteadyWidths:
+  - 0
+  - 0
+  - 0
+  interceptPerfectWidths:
+  - 0
+  - 0
+  - 0
+  isConsumable: 0
+  price: 45
+  hitTimes: 1
+  hitBarConfig:
+    baseSpeed: 95
+    baseSlowdown: 110
+    actionTime: 0
+    sections: []
+  castEffectPrefab: {fileID: 0}
+  castSoundEffect: {fileID: 0}
+  effects:
+  - rid: 4068133150220091435
+  references:
+    version: 2
+    RefIds:
+    - rid: 4068133150220091435
+      type: {class: ArmorRepairEffect, ns: , asm: Assembly-CSharp}
+      data:
+        amount: 7
+        repairAmounts: 07000000090000000c000000
+        applyToSelf: 1

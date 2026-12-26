@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b8f74d839990204da0b1c3dea4649c3, type: 3}
+  m_Name: DLG-HUB-DEPARTED
+  m_EditorClassIdentifier: 
+  id: DLG-HUB-DEPARTED
+  speakerNpcOrRoleId: NPC-03
+  triggerContext: 3
+  requiredClueId: 
+  defaultPortrait: {fileID: 0}
+  lines:
+  - speakerId: NPC-03
+    speakerName: "\u963F\u70AD"
+    text: "\u95E8\u5F00\u4E86\uFF0C\u5E08\u7236\u5F80\u5251\u4E0B\u53BB\u4E86\u3002"
+    portraitOverride: {fileID: 0}
+  - speakerId: NPC-03
+    speakerName: "\u963F\u70AD"
+    text: "\u7089\u5B50\u7559\u7ED9\u6211\uFF0C\u4F60\u5C3D\u7BA1\u95EE\u5251\u3002"
+    portraitOverride: {fileID: 0}
+  choices: []

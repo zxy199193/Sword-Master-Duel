@@ -1,0 +1,94 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8e36239bdf90eef4b9aeb698d13592be, type: 3}
+  m_Name: BS-01A
+  m_EditorClassIdentifier: 
+  id: BS-01A
+  stageId: STG-01
+  archetype: 5
+  roleName: "\u7089\u9996 \xB7 \u5E9E\u4E09"
+  roleDescription: "\u7126\u7164\u5173\u9738\u5360\u4E3B\u7A91\u7684\u5173\u4E3B\uFF0C\u80CC\u8D1F\u94C1\u7B8D\u5F00\u53E3\u70AD\u7B3C\u3001\u80F8\u5D4C\u9501\u95E8\u94C1\u6805\u3001\u624B\u62D6\u70E7\u7EA2\u5DE8\u7089\u94A9\u3002\u6BCF3\u56DE\u5408\u84C4\u529B\u65BD\u653E\u5DE8\u94A9\u70BD\u626B\uFF0C\u51FB\u7834\u62A4\u7532\u53EF\u6253\u65AD\u5176\u70BD\u84C4\u3002"
+  roleModel: {fileID: 21300000, guid: ffa0e86b9f7191bb3274ac2e6cebad1a, type: 3}
+  animatorController: {fileID: 0}
+  maxBasicLife: 114
+  maxStamina: 7
+  vitality: 6
+  endurance: 5
+  strength: 5
+  mentality: 4
+  staminaRecoverPerTurn: 3
+  equippedWeapon: {fileID: 11400000, guid: 76d26f50cfd8af349ba072b2f32dc6d9, type: 2}
+  equippedArmor: {fileID: 11400000, guid: caad27f46ea562c4cb104d342168bf21, type: 2}
+  equippedValve: {fileID: 0}
+  equippedAccessories: []
+  aiReactionTolerance: 0.16
+  aiMaxBounces: 2
+  npcSkills:
+  - skillSlot:
+      skillData: {fileID: 11400000, guid: 8faa84ebb194ead40a0a26f911598387, type: 2}
+      level: 1
+      quantity: 0
+    phaseWeights: 2d000000230000001e0000001e000000
+    intentType: 1
+    isBossUltimate: 0
+  - skillSlot:
+      skillData: {fileID: 11400000, guid: 227b8bed814cdd44487c774094197044, type: 2}
+      level: 1
+      quantity: 0
+    phaseWeights: 140000001e0000002300000028000000
+    intentType: 2
+    isBossUltimate: 0
+  - skillSlot:
+      skillData: {fileID: 11400000, guid: 28216e9ef1c2bf24cafee4e32f9b8409, type: 2}
+      level: 1
+      quantity: 0
+    phaseWeights: 1900000014000000140000000f000000
+    intentType: 8
+    isBossUltimate: 0
+  - skillSlot:
+      skillData: {fileID: 11400000, guid: e51f8dbc02dd209459ad63fae0ee4a02, type: 2}
+      level: 1
+      quantity: 0
+    phaseWeights: 0a0000000f0000000f0000000f000000
+    intentType: 7
+    isBossUltimate: 0
+  - skillSlot:
+      skillData: {fileID: 11400000, guid: 81fbfd002bb16d340856d5043f8da12c, type: 2}
+      level: 1
+      quantity: 0
+    phaseWeights: 00000000000000000000000000000000
+    intentType: 3
+    isBossUltimate: 1
+  subSkillProbabilities:
+  - 0.25
+  - 0.35
+  - 0.4
+  - 0.45
+  difficultyLevel: 3
+  isBoss: 1
+  isFinalBoss: 0
+  isCrossStageGuestBoss: 0
+  hasInquiry: 0
+  hitShiftAllowance: {x: -2, y: 0}
+  chargeVfxSlotNames:
+  - mask_crack_vfx
+  - chest_furnace_vfx
+  - back_kiln_vfx
+  bossChargeCycleTurns: 3
+  bossUltimateSkillId: SK-ENM-BS01A-ULT
+  bossShieldBreakInterruptsCharge: 1
+  inquiryWeakenedArmorPct: 0
+  inquiryDisablesRepair: 0
+  inquiryInterceptBonusWidth: 0
+  goldReward: 58
+  waterReward: 2
+  expReward: 60

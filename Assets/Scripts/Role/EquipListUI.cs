@@ -33,7 +33,13 @@ public class EquipListUI : MonoBehaviour
         onEquipAction = onEquip;
         onUnequipAction = onUnequip;
 
-        string typeName = typeToFilter == EquipmentType.Weapon ? "武器" : (typeToFilter == EquipmentType.Armor ? "防具" : "饰品");
+        string typeName = typeToFilter switch
+        {
+            EquipmentType.Weapon => "刀刃淬炼",
+            EquipmentType.Armor => "护具内衬",
+            EquipmentType.Valve => "气阀组件",
+            _ => "随身遗物"
+        };
         if (titleText) titleText.text = $"选择{typeName}";
 
         foreach (Transform child in contentRoot)

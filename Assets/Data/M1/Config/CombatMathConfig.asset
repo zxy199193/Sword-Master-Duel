@@ -1,0 +1,115 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e6059bbc3db8c4a43b1ab4166f2c04b8, type: 3}
+  m_Name: CombatMathConfig
+  m_EditorClassIdentifier: 
+  hpPerVitality: 6
+  vitalityPerHpRecover: 4
+  endurancePerMaxStamina: 4
+  endurancePerStaminaRecover: 8
+  endurancePerDefendBonus: 4
+  baseMaxLoad: 12
+  loadPerEndurance: 3
+  useSingleStrengthCurve: 1
+  strengthFlatDivisor: 4
+  strengthDamageScalePerPoint: 0.045
+  strengthSoftCapFactor: 0.015
+  hitMultipliers:
+  - 0.45
+  - 1
+  - 1.25
+  - 1.55
+  - 1.9
+  - 2.3
+  - 3
+  globalHitBarBaseSpeed: 100
+  globalHitBarBaseSlowdown: 420
+  mentalitySpeedReductionPerPoint: 0.025
+  minSpeedMultiplier: 0.45
+  loadLightRatioMax: 0.45
+  loadMediumRatioMax: 1
+  loadHeavyRatioMax: 1.35
+  loadSlowdownMultipliers:
+  - 1.35
+  - 1
+  - 0.75
+  - 0.55
+  loadStaminaCostMods: 00000000000000000100000002000000
+  impatientAttackTimeLimit: 3.5
+  defaultInterceptWindow: 1.8
+  bossUltInterceptWindow: 1.9
+  interceptMentalityBonusPerPoint: 0.02
+  maxInterceptWindowBonus: 0.4
+  perfectInterceptDamageMultiplier: 0
+  steadyGuardExtraMitigationRatio: 0.35
+  perfectInterceptStaminaGain: 1
+  perfectInterceptHeartFireGain: 16
+  perfectInterceptFurnaceGain: 16
+  defaultInterceptSteadyWidth: 36
+  defaultInterceptPerfectWidth: 13
+  hyperSenseBaseLimit: 2
+  hyperSenseMentalityDivisor: 8
+  hyperSenseSpeedMultiplier: 0.6
+  hyperSenseWidthBonus: 8
+  hyperSenseFlawSectionLevel: 4
+  hyperSenseFlawSectionWidth: 8
+  heartFireMax: 100
+  heartFireBlazingThreshold: 40
+  heartFireOverloadThreshold: 80
+  heartFireBlazingDmgPct: 0.16
+  heartFireBlazingHighSecWidth: 2
+  heartFireOverloadDmgPct: 0.36
+  heartFireOverloadSpeedPenalty: 24
+  heartFireOverloadSelfHpDmg: 2
+  heartFireOverloadTakenDmgPct: 0.15
+  furnacePressureMax: 100
+  furnaceFullThreshold: 40
+  furnaceOverheatThreshold: 100
+  furnaceFullSlowdownMult: 1.4
+  furnaceFullArmorBreakBonus: 3
+  furnaceFullArmorRepairBonus: 2
+  furnaceOverheatScaldDmg: 4
+  furnaceOverheatResetValue: 30
+  furnaceOverheatLockTurns: 1
+  furnaceTakeHitPassiveGain: 8
+  qiToFurnaceMinHeartFire: 40
+  qiToFurnaceHeartFireCost: 20
+  qiToFurnacePressureGain: 20
+  ventSteamHeartFireReduce: 35
+  blazeSteamMinHeartFire: 50
+  blazeSteamMinPressure: 50
+  blazeSteamDmgPct: 0.1
+  waterBattleHealHp: 14
+  waterBattleHeartFireReduce: 40
+  waterBattlePressureReduce: 45
+  coalRetainOnDeathBaseRate: 0.35
+  coalRetainOnClearRate: 0.8
+  waterRetainOnDeathRate: 1
+  blacksmithDailyAwayChance: 0.25
+  defaultBountyGuestIntrusionChance: 0.25
+  defaultEventGuestIntrusionChance: 0.12
+  guestBossHpScaleByStage:
+  - 1
+  - 1.45
+  - 1.95
+  guestBossArmorScaleByStage:
+  - 1
+  - 1.4
+  - 1.85
+  guestBossDamageScaleByStage:
+  - 1
+  - 1.25
+  - 1.55
+  guestBossRewardScaleByStage:
+  - 1
+  - 1.35
+  - 1.75

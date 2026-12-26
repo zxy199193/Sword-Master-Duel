@@ -1,0 +1,68 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 608e1027dbec7dc4a8438b4248abfb17, type: 3}
+  m_Name: SK-ENM-01C-DOUBLE
+  m_EditorClassIdentifier: 
+  id: SK-ENM-01C-DOUBLE
+  skillPath: 0
+  isFreeUtility: 0
+  endsPlayerTurn: 0
+  triggersInterceptOnDefend: 0
+  isSteamVentSkill: 0
+  consumesBlazeSteam: 0
+  enablesArmDiff: 0
+  skillName: "\u7F3A\u5203\u4E8C\u8FDE"
+  description: "\u53CC\u624B\u6734\u5200\u75BE\u65A9\u4E24\u6BB5\uFF0C\u8FDE\u7EF5\u538B\u5236\u62A4\u7532\u3002"
+  skillIcon: {fileID: 0}
+  skillType: 0
+  animationTriggerName: Attack
+  staminaCosts: 020000000200000002000000
+  basicDamages:
+  - 10
+  - 12
+  - 14
+  basicDefends:
+  - 0
+  - 0
+  - 0
+  hitAmends:
+  - 0
+  - 0
+  - 0
+  coalBoostCost: 0
+  heartFireDeltas: 000000000000000000000000
+  furnacePressureDeltas: 000000000000000000000000
+  interceptSteadyWidths:
+  - 0
+  - 0
+  - 0
+  interceptPerfectWidths:
+  - 0
+  - 0
+  - 0
+  isConsumable: 0
+  price: 0
+  hitTimes: 2
+  hitBarConfig:
+    baseSpeed: 95
+    baseSlowdown: 110
+    actionTime: 0
+    sections:
+    - level: 1
+      axisPosition: 50
+      width: 48
+  castEffectPrefab: {fileID: 0}
+  castSoundEffect: {fileID: 0}
+  effects: []
+  references:
+    version: 2
+    RefIds: []

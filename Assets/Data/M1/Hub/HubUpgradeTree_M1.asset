@@ -1,0 +1,172 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f394a0cb03a28094698da87957533373, type: 3}
+  m_Name: HubUpgradeTree_M1
+  m_EditorClassIdentifier: 
+  upgrades:
+  - id: UPG-ZHOU-01
+    npcId: NPC-01
+    upgradeName: "\u6B8B\u7089\u84DD\u56FE\u6269\u6C60"
+    description: "\u5468\u94C1\u5934\u7FFB\u51FA\u65E7\u7089\u538B\u56FE\u7EB8\uFF1A\u5C06\u7A00\u6709\u84B8\u6C7D\u91CD\u62DB\u300A\u70BD\u6C7D\u8D2F\u7532\u300B\u52A0\u5165\u65AD\u5251\u9053\u884C\u5546\u4E0E\u6218\u540E\u6389\u843D\u6C60\u3002"
+    currencyType: 0
+    maxLevel: 1
+    costsPerLevel: 3c000000
+    effectType: 10
+    valuesPerLevel:
+    - 1
+    unlockAssetId: SK-STM-08
+    prerequisiteUpgradeId: 
+  - id: UPG-ZHOU-02
+    npcId: NPC-01
+    upgradeName: "\u62FC\u94C1\u5F00\u950B"
+    description: "\u53CD\u590D\u953B\u6253\u62FC\u94C1\u76F4\u5200\u5200\u810A\uFF1A\u6BCF\u7EA7\u4F7F\u521D\u59CB\u529B\u91CF\u6C38\u4E45+1\uFF08\u6EE1\u7EA7+3\uFF09\u3002"
+    currencyType: 0
+    maxLevel: 3
+    costsPerLevel: 3700000073000000c3000000
+    effectType: 3
+    valuesPerLevel:
+    - 1
+    - 1
+    - 1
+    unlockAssetId: 
+    prerequisiteUpgradeId: 
+  - id: UPG-ZHOU-03
+    npcId: NPC-01
+    upgradeName: "\u94DC\u94C1\u5185\u886C\u52A0\u56FA"
+    description: "\u4E3A\u9EBB\u5E03\u77ED\u6253\u5185\u7F1D\u51B7\u94C1\u886C\u7247\uFF1A\u6BCF\u7EA7\u4F7F\u5F00\u5C40\u521D\u59CB\u62A4\u7532\u8010\u4E45\u6C38\u4E45+4\uFF08\u6EE1\u7EA7+12\uFF09\u3002"
+    currencyType: 0
+    maxLevel: 3
+    costsPerLevel: 2d00000064000000aa000000
+    effectType: 9
+    valuesPerLevel:
+    - 4
+    - 4
+    - 4
+    unlockAssetId: 
+    prerequisiteUpgradeId: 
+  - id: UPG-ZHOU-04
+    npcId: NPC-01
+    upgradeName: "\u70AD\u888B\u5C01\u53E3"
+    description: "\u7528\u539A\u9EBB\u5C01\u7D27\u968F\u8EAB\u4F59\u70AD\u888B\uFF1A\u6BCF\u7EA7\u4F7F\u6218\u6B7B\u5012\u56DE\u6B47\u70AD\u6808\u65F6\u7684\u9ED1\u70AD\u4FDD\u7559\u6BD4\u4F8B+10%\uFF08\u6700\u9AD865%\uFF09\u3002"
+    currencyType: 0
+    maxLevel: 3
+    costsPerLevel: 280000005500000091000000
+    effectType: 8
+    valuesPerLevel:
+    - 0.1
+    - 0.1
+    - 0.1
+    unlockAssetId: 
+    prerequisiteUpgradeId: 
+  - id: UPG-ZHOU-05
+    npcId: NPC-01
+    upgradeName: "\u5BFC\u6C7D\u6C14\u9600\u84DD\u56FE"
+    description: "\u89E3\u9501\u4EE5\u6C14\u70E7\u6C7D\u6DF7\u4FEE\u4E13\u7528\u6C14\u9600\u300A\u5F15\u706B\u5BFC\u6C7D\u9600\u300B\u8FDB\u5165\u884C\u5546\u6C60\u3002"
+    currencyType: 0
+    maxLevel: 1
+    costsPerLevel: 5a000000
+    effectType: 11
+    valuesPerLevel:
+    - 1
+    unlockAssetId: EQ-VLV-03
+    prerequisiteUpgradeId: UPG-ZHOU-01
+  - id: UPG-ZHOU-06
+    npcId: NPC-01
+    upgradeName: "\u65E7\u94C1\u91CD\u953B\u62A4\u8109"
+    description: "\u6253\u5236\u8D34\u8EAB\u62A4\u5FC3\u8584\u94C1\u7247\uFF1A\u6C38\u4E45\u63D0\u5347\u521D\u59CB\u57FA\u7840\u751F\u547D\u4E0A\u9650\uFF08\u6EE1\u7EA7+10\uFF09\u3002"
+    currencyType: 0
+    maxLevel: 2
+    costsPerLevel: 2d00000041000000
+    effectType: 0
+    valuesPerLevel:
+    - 4
+    - 6
+    unlockAssetId: 
+    prerequisiteUpgradeId: 
+  - id: UPG-JIANG-01
+    npcId: NPC-02
+    upgradeName: "\u59DC\u8FA3\u539A\u6C64"
+    description: "\u59DC\u5A46\u4EE5\u51C0\u6C34\u71AC\u716E\u6D53\u8FA3\u8001\u59DC\u6C64\uFF1A\u6BCF\u7EA7\u4F7F\u521D\u59CB\u6D3B\u529B\u6C38\u4E45+1\uFF08\u6298\u5408+6\u6700\u5927\u751F\u547D\uFF0C\u6EE1\u7EA7+24\uFF09\u3002"
+    currencyType: 1
+    maxLevel: 4
+    costsPerLevel: 02000000040000000500000008000000
+    effectType: 1
+    valuesPerLevel:
+    - 1
+    - 1
+    - 1
+    - 1
+    unlockAssetId: 
+    prerequisiteUpgradeId: 
+  - id: UPG-JIANG-02
+    npcId: NPC-02
+    upgradeName: "\u8C03\u606F\u56FA\u672C"
+    description: "\u4F20\u6388\u65AD\u5251\u9053\u53E4\u6CD5\u5410\u7EB3\uFF1A\u6BCF\u7EA7\u4F7F\u521D\u59CB\u7CBE\u795E\u6C38\u4E45+1\uFF08\u964D\u901F\u5E76\u52A0\u5BBD\u622A\u62DB\uFF0C\u6EE1\u7EA7+2\uFF09\u3002"
+    currencyType: 1
+    maxLevel: 2
+    costsPerLevel: 0300000005000000
+    effectType: 4
+    valuesPerLevel:
+    - 1
+    - 1
+    unlockAssetId: 
+    prerequisiteUpgradeId: 
+  - id: UPG-JIANG-03
+    npcId: NPC-02
+    upgradeName: "\u7B4B\u9AA8\u6253\u78E8"
+    description: "\u51C0\u6C34\u64E6\u8EAB\u8212\u6D3B\u7B4B\u9AA8\uFF1A\u6BCF\u7EA7\u4F7F\u521D\u59CB\u8010\u529B\u6C38\u4E45+1\uFF08\u63D0\u5347\u8D1F\u91CD\u4E0E\u4F53\u529B\u4E0A\u9650\uFF0C\u6EE1\u7EA7+2\uFF09\u3002"
+    currencyType: 1
+    maxLevel: 2
+    costsPerLevel: 0300000005000000
+    effectType: 2
+    valuesPerLevel:
+    - 1
+    - 1
+    unlockAssetId: 
+    prerequisiteUpgradeId: 
+  - id: UPG-JIANG-04
+    npcId: NPC-02
+    upgradeName: "\u5251\u5FC3\u5E38\u660E"
+    description: "\u70B9\u62E8\u5FC3\u706B\u5F52\u7A8D\u4E4B\u6CD5\uFF1A\u5355\u573A\u6218\u6597\u4E2D\u3010\u5251\u5FC3\u6D1E\u5BDF\u3011\u53EF\u7528\u6B21\u6570\u6C38\u4E45+1\u3002"
+    currencyType: 1
+    maxLevel: 1
+    costsPerLevel: 04000000
+    effectType: 5
+    valuesPerLevel:
+    - 1
+    unlockAssetId: 
+    prerequisiteUpgradeId: 
+  - id: UPG-JIANG-05
+    npcId: NPC-02
+    upgradeName: "\u968F\u8EAB\u6C34\u56CA"
+    description: "\u591A\u7F1D\u4E00\u53EA\u9632\u70EB\u76AE\u56CA\uFF1A\u6BCF\u6B21\u81EA\u6B47\u70AD\u6808\u51FA\u5173\u53EF\u968F\u8EAB\u643A\u5E26\u7684\u521D\u59CB\u51C0\u6C34\u4E0A\u9650+1\u3002"
+    currencyType: 1
+    maxLevel: 1
+    costsPerLevel: 03000000
+    effectType: 6
+    valuesPerLevel:
+    - 1
+    unlockAssetId: 
+    prerequisiteUpgradeId: 
+  - id: UPG-JIANG-06
+    npcId: NPC-02
+    upgradeName: "\u70ED\u6C64\u6DA6\u8109"
+    description: "\u5728\u51C0\u6C34\u4E2D\u5151\u5165\u9648\u59DC\u836F\u5F15\uFF1A\u6218\u6597\u5185\u996E\u7528\u51C0\u6C34\u989D\u5916\u56DE\u590D\u57FA\u7840\u751F\u547D\uFF08\u6EE1\u7EA7+8\uFF09\u3002"
+    currencyType: 1
+    maxLevel: 2
+    costsPerLevel: 0200000004000000
+    effectType: 7
+    valuesPerLevel:
+    - 4
+    - 4
+    unlockAssetId: 
+    prerequisiteUpgradeId: 
