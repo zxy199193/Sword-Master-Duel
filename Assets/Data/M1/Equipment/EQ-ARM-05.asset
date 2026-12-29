@@ -16,7 +16,7 @@ MonoBehaviour:
   pathTag: 2
   enablesArmDiff: 0
   equipName: "\u7126\u7089\u523A\u886C"
-  description: "\u9489\u6709\u77ED\u94C1\u68D8\u7684\u539A\u5B9E\u76AE\u94C1\u886C\u7532\uFF1A\u7A33\u6321\u6216\u53D7\u51FB\u65F6\u53CD\u4F24\u5BF9\u624B4\u70B9\u3002"
+  description: "\u9489\u6709\u77ED\u94C1\u68D8\u7684\u539A\u5B9E\u76AE\u94C1\u886C\u7532\uFF1A\u7A33\u6321\u6216\u53D7\u51FB\u65F6\u53CD\u4F24\u5BF9\u624B6\u70B9\u3002"
   icon: {fileID: 0}
   equipType: 1
   quality: 2
@@ -34,12 +34,12 @@ MonoBehaviour:
   slowdownBonusMultiplier: 0
   qiToFurnaceBonus: 0
   equipEffects:
-  - rid: 4068133150220091470
+  - rid: 4068133215315427421
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091470
+    - rid: 4068133215315427421
       type: {class: GlobalBattleRules/ThornsEquipEffect, ns: , asm: Assembly-CSharp}
       data:
         triggerTiming: 7
-        reflectDamage: 4
+        reflectDamage: 6

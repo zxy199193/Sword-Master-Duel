@@ -20,7 +20,7 @@ MonoBehaviour:
   icon: {fileID: 0}
   equipType: 1
   quality: 1
-  weight: 16
+  weight: 12
   price: 75
   bonusLife: 0
   bonusStamina: 0
@@ -34,11 +34,11 @@ MonoBehaviour:
   slowdownBonusMultiplier: 0
   qiToFurnaceBonus: 0
   equipEffects:
-  - rid: 4068133150220091463
+  - rid: 4068133215315427412
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091463
+    - rid: 4068133215315427412
       type: {class: GlobalBattleRules/ConditionalDamageEquipEffect, ns: , asm: Assembly-CSharp}
       data:
         triggerTiming: 2

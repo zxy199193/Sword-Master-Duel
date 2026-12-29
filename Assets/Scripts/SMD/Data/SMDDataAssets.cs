@@ -133,6 +133,10 @@ public class DialogueChoiceEntry
     public int coalDelta;
     public int waterDelta;
     public int hpDelta;
+    public int mentalityDelta = 0;
+    public bool grantNextBattleFocus = false;
+    public int fallbackWaterCost = 0;
+    public bool fallbackRareRelicIfValveEquipped = false;
     public string rewardAssetId;
     [TextArea] public string resultLine;
 }

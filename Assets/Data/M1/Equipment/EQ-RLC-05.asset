@@ -15,13 +15,13 @@ MonoBehaviour:
   id: EQ-RLC-05
   pathTag: 0
   enablesArmDiff: 0
-  equipName: "\u51B7\u94C1\u78E8\u77F3"
-  description: "\u968F\u624B\u522E\u5203\u7684\u5C0F\u5757\u7C97\u78E8\u77F3\uFF1A\u8FDB\u653B\u62DB\u5F0FLv2\u533A\u95F4\u5BBD\u5EA6+6\u3002"
+  equipName: "\u7834\u58F3\u5229\u950B\u77F3"
+  description: "\u7EC6\u783A\u7834\u7532\u7C97\u77F3\uFF1ALv3\u533A\u95F4\u5BBD\u5EA6+4\u3001Lv4\u5BBD\u5EA6+3\uFF0C\u4E14\u653B\u51FB\u505C\u5165Lv3\u53CA\u4EE5\u4E0A\u989D\u5916\u788E\u654C\u75324\u70B9\u3002"
   icon: {fileID: 0}
   equipType: 2
   quality: 0
   weight: 2
-  price: 40
+  price: 45
   bonusLife: 0
   bonusStamina: 0
   bonusVitality: 0
@@ -34,13 +34,27 @@ MonoBehaviour:
   slowdownBonusMultiplier: 0
   qiToFurnaceBonus: 0
   equipEffects:
-  - rid: 4068133150220091430
+  - rid: 4068133215315427371
+  - rid: 4068133215315427372
+  - rid: 4068133215315427373
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091430
+    - rid: 4068133215315427371
       type: {class: GlobalBattleRules/ModifyHitSectionWidthEquipEffect, ns: , asm: Assembly-CSharp}
       data:
         triggerTiming: 0
-        targetLevel: 2
-        extraWidth: 6
+        targetLevel: 3
+        extraWidth: 4
+    - rid: 4068133215315427372
+      type: {class: GlobalBattleRules/ModifyHitSectionWidthEquipEffect, ns: , asm: Assembly-CSharp}
+      data:
+        triggerTiming: 0
+        targetLevel: 4
+        extraWidth: 3
+    - rid: 4068133215315427373
+      type: {class: GlobalBattleRules/ArmorBreakOnHitLevelEquipEffect, ns: , asm: Assembly-CSharp}
+      data:
+        triggerTiming: 1
+        minLevel: 3
+        extraArmorBreak: 4

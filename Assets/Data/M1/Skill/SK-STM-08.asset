@@ -21,15 +21,15 @@ MonoBehaviour:
   consumesBlazeSteam: 0
   enablesArmDiff: 1
   skillName: "\u70BD\u6C7D\u8D2F\u7532"
-  description: "\u5173\u9600\u84C4\u538B\u4E00\u56DE\u5408\uFF0C\u4E0B\u56DE\u5408\u503E\u6CFB\u6781\u70ED\u767D\u6C7D\u91CD\u65A9\uFF0C\u6495\u788E\u539A\u7532\u4E0E\u957F\u751F\u94DC\u58F3\u3002"
+  description: "\u5173\u9600\u84C4\u538B\u4E00\u56DE\u5408\uFF08\u5F53\u56DE\u5408\u83B7\u5F9710/12/15\u4E34\u65F6\u67B6\u9632\uFF09\uFF0C\u4E0B\u56DE\u5408\u503E\u6CFB\u53CC\u5CF0\u6781\u70ED\u767D\u6C7D\u91CD\u65A9\uFF0C\u6495\u788E\u539A\u7532\u4E0E\u957F\u751F\u94DC\u58F3\u3002"
   skillIcon: {fileID: 0}
   skillType: 0
   animationTriggerName: HeavyAttack
   staminaCosts: 030000000300000002000000
   basicDamages:
-  - 16
-  - 19
-  - 23
+  - 26
+  - 31
+  - 36
   basicDefends:
   - 0
   - 0
@@ -50,7 +50,7 @@ MonoBehaviour:
   - 0
   - 0
   isConsumable: 0
-  price: 80
+  price: 65
   hitTimes: 1
   hitBarConfig:
     baseSpeed: 95
@@ -58,33 +58,37 @@ MonoBehaviour:
     actionTime: 0
     sections:
     - level: 1
-      axisPosition: 50
-      width: 40
+      axisPosition: 22
+      width: 30
     - level: 2
-      axisPosition: 50
-      width: 22
+      axisPosition: 22
+      width: 18
+    - level: 1
+      axisPosition: 80
+      width: 26
     - level: 3
-      axisPosition: 50
+      axisPosition: 80
       width: 12
     - level: 4
-      axisPosition: 50
+      axisPosition: 80
       width: 6
   castEffectPrefab: {fileID: 0}
   castSoundEffect: {fileID: 0}
   effects:
-  - rid: 4068133150220091454
-  - rid: 4068133150220091455
+  - rid: 4068133215315427402
+  - rid: 4068133215315427403
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091454
+    - rid: 4068133215315427402
       type: {class: ChargeAttackEffect, ns: , asm: Assembly-CSharp}
       data:
         defenseWidthModifiers:
         - 8
         - 6
         - 4
-    - rid: 4068133150220091455
+        chargeDefendBonuses: 0a0000000c0000000f000000
+    - rid: 4068133215315427403
       type: {class: AntiShieldDamageEffect, ns: , asm: Assembly-CSharp}
       data:
         extraShieldDamages: 0a0000000c0000000f000000

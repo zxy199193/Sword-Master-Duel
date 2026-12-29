@@ -60,13 +60,13 @@ MonoBehaviour:
   castEffectPrefab: {fileID: 0}
   castSoundEffect: {fileID: 0}
   effects:
-  - rid: 4068133150220091404
+  - rid: 4068133215315427341
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091404
+    - rid: 4068133215315427341
       type: {class: ArmorRepairEffect, ns: , asm: Assembly-CSharp}
       data:
-        amount: 10
-        repairAmounts: 0a0000000e00000010000000
+        amount: 6
+        repairAmounts: 060000000a0000000c000000
         applyToSelf: 1

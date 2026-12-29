@@ -21,7 +21,7 @@ MonoBehaviour:
   consumesBlazeSteam: 0
   enablesArmDiff: 0
   skillName: "\u5F52\u70EC\u65A9"
-  description: "\u6CC4\u706B\u6536\u5200\u6280\uFF1A\u4E3B\u52A8\u538B\u964D\u5FC3\u706B\u6362\u53D6\u70BD\u70C8\u65A9\u51FB\uFF0C\u540C\u65F6\u51DD\u6C14\u4FEE\u8865\u5C11\u91CF\u62A4\u7532\u8010\u4E45\u3002"
+  description: "\u6CC4\u706B\u6536\u5200\u6280\uFF1A\u4E3B\u52A8\u538B\u964D\u5FC3\u706B\u6362\u53D6\u70BD\u70C8\u65A9\u51FB\u5E76\u4FEE\u8865\u5C11\u91CF\u62A4\u7532\uFF1B\u82E5\u65BD\u653E\u65F6\u5904\u4E8E\u5FC3\u706B\u8FC7\u65FA\uFF08\u226580\uFF09\uFF0C\u989D\u5916+4/+5/+6\u57FA\u4F24\u5E76\u56DE\u8840+5/+6/+8\u3002"
   skillIcon: {fileID: 0}
   skillType: 0
   animationTriggerName: Attack
@@ -72,13 +72,19 @@ MonoBehaviour:
   castEffectPrefab: {fileID: 0}
   castSoundEffect: {fileID: 0}
   effects:
-  - rid: 4068133150220091423
+  - rid: 4068133215315427363
+  - rid: 4068133215315427364
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091423
+    - rid: 4068133215315427363
       type: {class: ArmorRepairEffect, ns: , asm: Assembly-CSharp}
       data:
         amount: 4
         repairAmounts: 040000000500000006000000
         applyToSelf: 1
+    - rid: 4068133215315427364
+      type: {class: OverloadVentBonusEffect, ns: , asm: Assembly-CSharp}
+      data:
+        bonusDamages: 040000000500000006000000
+        bonusHeals: 050000000600000008000000

@@ -16,7 +16,7 @@ MonoBehaviour:
   pathTag: 0
   enablesArmDiff: 0
   equipName: "\u7126\u70AD\u6DEC\u5203"
-  description: "\u7ECF\u9AD8\u706B\u7126\u70AD\u53CD\u590D\u6E17\u78B3\u6DEC\u706B\uFF1A\u500D\u7387\u63D0\u5347\uFF0C\u547D\u4E2DLv3\u53CA\u4EE5\u4E0A\u989D\u5916+2\u4F24\u5BB3\u3002"
+  description: "\u7ECF\u9AD8\u706B\u7126\u70AD\u53CD\u590D\u6E17\u78B3\u6DEC\u706B\uFF1A\u500D\u7387\u63D0\u5347\uFF0C\u547D\u4E2DLv3\u53CA\u4EE5\u4E0A\u989D\u5916+4\u4F24\u5BB3\u3002"
   icon: {fileID: 0}
   equipType: 0
   quality: 0
@@ -34,14 +34,14 @@ MonoBehaviour:
   slowdownBonusMultiplier: 0
   qiToFurnaceBonus: 0
   equipEffects:
-  - rid: 4068133150220091410
+  - rid: 4068133215315427349
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091410
+    - rid: 4068133215315427349
       type: {class: GlobalBattleRules/ConditionalDamageEquipEffect, ns: , asm: Assembly-CSharp}
       data:
         triggerTiming: 1
         targetLevelMin: 3
         targetLevelMax: 6
-        damageModifier: 2
+        damageModifier: 4

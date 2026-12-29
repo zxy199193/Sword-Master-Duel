@@ -58,14 +58,20 @@ MonoBehaviour:
     actionTime: 0
     sections:
     - level: 1
-      axisPosition: 50
-      width: 40
+      axisPosition: 32
+      width: 32
     - level: 2
-      axisPosition: 50
-      width: 20
+      axisPosition: 32
+      width: 18
+    - level: 1
+      axisPosition: 74
+      width: 26
     - level: 3
-      axisPosition: 50
-      width: 9
+      axisPosition: 74
+      width: 10
+    - level: 4
+      axisPosition: 74
+      width: 5
   castEffectPrefab: {fileID: 0}
   castSoundEffect: {fileID: 0}
   effects: []

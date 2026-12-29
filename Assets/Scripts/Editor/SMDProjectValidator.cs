@@ -327,6 +327,48 @@ namespace SMD.EditorTools
                         $"装备《{eq.equipName}》equipEffects[{index}] 为 RestoreHpOnBattleStartEquipEffect，当前 triggerTiming={t}，请核对是否符合预期。");
                 }
             }
+            else if (eff is BloodTemperFireEquipEffect)
+            {
+                if (t != EquipTriggerTiming.OnTurnStart)
+                    Add(issues, ValidationSeverity.Error, path, "TriggerTiming错配",
+                        $"装备《{eq.equipName}》equipEffects[{index}] 为 BloodTemperFireEquipEffect，当前 triggerTiming={t}。合法值仅限 OnTurnStart。");
+            }
+            else if (eff is RecoverStaminaInstantEquipEffect)
+            {
+                if (t != EquipTriggerTiming.OnHyperSense && t != EquipTriggerTiming.OnBlazeSteam)
+                    Add(issues, ValidationSeverity.Error, path, "TriggerTiming错配",
+                        $"装备《{eq.equipName}》equipEffects[{index}] 为 RecoverStaminaInstantEquipEffect，当前 triggerTiming={t}。合法值：OnHyperSense / OnBlazeSteam。");
+            }
+            else if (eff is OverheatBombEnemyEquipEffect)
+            {
+                if (t != EquipTriggerTiming.OnOverheat)
+                    Add(issues, ValidationSeverity.Error, path, "TriggerTiming错配",
+                        $"装备《{eq.equipName}》equipEffects[{index}] 为 OverheatBombEnemyEquipEffect，当前 triggerTiming={t}。合法值仅限 OnOverheat。");
+            }
+            else if (eff is ArmorRepairEquipEffect)
+            {
+                if (t != EquipTriggerTiming.OnSteadyGuard && t != EquipTriggerTiming.OnPerfectIntercept)
+                    Add(issues, ValidationSeverity.Error, path, "TriggerTiming错配",
+                        $"装备《{eq.equipName}》equipEffects[{index}] 为 ArmorRepairEquipEffect，当前 triggerTiming={t}。合法值：OnSteadyGuard / OnPerfectIntercept。");
+            }
+            else if (eff is ArmorBreakOnHitLevelEquipEffect || eff is BonusDamageVsStatusEquipEffect)
+            {
+                if (t != EquipTriggerTiming.OnAttackHit)
+                    Add(issues, ValidationSeverity.Error, path, "TriggerTiming错配",
+                        $"装备《{eq.equipName}》equipEffects[{index}] 为 {eff.GetType().Name}，当前 triggerTiming={t}。合法值仅限 OnAttackHit。");
+            }
+            else if (eff is ExtraLootDraftEquipEffect)
+            {
+                if (t != EquipTriggerTiming.OnVictory)
+                    Add(issues, ValidationSeverity.Warning, path, "TriggerTiming核对",
+                        $"装备《{eq.equipName}》equipEffects[{index}] 为 ExtraLootDraftEquipEffect，推荐设为 OnVictory（当前 {t}）。");
+            }
+            else if (eff is EmergencyHealAndCleanseEquipEffect || eff is ArmorBreakPowerBoostEquipEffect || eff is ConsecutiveHitDamageEquipEffect)
+            {
+                if (t != EquipTriggerTiming.OnBattleStart)
+                    Add(issues, ValidationSeverity.Warning, path, "TriggerTiming核对",
+                        $"装备《{eq.equipName}》equipEffects[{index}] 为 {eff.GetType().Name}（被动查询型），建议设为 OnBattleStart（当前 {t}）。");
+            }
         }
 
         // ==========================================
@@ -387,9 +429,21 @@ namespace SMD.EditorTools
         // 3. RoleData 与 L1 锁名/Boss 强校验
         // ==========================================
 
+        private static HashSet<string> CollectAllSkillIds()
+        {
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string guid in AssetDatabase.FindAssets("t:SkillData"))
+            {
+                var sk = AssetDatabase.LoadAssetAtPath<SkillData>(AssetDatabase.GUIDToAssetPath(guid));
+                if (sk != null) ids.Add(sk.GetStableId());
+            }
+            return ids;
+        }
+
         private static void ValidateRoles(List<ValidationIssue> issues)
         {
             var seenIds = new HashSet<string>(StringComparer.Ordinal);
+            var allSkillIds = CollectAllSkillIds();
             foreach (string guid in AssetDatabase.FindAssets("t:RoleData"))
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
@@ -433,9 +487,10 @@ namespace SMD.EditorTools
                     Add(issues, ValidationSeverity.Warning, path, "BS-01A受击余量提醒",
                         "BS-01A 炉首·庞三在 STG-01 右侧仅留 7px，建议将 hitShiftAllowance.x 设为 -6 ~ -8（左移余量）。");
 
-                if (role.IsAnyBoss && (role.chargeVfxSlotNames == null || role.chargeVfxSlotNames.Length < 3))
+                int minVfxSlots = (stableId == SMDL1Registry.BS_EX01 || stableId == SMDL1Registry.BS_EX02) ? 2 : 3;
+                if (role.IsAnyBoss && (role.chargeVfxSlotNames == null || role.chargeVfxSlotNames.Length < minVfxSlots))
                     Add(issues, ValidationSeverity.Warning, path, "Boss蓄力VFX槽位不足",
-                        $"Boss '{stableId}' 应预留 3 处独立蓄力 VFX 挂点槽（如 mask_crack_vfx / chest_furnace_vfx / back_kiln_vfx）。");
+                        $"Boss '{stableId}' 应预留至少 {minVfxSlots} 处独立蓄力 VFX 挂点槽（如 mask_crack_vfx / chest_furnace_vfx / back_kiln_vfx）。");
 
                 if (role.maxBasicLife <= 0 || role.maxStamina <= 0)
                     Add(issues, ValidationSeverity.Error, path, "字段越界", $"角色 {role.roleName} 基础生命或体力 <= 0");
@@ -449,6 +504,31 @@ namespace SMD.EditorTools
                             Add(issues, ValidationSeverity.Error, path, "空引用", $"角色 {role.roleName} npcSkills[{i}] 缺少 SkillData 引用");
                     }
                 }
+
+                // P1-Batch2：启用固定 Boss 脚本时校验引用的 4 招 + 必杀 ID 均存在于 SkillData 资产
+                if (role.useFixedBossPattern)
+                {
+                    ValidatePatternSkillRef(issues, path, stableId, "bossChargeSkillId", role.bossChargeSkillId, allSkillIds);
+                    ValidatePatternSkillRef(issues, path, stableId, "bossRepairSkillId", role.bossRepairSkillId, allSkillIds);
+                    ValidatePatternSkillRef(issues, path, stableId, "bossPrimaryAttackSkillId", role.bossPrimaryAttackSkillId, allSkillIds);
+                    ValidatePatternSkillRef(issues, path, stableId, "bossPhase2AttackSkillId", role.bossPhase2AttackSkillId, allSkillIds);
+                    ValidatePatternSkillRef(issues, path, stableId, "bossUltimateSkillId", role.bossUltimateSkillId, allSkillIds);
+                }
+            }
+        }
+
+        private static void ValidatePatternSkillRef(List<ValidationIssue> issues, string path, string roleId, string fieldName, string skillId, HashSet<string> allSkillIds)
+        {
+            if (string.IsNullOrEmpty(skillId))
+            {
+                Add(issues, ValidationSeverity.Error, path, "Boss固定脚本字段缺失",
+                    $"角色 '{roleId}' 启用了 useFixedBossPattern=true，但 {fieldName} 为空！");
+                return;
+            }
+            if (!allSkillIds.Contains(skillId))
+            {
+                Add(issues, ValidationSeverity.Error, path, "Boss固定脚本引用无效",
+                    $"角色 '{roleId}' 的 {fieldName}='{skillId}' 未在工程 SkillData 资产中找到！");
             }
         }
 
@@ -497,11 +577,40 @@ namespace SMD.EditorTools
                     }
                 }
 
-                // M6-v1.19 关卡轻雾开关核对（STG-01 开启，STG-02 关闭）
+                // M6-v1.19 关卡轻雾开关核对（STG-01 开启；STG-02 告警已在 P1-Batch3 依据 sync17.1 清理）
                 if (stage.stageId == SMDL1Registry.STG_01 && !stage.enableStageMist)
                     Add(issues, ValidationSeverity.Warning, path, "关卡雾带配置", "STG-01 焦煤关推荐 enableStageMist=true（暖灰轻雾 #CABAA8 托出主角）。");
-                if (stage.stageId == SMDL1Registry.STG_02 && stage.enableStageMist)
-                    Add(issues, ValidationSeverity.Warning, path, "关卡雾带配置", "STG-02 铜雾关背雾够亮，按 v1.19 锁定应关闭轻雾带（enableStageMist=false，仅留接触影）。");
+
+                // P1-Batch3 #5-F5：拦截 2B Event 步乱入「哈得三友」配置
+                if (stage.steps != null)
+                {
+                    for (int s = 0; s < stage.steps.Count; s++)
+                    {
+                        var st = stage.steps[s];
+                        if (st == null) continue;
+                        bool hasEvent = st.nodeTypeA == StageNodeType.Event || (st.isBranching && st.nodeTypeB == StageNodeType.Event);
+                        if (!hasEvent) continue;
+
+                        if (st.guestIntrusionChanceOverride > 0f)
+                        {
+                            Add(issues, ValidationSeverity.Error, path, "2B奇遇乱入违例",
+                                $"关卡 {stage.stageId} 第 {st.stepIndex} 步含 Event 奇遇，严禁配置 guestIntrusionChanceOverride={st.guestIntrusionChanceOverride} > 0（哈得三友仅限 4A 悬赏节点）！");
+                        }
+                        if (st.eventPoolIdsB != null)
+                        {
+                            for (int eIdx = 0; eIdx < st.eventPoolIdsB.Count; eIdx++)
+                            {
+                                string eid = st.eventPoolIdsB[eIdx];
+                                if (!string.IsNullOrEmpty(eid) &&
+                                    (eid.StartsWith("BS-EX", StringComparison.Ordinal) || SMDL1Registry.IsCrossStageGuestBossId(eid)))
+                                {
+                                    Add(issues, ValidationSeverity.Error, path, "2B奇遇乱入违例",
+                                        $"关卡 {stage.stageId} 第 {st.stepIndex} 步 eventPoolIdsB 含有跨关乱入 ID '{eid}'（哈得三友仅限 4A 悬赏节点）！");
+                                }
+                            }
+                        }
+                    }
+                }
 
                 if (!stage.isFinalStage)
                 {
@@ -561,6 +670,9 @@ namespace SMD.EditorTools
                 ScanL1BlacklistText(issues, path, $"事件标题({stableId})", evt.eventTitle);
                 ScanL1BlacklistText(issues, path, $"事件正文({stableId})", evt.eventDescription);
 
+                if (evt.eventWeight < 0)
+                    Add(issues, ValidationSeverity.Error, path, "字段越界", $"事件 '{stableId}' 的 eventWeight={evt.eventWeight} 不能为负数！");
+
                 if (evt.choices != null)
                 {
                     for (int i = 0; i < evt.choices.Count; i++)
@@ -569,6 +681,11 @@ namespace SMD.EditorTools
                         if (ch == null) continue;
                         ScanL1BlacklistText(issues, path, $"事件 {stableId} 选项[{i}]文案", ch.choiceText);
                         ScanL1BlacklistText(issues, path, $"事件 {stableId} 选项[{i}]结果", ch.resultLine);
+                        if (string.IsNullOrWhiteSpace(ch.resultLine))
+                        {
+                            Add(issues, ValidationSeverity.Warning, path, "事件结果句缺失",
+                                $"事件 '{stableId}' 选项[{i}] 的 resultLine 为空，请补齐简短结果句。");
+                        }
                     }
                 }
             }
@@ -642,6 +759,14 @@ namespace SMD.EditorTools
 
         private static void ValidateRegistries(List<ValidationIssue> issues)
         {
+            // P1-Batch3：版权字体清理提醒（保持 Info，待 P2-A 迁完 OFL 字体后删除文件即可消去）
+            string msyhPath = Path.Combine(Application.dataPath, "msyh.ttc");
+            if (File.Exists(msyhPath))
+            {
+                Add(issues, ValidationSeverity.Info, "Assets/msyh.ttc", "字体版权清理提醒",
+                    "检测到 Assets/msyh.ttc（微软雅黑商业字体），请在 P2-A 迁移完 OFL 开源像素/中文字体后移除，严禁打入正式发布包。");
+            }
+
             foreach (string guid in AssetDatabase.FindAssets("t:SMDContentRegistry"))
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);

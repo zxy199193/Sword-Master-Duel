@@ -16,10 +16,10 @@ MonoBehaviour:
   stageId: STG-01
   archetype: 4
   roleName: "\u70DF\u9F20"
-  roleDescription: "\u4E13\u94BB\u70ED\u7A91\u70DF\u9053\u7684\u77EE\u5C0F\u5077\u88AD\u8005\uFF0C\u77ED\u94A9\u5FEB\u88AD\u5E76\u5E38\u629B\u63B7\u70AD\u58F6\u70DF\u5E55\u906E\u853D\u89C6\u91CE\u3002"
+  roleDescription: "\u4E13\u94BB\u70ED\u7A91\u70DF\u9053\u7684\u77EE\u5C0F\u5077\u88AD\u8005\uFF0C\u77ED\u94A9\u5FEB\u88AD\u5E76\u5E38\u629B\u63B7\u70AD\u58F6\u70AD\u7070\u906E\u853D\u89C6\u91CE\u3002"
   roleModel: {fileID: 21300000, guid: 5f986fcb98794b01970e3317fe76cf59, type: 3}
   animatorController: {fileID: 0}
-  maxBasicLife: 32
+  maxBasicLife: 38
   maxStamina: 6
   vitality: 1
   endurance: 2
@@ -52,7 +52,7 @@ MonoBehaviour:
       level: 1
       quantity: 0
     phaseWeights: 14000000140000001400000014000000
-    intentType: 4
+    intentType: 9
     isBossUltimate: 0
   subSkillProbabilities:
   - 0.35
@@ -75,6 +75,13 @@ MonoBehaviour:
   inquiryWeakenedArmorPct: 0
   inquiryDisablesRepair: 0
   inquiryInterceptBonusWidth: 0
+  useFixedBossPattern: 0
+  bossChargeTriggersAfterCount: 1
+  bossRepairArmorThreshold: 14
+  bossChargeSkillId: 
+  bossRepairSkillId: 
+  bossPrimaryAttackSkillId: 
+  bossPhase2AttackSkillId: 
   goldReward: 24
   waterReward: 0
   expReward: 18

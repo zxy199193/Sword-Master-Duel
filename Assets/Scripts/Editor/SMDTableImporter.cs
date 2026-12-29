@@ -171,6 +171,9 @@ namespace SMD.EditorTools
             asset.endurancePerDefendBonus = dto.endurancePerDefendBonus;
             asset.baseMaxLoad = dto.baseMaxLoad;
             asset.loadPerEndurance = dto.loadPerEndurance;
+            asset.useFixedTurnResetStamina = dto.useFixedTurnResetStamina;
+            asset.fixedTurnResetBaseStamina = dto.fixedTurnResetBaseStamina;
+            asset.fixedTurnResetMaxOverflowStamina = dto.fixedTurnResetMaxOverflowStamina;
             asset.useSingleStrengthCurve = dto.useSingleStrengthCurve;
             asset.strengthFlatDivisor = dto.strengthFlatDivisor;
             asset.strengthDamageScalePerPoint = dto.strengthDamageScalePerPoint;
@@ -242,6 +245,11 @@ namespace SMD.EditorTools
             if (dto.guestBossArmorScaleByStage != null && dto.guestBossArmorScaleByStage.Length == 3) asset.guestBossArmorScaleByStage = dto.guestBossArmorScaleByStage;
             if (dto.guestBossDamageScaleByStage != null && dto.guestBossDamageScaleByStage.Length == 3) asset.guestBossDamageScaleByStage = dto.guestBossDamageScaleByStage;
             if (dto.guestBossRewardScaleByStage != null && dto.guestBossRewardScaleByStage.Length == 3) asset.guestBossRewardScaleByStage = dto.guestBossRewardScaleByStage;
+            asset.blacksmithGuaranteedPresentVisits = dto.blacksmithGuaranteedPresentVisits;
+            asset.blacksmithPreventConsecutiveAway = dto.blacksmithPreventConsecutiveAway;
+            asset.eliteCombatHpScale = dto.eliteCombatHpScale > 0f ? dto.eliteCombatHpScale : 1.15f;
+            asset.eliteCombatArmorScale = dto.eliteCombatArmorScale > 0f ? dto.eliteCombatArmorScale : 1.15f;
+            asset.eliteCombatDamageScale = dto.eliteCombatDamageScale > 0f ? dto.eliteCombatDamageScale : 1.10f;
 
             EditorUtility.SetDirty(asset);
             logs?.Add("[导入成功] CombatMathConfig.asset");
@@ -474,7 +482,7 @@ namespace SMD.EditorTools
                 case nameof(CounterAttackOnEvadeEffect): return new CounterAttackOnEvadeEffect { counterDamages = NormalizeInt3(dto.intValues) };
                 case nameof(AntiShieldDamageEffect): return new AntiShieldDamageEffect { extraShieldDamages = NormalizeInt3(dto.intValues) };
                 case nameof(HeavyLoadExtraDamageEffect): return new HeavyLoadExtraDamageEffect { heavyLoadDamages = NormalizeInt3(dto.intValues) };
-                case nameof(ChargeAttackEffect): return new ChargeAttackEffect { defenseWidthModifiers = NormalizeFloat3(dto.floatValues) };
+                case nameof(ChargeAttackEffect): return new ChargeAttackEffect { defenseWidthModifiers = NormalizeFloat3(dto.floatValues), chargeDefendBonuses = NormalizeInt3(dto.intValues) };
                 case nameof(ApplyStatusOnHitLevelEffect): return new ApplyStatusOnHitLevelEffect { statusType = st, minTriggerLevel = sl, durations = NormalizeInt3(dto.intValues, 1) };
                 case nameof(ApplyStatusOnBeingHitEffect): return new ApplyStatusOnBeingHitEffect { statusType = st, durations = NormalizeInt3(dto.intValues, 1) };
                 case nameof(DrainAttackerStaminaOnHitEffect): return new DrainAttackerStaminaOnHitEffect { drainAmounts = NormalizeInt3(dto.intValues) };
@@ -482,7 +490,12 @@ namespace SMD.EditorTools
                 case nameof(RestoreHyperSenseEffect): return new RestoreHyperSenseEffect { restoreAmounts = NormalizeInt3(dto.intValues, 1) };
                 case nameof(DualResourceShiftEffect): return new DualResourceShiftEffect { heartFireDeltas = NormalizeInt3(dto.intValues), furnaceDeltas = NormalizeInt3(dto.intValues2) };
                 case nameof(VentSteamBurstEffect): return new VentSteamBurstEffect { pressureVentAmounts = NormalizeInt3(dto.intValues, 30), enemyDebuff = st, debuffDuration = Mathf.Max(1, dto.intValue) };
-                case nameof(BlazeSteamFinisherEffect): return new BlazeSteamFinisherEffect { bonusDamagePer10Resource = NormalizeFloat3(dto.floatValues, 2f), extraArmorBreaks = NormalizeInt3(dto.intValues, 6) };
+                case nameof(BlazeSteamFinisherEffect): return new BlazeSteamFinisherEffect { bonusDamagePer10Resource = NormalizeFloat3(dto.floatValues, 2f), extraArmorBreaks = NormalizeInt3(dto.intValues, 6), heartFireCost = 40, furnacePressureCost = 40 };
+                case nameof(OverloadVentBonusEffect): return new OverloadVentBonusEffect { bonusDamages = NormalizeInt3(dto.intValues, 4), bonusHeals = NormalizeInt3(dto.intValues2, 5) };
+                case nameof(HealOnEvadeEffect): return new HealOnEvadeEffect { healAmounts = NormalizeInt3(dto.intValues, 4) };
+                case nameof(UnlockValveAndShredOnBlockEffect): return new UnlockValveAndShredOnBlockEffect { shredAmounts = NormalizeInt3(dto.intValues, 6), statusDurations = NormalizeInt3(dto.intValues2, 1), statusToApply = string.IsNullOrEmpty(dto.statusType) ? StatusType.Tension : st };
+                case nameof(ShedArmorIgniteEffect): return new ShedArmorIgniteEffect { armorStep = dto.intValue > 0 ? dto.intValue : 4, heartFirePerStep = NormalizeInt3(dto.intValues, 6), nextAtkBonusPerStep = NormalizeInt3(dto.intValues2, 2), maxNextAtkBonus = dto.floatValue > 0f ? dto.floatValue : 18f, zeroArmorBaseHeartFire = dto.intValue2 > 0 ? dto.intValue2 : 15 };
+                case nameof(AddCleanWaterEffect): return new AddCleanWaterEffect { waterAmounts = NormalizeInt3(dto.intValues, 1) };
                 default:
                     Debug.LogError($"[SMDTableImporter] 未识别的 SkillEffect 类型: '{dto.type}'");
                     return null;
@@ -625,9 +638,18 @@ namespace SMD.EditorTools
                 case nameof(RestoreHpOnBattleStartEquipEffect): eff = new RestoreHpOnBattleStartEquipEffect { restoreAmount = Mathf.Max(1, dto.intValue) }; break;
                 case nameof(FirstAttackSkillCostReductionEquipEffect): eff = new FirstAttackSkillCostReductionEquipEffect { costReduction = Mathf.Max(1, dto.intValue) }; break;
                 case nameof(PoisonEnhanceEquipEffect): eff = new PoisonEnhanceEquipEffect(); break;
-                case nameof(ConsecutiveHitDamageEquipEffect): eff = new ConsecutiveHitDamageEquipEffect(); break;
+                case nameof(ConsecutiveHitDamageEquipEffect): eff = new ConsecutiveHitDamageEquipEffect { bonusPerHit = dto.intValue > 0 ? dto.intValue : 1, maxBonusCap = Mathf.Max(0, dto.intValue2), halveOnMiss = dto.boolValue }; break;
                 case nameof(HyperSenseLimitEquipEffect): eff = new HyperSenseLimitEquipEffect { extraLimit = Mathf.Max(1, dto.intValue) }; break;
                 case nameof(DualResourceEquipEffect): eff = new DualResourceEquipEffect { heartFireDelta = dto.intValue, furnacePressureDelta = dto.intValue2 }; break;
+                case nameof(BloodTemperFireEquipEffect): eff = new BloodTemperFireEquipEffect { selfHpLoss = dto.intValue > 0 ? dto.intValue : 3, heartFireGain = dto.intValue2 != 0 ? dto.intValue2 : 25, extraSectionLevel = string.IsNullOrEmpty(dto.sectionLevel) ? SectionLevel.Level4 : sl, extraSectionWidth = dto.floatValue > 0f ? dto.floatValue : 6f }; break;
+                case nameof(EmergencyHealAndCleanseEquipEffect): eff = new EmergencyHealAndCleanseEquipEffect { hpThresholdPercent = dto.floatValue > 0f ? dto.floatValue : 50f, healAmount = dto.intValue > 0 ? dto.intValue : 12 }; break;
+                case nameof(ArmorBreakPowerBoostEquipEffect): eff = new ArmorBreakPowerBoostEquipEffect { damageBonusMultiplier = dto.floatValue > 0f ? dto.floatValue : 0.40f, perfectInterceptHeartFireBonus = dto.intValue > 0 ? dto.intValue : 10 }; break;
+                case nameof(ArmorBreakOnHitLevelEquipEffect): eff = new ArmorBreakOnHitLevelEquipEffect { minLevel = string.IsNullOrEmpty(dto.sectionLevel) ? SectionLevel.Level3 : sl, extraArmorBreak = dto.intValue > 0 ? dto.intValue : 4 }; break;
+                case nameof(BonusDamageVsStatusEquipEffect): eff = new BonusDamageVsStatusEquipEffect { targetStatus = string.IsNullOrEmpty(dto.statusType) ? StatusType.Smoked : st, bonusDamage = dto.intValue > 0 ? dto.intValue : 4, alsoMatchObscured = dto.boolValue }; break;
+                case nameof(RecoverStaminaInstantEquipEffect): eff = new RecoverStaminaInstantEquipEffect { recoverAmount = dto.intValue > 0 ? dto.intValue : 1, maxUsesPerBattle = Mathf.Max(0, dto.intValue2) }; break;
+                case nameof(OverheatBombEnemyEquipEffect): eff = new OverheatBombEnemyEquipEffect { directDamage = dto.intValue > 0 ? dto.intValue : 18, armorBreak = dto.intValue2 > 0 ? dto.intValue2 : 12, burnStatus = string.IsNullOrEmpty(dto.statusType) ? StatusType.Burn : st, burnTurns = dto.floatValue > 0f ? Mathf.RoundToInt(dto.floatValue) : 2 }; break;
+                case nameof(ExtraLootDraftEquipEffect): eff = new ExtraLootDraftEquipEffect { extraDraftCount = dto.intValue > 0 ? dto.intValue : 1 }; break;
+                case nameof(ArmorRepairEquipEffect): eff = new ArmorRepairEquipEffect { repairAmount = dto.intValue > 0 ? dto.intValue : 2 }; break;
                 default:
                     Debug.LogError($"[SMDTableImporter] 未识别的 EquipEffect 类型: '{dto.type}'");
                     return null;
@@ -688,6 +710,14 @@ namespace SMD.EditorTools
                 asset.inquiryWeakenedArmorPct = r.inquiryWeakenedArmorPct;
                 asset.inquiryDisablesRepair = r.inquiryDisablesRepair;
                 asset.inquiryInterceptBonusWidth = r.inquiryInterceptBonusWidth;
+                // P1-Batch2 Boss 3回合固定脚本参数
+                asset.useFixedBossPattern = r.useFixedBossPattern;
+                asset.bossChargeTriggersAfterCount = r.bossChargeTriggersAfterCount > 0 ? r.bossChargeTriggersAfterCount : 1;
+                asset.bossRepairArmorThreshold = r.bossRepairArmorThreshold;
+                asset.bossChargeSkillId = r.bossChargeSkillId ?? "";
+                asset.bossRepairSkillId = r.bossRepairSkillId ?? "";
+                asset.bossPrimaryAttackSkillId = r.bossPrimaryAttackSkillId ?? "";
+                asset.bossPhase2AttackSkillId = r.bossPhase2AttackSkillId ?? "";
 
                 if (r.subSkillProbabilities != null && r.subSkillProbabilities.Length == 4)
                     asset.subSkillProbabilities = r.subSkillProbabilities;
@@ -727,13 +757,40 @@ namespace SMD.EditorTools
                     }
                 }
 
-                // 保留 asset.roleModel / animatorController 不覆盖！
+                // 保留已有非空 asset.roleModel / animatorController 不覆盖；仅当 roleModel 为空时按 ID 自动绑定 PixelV2 真图
+                TryAutoBindRoleSprite(asset);
                 EditorUtility.SetDirty(asset);
                 dict[asset.id] = asset;
             }
 
             logs?.Add($"[导入成功] RoleData 共 {dict.Count} 条");
             return dict;
+        }
+
+        private static readonly Dictionary<string, string> RoleSpriteFallbackPaths = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            { SMDL1Registry.MC_MALE, "Assets/Resource/PixelV2/Protagonists/MC-01M_v2_px47x76.png" },
+            { SMDL1Registry.MC_FEMALE, "Assets/Resource/PixelV2/Protagonists/MC-01F_v2_px66x76.png" },
+            { "EN-01A", "Assets/Resource/PixelV2/Enemies/STG-01/EN-01A_px76x76.png" },
+            { "EN-01A-ELITE", "Assets/Resource/PixelV2/Enemies/STG-01/EN-01A_px76x76.png" },
+            { "EN-01B", "Assets/Resource/PixelV2/Enemies/STG-01/EN-01B_px73x76.png" },
+            { "EN-01B-ELITE", "Assets/Resource/PixelV2/Enemies/STG-01/EN-01B_px73x76.png" },
+            { "EN-01C", "Assets/Resource/PixelV2/Enemies/STG-01/EN-01C_px65x77.png" },
+            { "EN-01C-ELITE", "Assets/Resource/PixelV2/Enemies/STG-01/EN-01C_px65x77.png" },
+            { "EN-01D", "Assets/Resource/PixelV2/Enemies/STG-01/EN-01D_px73x69.png" },
+            { "EN-01D-ELITE", "Assets/Resource/PixelV2/Enemies/STG-01/EN-01D_px73x69.png" },
+            { SMDL1Registry.BS_01A, "Assets/Resource/PixelV2/Bosses/BS-01A_px103x140.png" }
+        };
+
+        private static void TryAutoBindRoleSprite(RoleData asset)
+        {
+            if (asset == null || asset.roleModel != null) return;
+            string stableId = asset.GetStableId();
+            if (RoleSpriteFallbackPaths.TryGetValue(stableId, out string spritePath))
+            {
+                Sprite sp = AssetDatabase.LoadAssetAtPath<Sprite>(spritePath);
+                if (sp != null) asset.roleModel = sp;
+            }
         }
 
         // ==========================================
@@ -914,6 +971,7 @@ namespace SMD.EditorTools
                     asset.eventTitle = ev.eventTitle;
                     asset.eventDescription = ev.eventDescription;
                     asset.isEasterEggNpcEvent = ev.isEasterEggNpcEvent;
+                    asset.eventWeight = ev.eventWeight;
                     asset.choices = ConvertChoices(ev.choices);
                     EditorUtility.SetDirty(asset);
                     registry.events.Add(asset);
@@ -961,6 +1019,10 @@ namespace SMD.EditorTools
                     coalDelta = c.coalDelta,
                     waterDelta = c.waterDelta,
                     hpDelta = c.hpDelta,
+                    mentalityDelta = c.mentalityDelta,
+                    grantNextBattleFocus = c.grantNextBattleFocus,
+                    fallbackWaterCost = c.fallbackWaterCost,
+                    fallbackRareRelicIfValveEquipped = c.fallbackRareRelicIfValveEquipped,
                     rewardAssetId = c.rewardAssetId,
                     resultLine = c.resultLine
                 });

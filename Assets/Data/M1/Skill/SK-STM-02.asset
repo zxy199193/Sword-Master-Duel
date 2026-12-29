@@ -69,16 +69,16 @@ MonoBehaviour:
   castEffectPrefab: {fileID: 0}
   castSoundEffect: {fileID: 0}
   effects:
-  - rid: 4068133150220091415
-  - rid: 4068133150220091416
+  - rid: 4068133215315427355
+  - rid: 4068133215315427356
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091415
+    - rid: 4068133215315427355
       type: {class: AntiShieldDamageEffect, ns: , asm: Assembly-CSharp}
       data:
         extraShieldDamages: 040000000500000006000000
-    - rid: 4068133150220091416
+    - rid: 4068133215315427356
       type: {class: ApplyStatusOnHitLevelEffect, ns: , asm: Assembly-CSharp}
       data:
         statusType: 4

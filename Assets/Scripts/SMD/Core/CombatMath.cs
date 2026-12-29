@@ -12,6 +12,9 @@ public static class SMDL1Registry
     public const string STG_02 = "STG-02";
     public const string STG_03 = "STG-03";
     public const string STG_04 = "STG-04";
+    public const string END_01 = "END-01";
+    public const string PROP_01 = "PROP-01";
+    public const string PROP_02 = "PROP-02";
 
     public const string MC_MALE = "MC-01M_v2";
     public const string MC_FEMALE = "MC-01F_v2";
@@ -40,13 +43,13 @@ public static class SMDL1Registry
     public const string BS_EX03 = "BS-EX03"; // 铁载
 
     /// <summary>
-    /// 全部 16 项 L1 锁定专有名词（v1.19：原 12 项 + 新增 熄炉营地 / 炉压 / 过热 / 剑心洞察）
+    /// 全部 17 项 L1 锁定专有名词（sync17.1 补齐第 17 词：良酝署 / 官酒库）
     /// </summary>
     public static readonly string[] LockedTerms = new string[]
     {
         "赤锈问剑", "赤锈", "黑炭", "净水", "镇岁剑", "断剑道",
         "歇炭栈", "余烬种", "残年", "巨剑残片", "长生铜壳", "心火过旺",
-        "熄炉营地", "炉压", "过热", "剑心洞察"
+        "熄炉营地", "炉压", "过热", "剑心洞察", "良酝署 / 官酒库"
     };
 
     public static readonly Dictionary<string, string> LockedStageNames = new Dictionary<string, string>

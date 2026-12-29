@@ -25,6 +25,7 @@ public class BattleEntity : MonoBehaviour
     [HideInInspector] public bool isStanceInterceptReady = false;
     [HideInInspector] public int bossChargeProgress = 0;
     [HideInInspector] public bool isBossUltimateReady = false;
+    [HideInInspector] public bool skipNextActionDueToChargeBreak = false;
     [HideInInspector] public bool isInquiryWeakened = false;
 
     [Header("M6-v1.19 跨关乱入动态缩放状态")]
@@ -53,10 +54,33 @@ public class BattleEntity : MonoBehaviour
     [HideInInspector] public bool hasUsedAttackSkillInThisBattle = false;
     [HideInInspector] public int battleArmorRepairedTotal = 0; // P0-3(d): 单场累计修甲量追踪（封顶 60% MaxArmor）
 
+    [Header("P1-Batch1 体力方案 C 与新词条运行期状态")]
+    [HideInInspector] public int pendingNextTurnBonusStamina = 0;
+    [HideInInspector] public int tempNextAttackBonusDamage = 0;
+    [HideInInspector] public bool wasHeartFireOverloadedAtCastStart = false;
+    [HideInInspector] public bool overloadVentHealedThisCast = false;
+    [HideInInspector] public bool bloodTemperActiveThisTurn = false;
+    [HideInInspector] public SectionLevel bloodTemperSectionLevel = SectionLevel.Level4;
+    [HideInInspector] public float bloodTemperSectionWidth = 6f;
+
     private readonly HashSet<GlobalBattleRules.ApplyStatusOnLowHealthEquipEffect> triggeredLowHealthEffects =
         new HashSet<GlobalBattleRules.ApplyStatusOnLowHealthEquipEffect>();
+    private readonly HashSet<GlobalBattleRules.EmergencyHealAndCleanseEquipEffect> triggeredEmergencyHealEffects =
+        new HashSet<GlobalBattleRules.EmergencyHealAndCleanseEquipEffect>();
+    private readonly Dictionary<GlobalBattleRules.EquipEffect, int> equipEffectBattleUses =
+        new Dictionary<GlobalBattleRules.EquipEffect, int>();
     private readonly List<SkillData> clonedRuntimeSkillAssets = new List<SkillData>();
     private readonly Dictionary<AttributeType, int> tempBattleAttributeMods = new Dictionary<AttributeType, int>();
+
+    public bool TryConsumeEquipBattleUse(GlobalBattleRules.EquipEffect eff, int maxUsesPerBattle)
+    {
+        if (eff == null) return false;
+        if (maxUsesPerBattle <= 0) return true;
+        equipEffectBattleUses.TryGetValue(eff, out int used);
+        if (used >= maxUsesPerBattle) return false;
+        equipEffectBattleUses[eff] = used + 1;
+        return true;
+    }
 
     [Header("Status System")]
     public Dictionary<StatusType, int> activeStatuses = new Dictionary<StatusType, int>();
@@ -125,7 +149,16 @@ public class BattleEntity : MonoBehaviour
         isDamageImmuneThisTurn = false;
         hasUsedAttackSkillInThisBattle = false;
         battleArmorRepairedTotal = 0;
+        pendingNextTurnBonusStamina = 0;
+        tempNextAttackBonusDamage = 0;
+        wasHeartFireOverloadedAtCastStart = false;
+        overloadVentHealedThisCast = false;
+        bloodTemperActiveThisTurn = false;
+        bloodTemperSectionLevel = SectionLevel.Level4;
+        bloodTemperSectionWidth = 6f;
         triggeredLowHealthEffects.Clear();
+        triggeredEmergencyHealEffects.Clear();
+        equipEffectBattleUses.Clear();
         tempBattleAttributeMods.Clear();
         consecutiveHitDamageBonus = 0;
 
@@ -134,10 +167,12 @@ public class BattleEntity : MonoBehaviour
         furnacePressure = 0;
         valveLockedTurns = 0;
         isHyperSenseActiveThisTurn = false;
+        bloodTemperActiveThisTurn = false;
         activeDefendInterceptSlot = null;
         isStanceInterceptReady = false;
         bossChargeProgress = 0;
         isBossUltimateReady = false;
+        skipNextActionDueToChargeBreak = false;
         isInquiryWeakened = false;
         activeStageOrder = 1;
         runtimeScaledMaxLifeOverride = 0;
@@ -163,7 +198,15 @@ public class BattleEntity : MonoBehaviour
         {
             var profile = GameManager.Instance.playerProfile;
             currentBasicLife = Mathf.Clamp(profile.currentHp, 1, GetFinalMaxLife());
-            currentStamina = Mathf.Clamp(profile.currentStamina, 0, GetFinalMaxStamina());
+            var initCfg = CombatMath.ActiveConfig;
+            if (initCfg != null && initCfg.useFixedTurnResetStamina)
+            {
+                currentStamina = Mathf.Clamp(initCfg.fixedTurnResetBaseStamina, 1, Mathf.Max(1, initCfg.fixedTurnResetMaxOverflowStamina));
+            }
+            else
+            {
+                currentStamina = Mathf.Clamp(profile.currentStamina, 0, GetFinalMaxStamina());
+            }
             currentExtraLife = profile.currentExtraLife;
 
             int maxDurability = GetArmorMaxDurability();
@@ -336,6 +379,31 @@ public class BattleEntity : MonoBehaviour
     }
 
     /// <summary>
+    /// P1-Batch3 #19：步 3 进阶恶战（EliteCombat）运行态缩放（必须在 ApplyStageOrderDynamicScaling 之后调用）。
+    /// 仅对非玩家、非 Boss、非哈得三友生效。
+    /// </summary>
+    public void ApplyEliteCombatScaling()
+    {
+        if (isPlayer || roleData == null || roleData.IsAnyBoss || roleData.isCrossStageGuestBoss)
+            return;
+
+        var cfg = CombatMath.ActiveConfig;
+        float hpScale = cfg.eliteCombatHpScale > 0f ? cfg.eliteCombatHpScale : 1f;
+        float armorScale = cfg.eliteCombatArmorScale > 0f ? cfg.eliteCombatArmorScale : 1f;
+        runtimeDamageScale = cfg.eliteCombatDamageScale > 0f ? cfg.eliteCombatDamageScale : 1f;
+
+        int baseMaxHp = CombatMath.CalculateRoleMaxLife(roleData);
+        runtimeScaledMaxLifeOverride = Mathf.Max(1, Mathf.RoundToInt(baseMaxHp * hpScale));
+        currentBasicLife = runtimeScaledMaxLifeOverride;
+
+        int baseArmor = GetArmorMaxDurability();
+        currentExtraLife = Mathf.RoundToInt(baseArmor * armorScale);
+
+        OnHpChanged?.Invoke();
+        Debug.Log($"<color=#F2C14E>[进阶恶战缩放] {roleData.roleName} 步 3 强化：HP={currentBasicLife} (×{hpScale:F2})，护甲={currentExtraLife} (×{armorScale:F2})，伤害倍率=×{runtimeDamageScale:F2}</color>");
+    }
+
+    /// <summary>
     /// 方案 3A / L2-4：只要主角本局装配 >= 1 个蒸汽/混修招式或气阀组件，自动显形 MC-01_arm_diff 护臂。
     /// </summary>
     public bool ShouldDisplaySteamArmDiff()
@@ -425,16 +493,26 @@ public class BattleEntity : MonoBehaviour
     private void TriggerFurnaceOverheat(BattleManager manager)
     {
         var cfg = CombatMath.ActiveConfig;
-        int scaldDmg = cfg.furnaceOverheatScaldDmg;
-        Debug.Log($"<color=#D93829>[蒸汽过热] 炉压触顶！烫伤自身基础 HP -{scaldDmg}，气阀强制排汽锁闭 {cfg.furnaceOverheatLockTurns} 回合！</color>");
+        bool hasBomb = HasEquipEffect<GlobalBattleRules.OverheatBombEnemyEquipEffect>(out _);
 
-        TakeDamage(scaldDmg, ignoreShield: true, ignoreClone: true);
+        if (hasBomb)
+        {
+            Debug.Log($"<color=#F2C14E>[爆炉铜胆·过热炸敌炉] 免疫自身烫伤，炉压回落至 {cfg.furnaceOverheatResetValue} 并轰爆敌方！</color>");
+            manager?.SpawnGeneralPopup(true, "<color=#F2C14E>爆炉轰敌! 免疫烫伤</color>");
+        }
+        else
+        {
+            int scaldDmg = cfg.furnaceOverheatScaldDmg;
+            Debug.Log($"<color=#D93829>[蒸汽过热] 炉压触顶！烫伤自身基础 HP -{scaldDmg}，气阀强制排汽锁闭 {cfg.furnaceOverheatLockTurns} 回合！</color>");
+            TakeDamage(scaldDmg, ignoreShield: true, ignoreClone: true);
+            manager?.SpawnGeneralPopup(true, $"<color=#D93829>炉压过热! 烫伤 -{scaldDmg}</color>");
+        }
+
         furnacePressure = Mathf.Clamp(cfg.furnaceOverheatResetValue, 0, GetMaxFurnacePressure());
         valveLockedTurns = Mathf.Max(valveLockedTurns, cfg.furnaceOverheatLockTurns);
         AddStatus(StatusType.ValveLocked, cfg.furnaceOverheatLockTurns, this, true);
         AddStatus(StatusType.Overheated, cfg.furnaceOverheatLockTurns, this, true);
 
-        manager?.SpawnGeneralPopup(true, $"<color=#D93829>炉压过热! 烫伤 -{scaldDmg}</color>");
         manager?.TriggerEquipEffects(this, GlobalBattleRules.EquipTriggerTiming.OnOverheat, null);
         if (manager != null && manager.playerVisualController != null)
             manager.playerVisualController.PlaySteamVentBurst();
@@ -450,6 +528,10 @@ public class BattleEntity : MonoBehaviour
         if (!isPlayer || slot == null || slot.skillData == null) return;
         var skill = slot.skillData;
         var cfg = CombatMath.ActiveConfig;
+
+        // P1-Batch1：必须在扣减心火之前捕获施放瞬间是否处于【心火过旺】，供 OverloadVentBonusEffect 读取
+        wasHeartFireOverloadedAtCastStart = IsHeartFireOverloaded();
+        overloadVentHealedThisCast = false;
 
         int hfDelta = skill.GetHeartFireDelta(slot.level);
         int fpDelta = skill.GetFurnacePressureDelta(slot.level);
@@ -799,9 +881,18 @@ public class BattleEntity : MonoBehaviour
 
     public int GetFinalMaxStamina()
     {
-        int baseMax = isPlayer && GameManager.Instance != null && GameManager.Instance.playerProfile != null
-            ? GameManager.Instance.playerProfile.GetFinalMaxStamina()
-            : CombatMath.CalculateRoleMaxStamina(roleData);
+        var cfg = CombatMath.ActiveConfig;
+        int baseMax;
+        if (isPlayer && cfg != null && cfg.useFixedTurnResetStamina)
+        {
+            baseMax = Mathf.Max(1, cfg.fixedTurnResetMaxOverflowStamina);
+        }
+        else
+        {
+            baseMax = isPlayer && GameManager.Instance != null && GameManager.Instance.playerProfile != null
+                ? GameManager.Instance.playerProfile.GetFinalMaxStamina()
+                : CombatMath.CalculateRoleMaxStamina(roleData);
+        }
 
         if (activeStatuses.ContainsKey(StatusType.Exhausted)) return 1;
         return Mathf.Max(1, baseMax - staminaMaxPenalty);
@@ -914,6 +1005,7 @@ public class BattleEntity : MonoBehaviour
         tempHitWidthModifier = 0;
         isImmuneToSubSkills = false;
         isHyperSenseActiveThisTurn = false;
+        bloodTemperActiveThisTurn = false;
         activeDefendInterceptSlot = null;
         isStanceInterceptReady = false;
     }
@@ -957,6 +1049,7 @@ public class BattleEntity : MonoBehaviour
         {
             bossChargeProgress = 0;
             isBossUltimateReady = false;
+            skipNextActionDueToChargeBreak = true;
             RemoveStatus(StatusType.Charging, false);
             AddStatus(StatusType.ExposedFlaw, 2, null, true);
             OnBossChargeChanged?.Invoke(0, false);
@@ -1101,6 +1194,34 @@ public class BattleEntity : MonoBehaviour
         int oldHp = currentBasicLife;
 
         var cfg = CombatMath.ActiveConfig;
+        if (isPlayer && cfg != null && cfg.useFixedTurnResetStamina)
+        {
+            int target = cfg.fixedTurnResetBaseStamina + pendingNextTurnBonusStamina + (activeStatuses.ContainsKey(StatusType.Gathering) ? 1 : 0);
+            int bonusFromCarry = pendingNextTurnBonusStamina;
+            currentStamina = Mathf.Clamp(target, 1, GetFinalMaxStamina());
+            pendingNextTurnBonusStamina = 0;
+
+            int hpRecC = GetHpRecoverPerTurn();
+            if (activeStatuses.ContainsKey(StatusType.Recover)) hpRecC += 3;
+            if (hpRecC > 0)
+            {
+                currentBasicLife = Mathf.Min(currentBasicLife + hpRecC, GetFinalMaxLife());
+                OnHpChanged?.Invoke();
+            }
+
+            BattleManager bmC = GetBattleManager();
+            if (showPopups && bmC != null)
+            {
+                int hpGainedC = currentBasicLife - oldHp;
+                if (hpGainedC > 0) bmC.SpawnRecoverPopup(isPlayer, $"<color=#F2C14E>生命 +{hpGainedC}</color>", true);
+                if (bonusFromCarry > 0) bmC.SpawnRecoverPopup(isPlayer, $"<color=#F2C14E>体力 {currentStamina} (+{bonusFromCarry})</color>", false);
+            }
+
+            OnStaminaChanged?.Invoke();
+            if (tickStatuses) TickStatuses();
+            return;
+        }
+
         int baseStamRec = roleData != null ? roleData.staminaRecoverPerTurn : 2;
         int endDiv = Mathf.Max(1, cfg.endurancePerStaminaRecover);
         int recoverAmount = baseStamRec + (GetFinalEndurance() / endDiv);
@@ -1202,8 +1323,10 @@ public class BattleEntity : MonoBehaviour
         if (!isPlayer && type == StatusType.Dizzy && bossChargeProgress > 0 && !isBossUltimateReady)
         {
             bossChargeProgress = 0;
+            skipNextActionDueToChargeBreak = true;
             RemoveStatus(StatusType.Charging, false);
             OnBossChargeChanged?.Invoke(0, false);
+            bm?.NotifyBossShieldBroken(isShieldBreak: false);
             bm?.SpawnGeneralPopup(false, "<color=#F2C14E>眩晕断蓄!</color>");
         }
 
@@ -1228,7 +1351,8 @@ public class BattleEntity : MonoBehaviour
     private void CheckLowHealthEquipEffects()
     {
         if (currentBasicLife <= 0) return;
-        float hpPercent = (float)currentBasicLife / GetFinalMaxLife() * 100f;
+        float hpPercent = (float)currentBasicLife / Mathf.Max(1, GetFinalMaxLife()) * 100f;
+        BattleManager bm = GetBattleManager();
 
         foreach (var equip in GetAllActiveEquips())
         {
@@ -1243,12 +1367,27 @@ public class BattleEntity : MonoBehaviour
                         {
                             triggeredLowHealthEffects.Add(lowHealthEffect);
                             AddStatus(lowHealthEffect.statusType, lowHealthEffect.duration, this, true);
-                            GetBattleManager()?.SpawnGeneralPopup(isPlayer, $"[{GlobalBattleRules.GetStatusDisplayName(lowHealthEffect.statusType)}]");
+                            bm?.SpawnGeneralPopup(isPlayer, $"[{GlobalBattleRules.GetStatusDisplayName(lowHealthEffect.statusType)}]");
                         }
                     }
                     else
                     {
                         triggeredLowHealthEffects.Remove(lowHealthEffect);
+                    }
+                }
+                else if (effect is GlobalBattleRules.EmergencyHealAndCleanseEquipEffect emergencyEffect)
+                {
+                    if (hpPercent <= emergencyEffect.hpThresholdPercent && !triggeredEmergencyHealEffects.Contains(emergencyEffect))
+                    {
+                        triggeredEmergencyHealEffects.Add(emergencyEffect);
+                        int oldHp = currentBasicLife;
+                        currentBasicLife = Mathf.Min(GetFinalMaxLife(), currentBasicLife + Mathf.Max(0, emergencyEffect.healAmount));
+                        int gained = currentBasicLife - oldHp;
+                        RemoveStatus(StatusType.RedRust, false);
+                        RemoveStatus(StatusType.Burn, false);
+                        OnHpChanged?.Invoke();
+                        bm?.SpawnRecoverPopup(isPlayer, $"<color=#F2C14E>回魂救急 +{gained}·净锈灼</color>", true);
+                        Debug.Log($"<color=#F2C14E>[回魂姜囊] 首次HP≤{emergencyEffect.hpThresholdPercent}% 触发救急：回血+{gained}，清除赤锈/灼烧！</color>");
                     }
                 }
             }

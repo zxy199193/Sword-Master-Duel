@@ -1,0 +1,87 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8e36239bdf90eef4b9aeb698d13592be, type: 3}
+  m_Name: EN-01A-ELITE
+  m_EditorClassIdentifier: 
+  id: EN-01A-ELITE
+  stageId: STG-01
+  archetype: 1
+  roleName: "\u7126\u7A91\u70AD\u5934"
+  roleDescription: "\u7126\u7164\u5173\u7B2C4A\u6B65\u60AC\u8D4F\u5F3A\u654C\uFF08\u63D0\u7B3C\u70AD\u5352\u5F3A\u5316\u7248\uFF09\uFF0C\u539A\u80F8\u91CD\u8019\u4E0E\u70ED\u7070\u707C\u70E7\u4FF1\u76DB\uFF0C\u51FB\u8D25\u5FC5\u6389\u9AD8\u989D\u9ED1\u70AD\u4E0E\u51C0\u6C34\u3002"
+  roleModel: {fileID: 21300000, guid: 8850da357874546e03b42954132d3410, type: 3}
+  animatorController: {fileID: 0}
+  maxBasicLife: 54
+  maxStamina: 6
+  vitality: 3
+  endurance: 3
+  strength: 3
+  mentality: 3
+  staminaRecoverPerTurn: 3
+  equippedWeapon: {fileID: 11400000, guid: 36c8114debf4e7846a787682df641c76, type: 2}
+  equippedArmor: {fileID: 11400000, guid: 7597c10ef2b75504d835b8e08df5a4fd, type: 2}
+  equippedValve: {fileID: 0}
+  equippedAccessories: []
+  aiReactionTolerance: 0.18
+  aiMaxBounces: 2
+  npcSkills:
+  - skillSlot:
+      skillData: {fileID: 11400000, guid: 31b877ef400f6674ab99517b098c3be4, type: 2}
+      level: 2
+      quantity: 0
+    phaseWeights: 37000000320000002d0000002d000000
+    intentType: 1
+    isBossUltimate: 0
+  - skillSlot:
+      skillData: {fileID: 11400000, guid: fd81266cd71f49c4fa9f609cc73e78a2, type: 2}
+      level: 2
+      quantity: 0
+    phaseWeights: 1e000000230000002800000023000000
+    intentType: 1
+    isBossUltimate: 0
+  - skillSlot:
+      skillData: {fileID: 11400000, guid: 0764d4190f2ee514297e13cc966da318, type: 2}
+      level: 2
+      quantity: 0
+    phaseWeights: 0f0000000f0000000f00000014000000
+    intentType: 4
+    isBossUltimate: 0
+  subSkillProbabilities:
+  - 0.3
+  - 0.35
+  - 0.4
+  - 0.4
+  difficultyLevel: 3
+  isBoss: 0
+  isFinalBoss: 0
+  isCrossStageGuestBoss: 0
+  hasInquiry: 0
+  hitShiftAllowance: {x: 0, y: 0}
+  chargeVfxSlotNames:
+  - 
+  - 
+  - 
+  bossChargeCycleTurns: 3
+  bossUltimateSkillId: 
+  bossShieldBreakInterruptsCharge: 1
+  inquiryWeakenedArmorPct: 0
+  inquiryDisablesRepair: 0
+  inquiryInterceptBonusWidth: 0
+  useFixedBossPattern: 0
+  bossChargeTriggersAfterCount: 1
+  bossRepairArmorThreshold: 14
+  bossChargeSkillId: 
+  bossRepairSkillId: 
+  bossPrimaryAttackSkillId: 
+  bossPhase2AttackSkillId: 
+  goldReward: 50
+  waterReward: 1
+  expReward: 35

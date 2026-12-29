@@ -16,7 +16,7 @@ MonoBehaviour:
   pathTag: 3
   enablesArmDiff: 1
   equipName: "\u98CE\u9732\u7409\u7483\u73E0"
-  description: "\u846D\u745E\u8D60\u4E88\u7684\u54D1\u5149\u98CE\u9732\u5F69\u86CB\u9057\u7269\uFF1A\u514D\u75AB\u6BCF\u573A\u6218\u6597\u9996\u6B21\u4F24\u5BB3\uFF0C\u4E14\u7CBE\u795E+2\u3002"
+  description: "\u846D\u745E\u8D60\u4E88\u7684\u54D1\u5149\u98CE\u9732\u5F69\u86CB\u9057\u7269\uFF1A\u7CBE\u795E+2\uFF0C\u514D\u75AB\u6BCF\u6218\u9996\u6B21\u4F24\u5BB3\u5E76\u5F00\u6218\u81EA\u5E261\u56DE\u5408\u3010\u7075\u52A8\u3011\u3002"
   icon: {fileID: 0}
   equipType: 2
   quality: 2
@@ -34,11 +34,19 @@ MonoBehaviour:
   slowdownBonusMultiplier: 0
   qiToFurnaceBonus: 0
   equipEffects:
-  - rid: 4068133150220091453
+  - rid: 4068133215315427400
+  - rid: 4068133215315427401
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091453
+    - rid: 4068133215315427400
       type: {class: GlobalBattleRules/FirstDamageImmunityEquipEffect, ns: , asm: Assembly-CSharp}
       data:
         triggerTiming: 0
+    - rid: 4068133215315427401
+      type: {class: GlobalBattleRules/ApplyStatusEquipEffect, ns: , asm: Assembly-CSharp}
+      data:
+        triggerTiming: 0
+        statusType: 2
+        duration: 1
+        applyToSelf: 1

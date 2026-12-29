@@ -60,16 +60,16 @@ MonoBehaviour:
   castEffectPrefab: {fileID: 0}
   castSoundEffect: {fileID: 0}
   effects:
-  - rid: 4068133150220091398
-  - rid: 4068133150220091399
+  - rid: 4068133215315427334
+  - rid: 4068133215315427335
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091398
+    - rid: 4068133215315427334
       type: {class: CounterAttackOnEvadeEffect, ns: , asm: Assembly-CSharp}
       data:
         counterDamages: 07000000090000000c000000
-    - rid: 4068133150220091399
+    - rid: 4068133215315427335
       type: {class: CounterStatusOnEvadeEffect, ns: , asm: Assembly-CSharp}
       data:
         statusToApply: 0

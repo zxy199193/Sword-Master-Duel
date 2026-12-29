@@ -65,7 +65,7 @@ public class EnemyIntentUI : MonoBehaviour
     {
         ApplyTypographyPolish();
 
-        if (intent == null || intent.intentType == EnemyIntentType.None)
+        if (intent == null || (intent.intentType == EnemyIntentType.None && string.IsNullOrEmpty(intent.subTagText)))
         {
             Hide();
             return;
@@ -86,14 +86,24 @@ public class EnemyIntentUI : MonoBehaviour
 
         if (intentIconImage != null && intentIcons != null)
         {
+            bool matchedIcon = false;
+            Sprite defendFallbackSprite = null;
             for (int i = 0; i < intentIcons.Length; i++)
             {
+                if (intentIcons[i].intentType == EnemyIntentType.Defend && intentIcons[i].icon != null)
+                    defendFallbackSprite = intentIcons[i].icon;
                 if (intentIcons[i].intentType == intent.intentType)
                 {
                     if (intentIcons[i].icon != null) intentIconImage.sprite = intentIcons[i].icon;
                     if (intentIcons[i].tintColor.a > 0f) intentIconImage.color = intentIcons[i].tintColor;
+                    matchedIcon = true;
                     break;
                 }
+            }
+            if (!matchedIcon && intent.intentType == EnemyIntentType.Dodge)
+            {
+                if (defendFallbackSprite != null) intentIconImage.sprite = defendFallbackSprite;
+                intentIconImage.color = new Color(0.85f, 0.62f, 0.25f, 1f);
             }
         }
     }

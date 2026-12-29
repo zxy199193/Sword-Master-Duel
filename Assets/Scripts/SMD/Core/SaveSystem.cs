@@ -27,6 +27,10 @@ public class MetaSaveData
     public int totalRunsStarted = 0;
     public int totalRunsCleared = 0;
 
+    [Header("P1-Batch3 歇炭栈铁匠到访计数与防连走 (#20)")]
+    public int totalHubVisits = 0;
+    public bool lastHubBlacksmithWasAway = false;
+
     [Header("K1 + S1 终局解锁标志位（一经 S1 置 true 永不回退）")]
     public bool hasNormalCleared = false;
     public bool swordGatePermanentlyUnlocked = false;
@@ -100,6 +104,11 @@ public class RunSaveData
     [Header("M6-v1.19 本局已遇跨关乱入「哈得三友」记录")]
     public List<string> encounteredGuestBossIdsThisRun = new List<string>();
 
+    [Header("P1-Batch3 防强退 SL 节点锁结果 (#5-F9)")]
+    public int lockedStepIndex = -1;
+    public string lockedEventId = "";
+    public int lockedMerchantSeed = 0;
+
     [Header("单局角色状态与双通货")]
     public string playerRoleId = SMDL1Registry.MC_MALE;
     public int level = 1;
@@ -111,6 +120,7 @@ public class RunSaveData
     public int endurance = 2;
     public int baseStrength = 2;
     public int baseMentality = 2;
+    public int runBonusMentality = 0;
 
     public int currentHp = 40;
     public int currentStamina = 5;

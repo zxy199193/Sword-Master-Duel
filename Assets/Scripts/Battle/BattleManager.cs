@@ -90,6 +90,7 @@ public class BattleManager : MonoBehaviour
     [HideInInspector] public bool isPendingInquiryWeakened = false;
     [HideInInspector] public int pendingStageOrder = 1;
     [HideInInspector] public bool pendingEnableStageMist = true;
+    [HideInInspector] public bool isPendingEliteCombat = false;
 
     [HideInInspector] public int currentTurnNumber = 0;
     [HideInInspector] public EnemyIntentData currentEnemyIntent;
@@ -160,21 +161,32 @@ public class BattleManager : MonoBehaviour
         return null;
     }
 
-    public void NotifyBossShieldBroken()
+    private bool isCurrentTurnSkippedByChargeBreak = false;
+
+    public void NotifyBossShieldBroken(bool isShieldBreak = true)
     {
         if (bossVfxController != null)
         {
-            bossVfxController.PlayShieldBreak();
+            if (isShieldBreak) bossVfxController.PlayShieldBreak();
             bossVfxController.SetChargeStage(0, false);
         }
-        if (currentEnemyIntent != null && (currentEnemyIntent.isBossUltimate || currentEnemyIntent.intentType == EnemyIntentType.Charge))
+
+        bool cancelCurrentTurnAction = currentEnemySkill != null && currentEnemyIntent != null &&
+            (currentEnemyIntent.isBossUltimate || currentEnemyIntent.intentType == EnemyIntentType.Charge) &&
+            !(currentState is EnemyActionState) && !(currentState is TurnEndState);
+
+        if (cancelCurrentTurnAction)
         {
-            // 蓄力被打断，本回合强行转为气息未稳
+            currentEnemySkill = null;
+            currentEnemySubSkill = null;
+            if (enemyEntity != null) enemyEntity.skipNextActionDueToChargeBreak = false;
+            isCurrentTurnSkippedByChargeBreak = true;
+
             currentEnemyIntent.intentType = EnemyIntentType.None;
             currentEnemyIntent.isBossUltimate = false;
             currentEnemyIntent.forcesIntercept = false;
-            currentEnemyIntent.displayTitle = "破盾失衡";
-            currentEnemyIntent.subTagText = "蓄力中断";
+            currentEnemyIntent.displayTitle = "炉门震裂·破绽";
+            currentEnemyIntent.subTagText = "本回跳过";
             NotifyEnemyIntentUpdated();
         }
     }
@@ -226,9 +238,9 @@ public class BattleManager : MonoBehaviour
             }
         }
 
-        // 双道资源变动与【以气引炉】【泄汽平心】混修联动
+        // 双道资源变动与【以气引炉】【泄汽平心】混修联动（若爆炉铜胆轰死敌方则立即结算胜负）
         playerEntity.ProcessDualPathOnSkillCast(slot, this);
-        if (playerEntity.currentBasicLife <= 0)
+        if (playerEntity.currentBasicLife <= 0 || enemyEntity.currentBasicLife <= 0)
         {
             ChangeState(new BattleEndState(this));
             return;
@@ -310,6 +322,17 @@ public class BattleManager : MonoBehaviour
     {
         currentEnemySkill = null;
         currentEnemySubSkill = null;
+        isCurrentTurnSkippedByChargeBreak = false;
+
+        // P1-Batch2：上回合破盾/眩晕打断蓄力后，本回合强制跳过并挂【炉门震裂·破绽】
+        if (enemyEntity != null && enemyEntity.skipNextActionDueToChargeBreak)
+        {
+            enemyEntity.skipNextActionDueToChargeBreak = false;
+            isCurrentTurnSkippedByChargeBreak = true;
+            BuildCurrentEnemyIntentSnapshot();
+            NotifyEnemyIntentUpdated();
+            return;
+        }
 
         // 优先处理 Boss 蓄满必杀释放回合
         if (enemyEntity != null && enemyEntity.isBossUltimateReady && enemyEntity.roleData != null)
@@ -318,6 +341,7 @@ public class BattleManager : MonoBehaviour
             if (ultSlot != null)
             {
                 currentEnemySkill = ultSlot;
+                UpdateEnemyConsecutiveUses(currentEnemySkill);
                 Debug.Log($"<color=#D93829>[Boss 必杀明牌] {enemyEntity.roleData.roleName} 本回合释放必杀：{ultSlot.skillData.skillName}！</color>");
             }
         }
@@ -364,7 +388,16 @@ public class BattleManager : MonoBehaviour
         if (enemyEntity == null || currentEnemySkill == null || currentEnemySkill.skillData == null)
         {
             currentEnemyIntent.intentType = EnemyIntentType.None;
-            currentEnemyIntent.displayTitle = "调息";
+            if (isCurrentTurnSkippedByChargeBreak)
+            {
+                currentEnemyIntent.displayTitle = "炉门震裂·破绽";
+                currentEnemyIntent.subTagText = "本回跳过";
+            }
+            else
+            {
+                currentEnemyIntent.displayTitle = "调息";
+                currentEnemyIntent.subTagText = "";
+            }
             return;
         }
 
@@ -420,6 +453,12 @@ public class BattleManager : MonoBehaviour
             currentEnemyIntent.estimatedDefendOrRepair = Mathf.RoundToInt(skill.GetBasicDefend(lvl)) + enemyEntity.GetFinalEndurance() / endDiv;
             currentEnemyIntent.subTagText = currentEnemyIntent.intentType == EnemyIntentType.RepairArmor ? "修补护壳" : "架防";
         }
+        else if (currentEnemyIntent.intentType == EnemyIntentType.Dodge)
+        {
+            currentEnemyIntent.displayTitle = "闪避";
+            string effTag = BuildOffensiveSubTag(skill);
+            currentEnemyIntent.subTagText = !string.IsNullOrEmpty(effTag) ? effTag : skill.skillName;
+        }
         else if (currentEnemyIntent.intentType == EnemyIntentType.Charge)
         {
             currentEnemyIntent.subTagText = "蓄势预告";
@@ -440,8 +479,9 @@ public class BattleManager : MonoBehaviour
             case SkillType.Attack:
                 return skill.GetBasicDamage(1) >= 12f ? EnemyIntentType.HeavyAttack : EnemyIntentType.Attack;
             case SkillType.Defend:
-            case SkillType.Dodge:
                 return EnemyIntentType.Defend;
+            case SkillType.Dodge:
+                return EnemyIntentType.Dodge;
             case SkillType.Special:
             case SkillType.Item:
                 if (skill.effects != null && skill.effects.Exists(e => e is ArmorRepairEffect)) return EnemyIntentType.RepairArmor;
@@ -1063,6 +1103,14 @@ public class BattleManager : MonoBehaviour
                     int idx = Mathf.Clamp(skill.level - 1, 0, Mathf.Max(0, chargeEffect.defenseWidthModifiers.Length - 1));
                     float modifier = chargeEffect.defenseWidthModifiers.Length > 0 ? chargeEffect.defenseWidthModifiers[idx] : 0;
                     entity.tempHitWidthModifier += modifier;
+
+                    // P1-Batch1：蓄力当回合赋予临时架防减伤（如 SK-STM-08 炽汽贯甲 +10/+12/+15）
+                    int defBonus = chargeEffect.GetChargeDefendBonus(skill.level);
+                    if (defBonus > 0)
+                    {
+                        entity.tempDamageReduction += defBonus;
+                        SpawnGeneralPopup(entity.isPlayer, $"<color=#F2C14E>蓄势架防 +{defBonus}</color>");
+                    }
                 }
                 return true;
             }
@@ -1098,13 +1146,14 @@ public class BattleManager : MonoBehaviour
     /// 修复基线隐患 #1：此处只传递数据、问心标记、关序与雾带开关并切入 BattleInitState，
     /// 彻底杜绝与 BattleInitState.Enter() 双重 Initialize / BindEntity 的 Bug！
     /// </summary>
-    public void SetupNewBattle(RoleData playerData, RoleData enemyData, bool inquiryWeakened = false, int stageOrder = 1, bool enableStageMist = true)
+    public void SetupNewBattle(RoleData playerData, RoleData enemyData, bool inquiryWeakened = false, int stageOrder = 1, bool enableStageMist = true, bool isEliteCombat = false)
     {
         pendingPlayerRoleData = playerData;
         pendingEnemyRoleData = enemyData;
         isPendingInquiryWeakened = inquiryWeakened;
         pendingStageOrder = Mathf.Clamp(stageOrder, 1, 4);
         pendingEnableStageMist = enableStageMist;
+        isPendingEliteCombat = isEliteCombat;
 
         CheckFirstTimeBattleTutorial();
         ChangeState(new BattleInitState(this));
@@ -1236,13 +1285,55 @@ public class BattleManager : MonoBehaviour
         {
             currentEnemySkill = enemyEntity.lockedNextTurnSkill;
             enemyEntity.lockedNextTurnSkill = null;
+            UpdateEnemyConsecutiveUses(currentEnemySkill);
+            return;
         }
-        else if (enemyEntity.runtimeSkills != null && enemyEntity.runtimeSkills.Count > 0)
+
+        // P1-Batch2：Boss 3 回合固定脚本（不受体力扣除卡死，严格迁入黄金循环）
+        if (useFusionModeV2 && enemyEntity.roleData != null && enemyEntity.roleData.useFixedBossPattern)
+        {
+            var rd = enemyEntity.roleData;
+            int turnIdx = Mathf.Max(0, currentTurnNumber - 1);
+            int mod = turnIdx % 3;
+
+            if (enemyEntity.isBossUltimateReady)
+            {
+                currentEnemySkill = FindEnemyUltimateSkillSlot() ?? PickFixedBossAttackSlot(rd);
+            }
+            else if (mod == 1)
+            {
+                currentEnemySkill = FindEnemySkillSlotById(rd.bossChargeSkillId) ?? PickFixedBossAttackSlot(rd);
+            }
+            else if (mod == 0)
+            {
+                bool canRepair = turnIdx > 0 &&
+                                 enemyEntity.currentExtraLife < rd.bossRepairArmorThreshold &&
+                                 !(enemyEntity.isInquiryWeakened && rd.inquiryDisablesRepair);
+                currentEnemySkill = canRepair
+                    ? (FindEnemySkillSlotById(rd.bossRepairSkillId) ?? PickFixedBossAttackSlot(rd))
+                    : PickFixedBossAttackSlot(rd);
+            }
+            else
+            {
+                currentEnemySkill = PickFixedBossAttackSlot(rd);
+            }
+
+            currentEnemySubSkill = null;
+            UpdateEnemyConsecutiveUses(currentEnemySkill);
+            return;
+        }
+
+        if (enemyEntity.runtimeSkills != null && enemyEntity.runtimeSkills.Count > 0)
         {
             float hpPercentage = (float)enemyEntity.currentBasicLife / Mathf.Max(1, enemyEntity.GetFinalMaxLife());
             int phaseIndex = hpPercentage <= 0.25f ? 3 : (hpPercentage <= 0.50f ? 2 : (hpPercentage <= 0.75f ? 1 : 0));
 
+            int maxArmor = enemyEntity.GetArmorMaxDurability();
+            bool highArmorBlockRepair = useFusionModeV2 && maxArmor > 0 &&
+                                        enemyEntity.currentExtraLife >= Mathf.CeilToInt(maxArmor * 0.70f);
+
             var validMainSkills = new List<KeyValuePair<SkillSlot, int>>();
+            var fallbackRepairMainSkills = new List<KeyValuePair<SkillSlot, int>>();
             var validSubSkills = new List<KeyValuePair<SkillSlot, int>>();
 
             foreach (var slot in enemyEntity.runtimeSkills)
@@ -1251,8 +1342,8 @@ public class BattleManager : MonoBehaviour
                 if (GetActualSkillCost(enemyEntity, slot) > enemyEntity.currentStamina) continue;
 
                 // 问心禁修壳（如 BS-02A）
-                if (enemyEntity.isInquiryWeakened && enemyEntity.roleData != null && enemyEntity.roleData.inquiryDisablesRepair &&
-                    slot.skillData.effects != null && slot.skillData.effects.Exists(e => e is ArmorRepairEffect))
+                bool hasRepairEffect = slot.skillData.effects != null && slot.skillData.effects.Exists(e => e is ArmorRepairEffect);
+                if (enemyEntity.isInquiryWeakened && enemyEntity.roleData != null && enemyEntity.roleData.inquiryDisablesRepair && hasRepairEffect)
                     continue;
 
                 if (enemyEntity.activeStatuses.ContainsKey(StatusType.Onslaught) && slot.skillData.skillType != SkillType.Attack)
@@ -1291,15 +1382,20 @@ public class BattleManager : MonoBehaviour
                         slot.skillData.skillType == SkillType.Dodge ||
                         explicitV2MainIntent)
                     {
-                        bool skipDuplicatePureBuff = explicitV2MainIntent &&
-                            actionCfg.intentType == EnemyIntentType.Buff &&
-                            IsSelfBuffAlreadyActiveOnEntity(enemyEntity, slot.skillData);
+                        bool isPureBuff = (actionCfg != null && actionCfg.intentType == EnemyIntentType.Buff) ||
+                                          (slot.skillData.skillType == SkillType.Special && IsSelfTargetSkill(slot.skillData));
+                        bool skipDuplicatePureBuff = isPureBuff && IsSelfBuffAlreadyActiveOnEntity(enemyEntity, slot.skillData);
                         if (!skipDuplicatePureBuff)
                         {
-                            validMainSkills.Add(new KeyValuePair<SkillSlot, int>(slot, weight));
+                            bool isRepairSkill = hasRepairEffect || (actionCfg != null && actionCfg.intentType == EnemyIntentType.RepairArmor);
+                            if (highArmorBlockRepair && isRepairSkill)
+                                fallbackRepairMainSkills.Add(new KeyValuePair<SkillSlot, int>(slot, weight));
+                            else
+                                validMainSkills.Add(new KeyValuePair<SkillSlot, int>(slot, weight));
                         }
                     }
-                    else if (slot.skillData.skillType == SkillType.Special || (slot.skillData.skillType == SkillType.Item && slot.quantity > 0))
+                    else if (!useFusionModeV2 &&
+                             (slot.skillData.skillType == SkillType.Special || (slot.skillData.skillType == SkillType.Item && slot.quantity > 0)))
                     {
                         if (!IsSelfBuffAlreadyActiveOnEntity(enemyEntity, slot.skillData))
                             validSubSkills.Add(new KeyValuePair<SkillSlot, int>(slot, weight));
@@ -1307,7 +1403,20 @@ public class BattleManager : MonoBehaviour
                 }
             }
 
+            if (validMainSkills.Count == 0 && fallbackRepairMainSkills.Count > 0)
+            {
+                validMainSkills = fallbackRepairMainSkills;
+            }
+
             currentEnemySkill = SelectSkillByWeight(validMainSkills);
+            UpdateEnemyConsecutiveUses(currentEnemySkill);
+
+            // P1-Batch2：V2 融合模式正式下线僵尸副招，严格 1 回合 1 条明牌主意图
+            if (useFusionModeV2)
+            {
+                currentEnemySubSkill = null;
+                return;
+            }
 
             int mainSkillCost = currentEnemySkill != null ? GetActualSkillCost(enemyEntity, currentEnemySkill) : 0;
             int remainingStamina = enemyEntity.currentStamina - mainSkillCost;
@@ -1321,6 +1430,57 @@ public class BattleManager : MonoBehaviour
                 validSubSkills.RemoveAll(kvp => GetActualSkillCost(enemyEntity, kvp.Key) > remainingStamina);
                 currentEnemySubSkill = SelectSkillByWeight(validSubSkills);
             }
+        }
+    }
+
+    private SkillSlot FindEnemySkillSlotById(string skillId)
+    {
+        if (string.IsNullOrEmpty(skillId) || enemyEntity == null || enemyEntity.runtimeSkills == null) return null;
+        for (int i = 0; i < enemyEntity.runtimeSkills.Count; i++)
+        {
+            var slot = enemyEntity.runtimeSkills[i];
+            if (slot != null && slot.skillData != null && slot.skillData.GetStableId() == skillId)
+                return slot;
+        }
+        return null;
+    }
+
+    private SkillSlot PickFixedBossAttackSlot(RoleData rd)
+    {
+        if (enemyEntity == null || rd == null) return null;
+        bool isPhase2 = enemyEntity.currentBasicLife * 2 <= Mathf.Max(1, enemyEntity.GetFinalMaxLife());
+        if (isPhase2 && !string.IsNullOrEmpty(rd.bossPhase2AttackSkillId) && UnityEngine.Random.value < 0.55f)
+        {
+            var p2 = FindEnemySkillSlotById(rd.bossPhase2AttackSkillId);
+            if (p2 != null) return p2;
+        }
+        var primary = FindEnemySkillSlotById(rd.bossPrimaryAttackSkillId);
+        if (primary != null) return primary;
+
+        if (enemyEntity.runtimeSkills != null)
+        {
+            for (int i = 0; i < enemyEntity.runtimeSkills.Count; i++)
+            {
+                var slot = enemyEntity.runtimeSkills[i];
+                if (slot != null && slot.skillData != null && slot.skillData.skillType == SkillType.Attack)
+                    return slot;
+            }
+        }
+        return null;
+    }
+
+    private void UpdateEnemyConsecutiveUses(SkillSlot chosen)
+    {
+        if (enemyEntity == null || enemyEntity.skillConsecutiveUses == null) return;
+        var keys = new List<SkillSlot>(enemyEntity.skillConsecutiveUses.Keys);
+        for (int i = 0; i < keys.Count; i++)
+        {
+            if (keys[i] != chosen) enemyEntity.skillConsecutiveUses[keys[i]] = 0;
+        }
+        if (chosen != null)
+        {
+            enemyEntity.skillConsecutiveUses.TryGetValue(chosen, out int count);
+            enemyEntity.skillConsecutiveUses[chosen] = count + 1;
         }
     }
 
@@ -1367,6 +1527,9 @@ public class BattleManager : MonoBehaviour
         {
             playerEntity.isHyperSenseActiveThisTurn = true;
             SpawnGeneralPopup(true, "<color=#F2C14E>剑心洞察·慢放!</color>");
+            TriggerEquipEffects(playerEntity, EquipTriggerTiming.OnHyperSense, null);
+            if (flatActionBarUI != null) flatActionBarUI.RefreshSlots();
+            if (battleHUDV2 != null) battleHUDV2.RefreshAll();
             Debug.Log("<color=#F2C14E>[剑心洞察 2.0] 本回合打击条降速、高倍/截招完美区加宽、屏蔽视觉与急躁干扰！</color>");
         }
 

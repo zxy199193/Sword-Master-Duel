@@ -28,21 +28,28 @@ public class CampfireUIManager : MonoBehaviour
     private StageNodeMapData currentStage;
     private RunFlowManager runFlow;
     private bool actionTaken = false;
+    private bool currentCanShowK1 = false;
 
     public void ShowCampfire(StageNodeMapData stage, bool canShowK1, RunFlowManager flow)
     {
         currentStage = stage;
         runFlow = flow;
         actionTaken = false;
+        currentCanShowK1 = canShowK1;
 
         gameObject.SetActive(true);
         if (k1ChoicePanel != null) k1ChoicePanel.SetActive(false);
         SetStoveLit(false);
 
         if (campNpcLineText != null)
-            campNpcLineText.text = canShowK1
+        {
+            string fallback = canShowK1
                 ? "牢煤：「你要投火？那随便你。」"
                 : "牢煤：「火还暖着……嘶，这灰真痒。」";
+            campNpcLineText.text = runFlow != null
+                ? runFlow.GetFormattedDialogueLine("DLG-NPC05-CAMP", canShowK1 ? 1 : 0, fallback)
+                : fallback;
+        }
 
         BindActions(canShowK1);
         RefreshButtons(canShowK1);
@@ -68,13 +75,21 @@ public class CampfireUIManager : MonoBehaviour
             upgradeSkillBtn.onClick.RemoveAllListeners();
             upgradeSkillBtn.onClick.AddListener(() =>
             {
-                if (actionTaken) return;
-                if (runFlow.ExecuteCampfireUpgradeRandomOrFirstSkill(currentStage))
+                if (actionTaken || currentStage == null || runFlow == null) return;
+                // P1-Batch2：隐藏营地主面板防穿透，复用统一自选淬招弹窗；取消不扣炭不耗行动权
+                gameObject.SetActive(false);
+                runFlow.PresentSkillUpgradePicker(currentStage.campfireUpgradeCoalCost, (upgraded, msg) =>
                 {
-                    actionTaken = true;
-                    SetStoveLit(true);
+                    gameObject.SetActive(true);
+                    if (upgraded)
+                    {
+                        actionTaken = true;
+                        SetStoveLit(true);
+                        if (campNpcLineText != null && !string.IsNullOrEmpty(msg))
+                            campNpcLineText.text = msg;
+                    }
                     RefreshButtons(canShowK1);
-                }
+                });
             });
         }
 
@@ -144,8 +159,32 @@ public class CampfireUIManager : MonoBehaviour
 
     private void ConfirmK1Choice(K1SacrificeOption opt)
     {
-        actionTaken = true;
+        if (actionTaken || runFlow == null) return;
         if (k1ChoicePanel != null) k1ChoicePanel.SetActive(false);
+
+        // P1-Batch3 #5-F3：弃器投炉改为自选弹窗（先隐营地主面板防穿透，取消不耗行动权不点炉）
+        if (opt != null && opt.sacrificeType == K1SacrificeType.DestroyRelicOrDowngradeSkill)
+        {
+            gameObject.SetActive(false);
+            runFlow.PresentK1SacrificePicker(opt, (confirmed, msg) =>
+            {
+                gameObject.SetActive(true);
+                if (confirmed)
+                {
+                    actionTaken = true;
+                    SetStoveLit(true);
+                    if (campNpcLineText != null && !string.IsNullOrEmpty(msg)) campNpcLineText.text = msg;
+                    RefreshButtons(false);
+                }
+                else
+                {
+                    RefreshButtons(currentCanShowK1);
+                }
+            });
+            return;
+        }
+
+        actionTaken = true;
         runFlow.ExecuteK1EmberSacrifice(opt);
         SetStoveLit(true);
         if (campNpcLineText != null) campNpcLineText.text = "余烬种燃起，镇岁剑发出低沉一鸣。";
@@ -161,12 +200,42 @@ public class CampfireUIManager : MonoBehaviour
     private void RefreshButtons(bool canShowK1)
     {
         var profile = GameManager.Instance?.playerProfile;
-        if (restHealBtn != null) restHealBtn.interactable = !actionTaken;
+        if (restHealBtn != null)
+        {
+            restHealBtn.interactable = !actionTaken;
+            if (profile != null && currentStage != null)
+            {
+                int restHeal = Mathf.Max(5, Mathf.RoundToInt(profile.GetFinalMaxLife() * currentStage.campfireHealPct));
+                SetButtonLabel(restHealBtn, $"烤火喘息（回+{restHeal}HP·修满护甲）");
+            }
+        }
         if (upgradeSkillBtn != null)
-            upgradeSkillBtn.interactable = !actionTaken && profile != null && currentStage != null && profile.totalGold >= currentStage.campfireUpgradeCoalCost;
+        {
+            upgradeSkillBtn.interactable = !actionTaken && profile != null && currentStage != null &&
+                                           profile.totalGold >= currentStage.campfireUpgradeCoalCost &&
+                                           runFlow != null && runFlow.HasUpgradeableDeckSkill(profile);
+            if (currentStage != null)
+            {
+                SetButtonLabel(upgradeSkillBtn, $"炉边淬招（{currentStage.campfireUpgradeCoalCost}黑炭自选升阶）");
+            }
+        }
         if (drinkWaterBtn != null)
+        {
             drinkWaterBtn.interactable = !actionTaken && profile != null && profile.cleanWater >= 1;
+            if (profile != null && currentStage != null)
+            {
+                int waterHeal = Mathf.Max(10, Mathf.RoundToInt(profile.GetFinalMaxLife() * currentStage.campfireWaterHealPct));
+                SetButtonLabel(drinkWaterBtn, $"饮水调息（耗1水回+{waterHeal}HP·修满甲·集中）");
+            }
+        }
         if (k1EmberSacrificeBtn != null)
             k1EmberSacrificeBtn.interactable = !actionTaken && canShowK1;
+    }
+
+    private static void SetButtonLabel(Button btn, string label)
+    {
+        if (btn == null) return;
+        Text txt = btn.GetComponentInChildren<Text>(true);
+        if (txt != null) txt.text = label;
     }
 }

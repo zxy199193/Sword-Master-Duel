@@ -15,13 +15,13 @@ MonoBehaviour:
   id: EQ-RLC-12
   pathTag: 3
   enablesArmDiff: 1
-  equipName: "\u6B8B\u5E74\u94DC\u5C3A"
-  description: "\u65E7\u671D\u5DE5\u5320\u91CF\u5203\u94DC\u5C3A\uFF1A\u8FDE\u7EED\u547D\u4E2D\u76EE\u6807\u65F6\u6BCF\u6B21\u653B\u51FB\u57FA\u7840\u4F24\u5BB3+1\uFF08\u843D\u7A7A\u91CD\u7F6E\uFF09\u3002"
+  equipName: "\u8FDE\u950B\u91CF\u5929\u5C3A"
+  description: "\u65E7\u671D\u5DE5\u5320\u91CF\u5203\u94DC\u5C3A\uFF1A\u8FDE\u7EED\u547D\u4E2D\u6BCF\u6B21\u57FA\u7840\u4F24\u5BB3+3\uFF08\u5C01\u9876+12\uFF09\uFF0C\u843D\u7A7A\u4EC5\u51CF\u534A\u4E0D\u6E05\u96F6\u3002"
   icon: {fileID: 0}
   equipType: 2
   quality: 2
   weight: 2
-  price: 105
+  price: 95
   bonusLife: 0
   bonusStamina: 0
   bonusVitality: 0
@@ -34,11 +34,14 @@ MonoBehaviour:
   slowdownBonusMultiplier: 0
   qiToFurnaceBonus: 0
   equipEffects:
-  - rid: 4068133150220091406
+  - rid: 4068133215315427343
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091406
+    - rid: 4068133215315427343
       type: {class: GlobalBattleRules/ConsecutiveHitDamageEquipEffect, ns: , asm: Assembly-CSharp}
       data:
         triggerTiming: 0
+        bonusPerHit: 3
+        maxBonusCap: 12
+        halveOnMiss: 1

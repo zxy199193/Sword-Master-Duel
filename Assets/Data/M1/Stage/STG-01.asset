@@ -44,7 +44,7 @@ MonoBehaviour:
     - EVT-STG01-02
     - EVT-STG01-03
     - EVT-STG01-JIARUI
-    guestIntrusionChanceOverride: -1
+    guestIntrusionChanceOverride: 0
     rewardCoalMin: 24
     rewardCoalMax: 30
     rewardWater: 0
@@ -67,7 +67,10 @@ MonoBehaviour:
     nodeTypeA: 2
     nodeTypeB: 4
     enemyPoolIdsA:
+    - EN-01A-ELITE
     - EN-01B-ELITE
+    - EN-01C-ELITE
+    - EN-01D-ELITE
     enemyPoolIdsB: []
     eventPoolIdsB: []
     guestIntrusionChanceOverride: -1
@@ -134,6 +137,8 @@ MonoBehaviour:
   - SK-STM-08
   - SK-HYB-01
   - SK-HYB-02
+  - SK-HYB-03
+  - SK-HYB-04
   shopEquipPoolIds:
   - EQ-WPN-02
   - EQ-WPN-03
@@ -160,6 +165,7 @@ MonoBehaviour:
   - EQ-RLC-11
   - EQ-RLC-12
   - EQ-RLC-13
+  - EQ-RLC-15
   shopItemPoolIds:
   - SK-ITM-01
   - SK-ITM-02

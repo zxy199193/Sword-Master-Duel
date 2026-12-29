@@ -69,18 +69,18 @@ MonoBehaviour:
   castEffectPrefab: {fileID: 0}
   castSoundEffect: {fileID: 0}
   effects:
-  - rid: 4068133150220091395
-  - rid: 4068133150220091396
+  - rid: 4068133215315427331
+  - rid: 4068133215315427332
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091395
+    - rid: 4068133215315427331
       type: {class: VentSteamBurstEffect, ns: , asm: Assembly-CSharp}
       data:
         pressureVentAmounts: 2d0000002d00000032000000
         enemyDebuff: 11
         debuffDuration: 2
-    - rid: 4068133150220091396
+    - rid: 4068133215315427332
       type: {class: ApplyStatusEffect, ns: , asm: Assembly-CSharp}
       data:
         statusType: 12

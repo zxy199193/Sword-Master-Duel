@@ -13,20 +13,20 @@ MonoBehaviour:
   m_Name: EQ-RLC-04
   m_EditorClassIdentifier: 
   id: EQ-RLC-04
-  pathTag: 0
+  pathTag: 1
   enablesArmDiff: 0
-  equipName: "\u7C97\u5E03\u88F9\u8155"
-  description: "\u7D27\u7D27\u52D2\u4F4F\u624B\u8155\u7684\u5438\u6C57\u9EBB\u5E26\uFF1A\u529B\u91CF+1\uFF0C\u653B\u51FB\u62DB\u5F0F\u57FA\u7840\u4F24\u5BB3\u989D\u5916+1\u3002"
+  equipName: "\u65AD\u7532\u6B7B\u6597\u5E26"
+  description: "\u6B7B\u6597\u5251\u610F\uFF1A\u81EA\u8EAB\u7834\u7532\u671F\u95F4\u5185\u529B\u4E0E\u6DF7\u4FEE\u62DB\u5F0F\u4F24\u5BB3+40%\uFF0C\u4E14\u5B8C\u7F8E\u622A\u62DB\u989D\u5916+10\u5FC3\u706B\u3002"
   icon: {fileID: 0}
   equipType: 2
-  quality: 0
+  quality: 1
   weight: 1
-  price: 40
+  price: 72
   bonusLife: 0
   bonusStamina: 0
   bonusVitality: 0
   bonusEndurance: 0
-  bonusStrength: 1
+  bonusStrength: 0
   bonusMentality: 0
   atkFactor: 1
   durability: 0
@@ -34,13 +34,13 @@ MonoBehaviour:
   slowdownBonusMultiplier: 0
   qiToFurnaceBonus: 0
   equipEffects:
-  - rid: 4068133150220091403
+  - rid: 4068133215315427339
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091403
-      type: {class: GlobalBattleRules/SkillTypeModifierEquipEffect, ns: , asm: Assembly-CSharp}
+    - rid: 4068133215315427339
+      type: {class: GlobalBattleRules/ArmorBreakPowerBoostEquipEffect, ns: , asm: Assembly-CSharp}
       data:
         triggerTiming: 0
-        targetSkillType: 0
-        bonusValue: 1
+        damageBonusMultiplier: 0.4
+        perfectInterceptHeartFireBonus: 10

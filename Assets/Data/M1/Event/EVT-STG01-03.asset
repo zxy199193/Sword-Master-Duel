@@ -16,17 +16,22 @@ MonoBehaviour:
   eventTitle: "\u6B8B\u7089\u65E7\u94C1\u7BB1"
   eventDescription: "\u584C\u9677\u77F3\u9636\u65C1\u5361\u7740\u4E00\u53EA\u9501\u6B7B\u7684\u94F8\u7089\u5DE5\u5320\u94C1\u7BB1\uFF0C\u7BB1\u7F1D\u95F4\u4F3C\u4E4E\u585E\u7740\u672A\u88C5\u5B8C\u7684\u6C14\u9600\u96F6\u4EF6\u3002"
   isEasterEggNpcEvent: 0
+  eventWeight: 29
   eventPortrait: {fileID: 0}
   choices:
-  - choiceText: "\u5F3A\u884C\u64AC\u5F00\u9508\u9501\uFF08\u751F\u547D-8\uFF0C\u5F97\u6C14\u9600\u300A\u7C97\u94C1\u5355\u9600\u300B\uFF09"
+  - choiceText: "\u5F3A\u64AC\u9508\u9501\uFF08\u547D-8\uFF0C\u5F97\u5355\u9600\u6216\u7CBE\u826F\u9057\u7269\uFF09"
     requiredClueId: 
     isInquirySuccess: 0
     grantClueId: 
     coalDelta: 0
     waterDelta: 0
     hpDelta: -8
+    mentalityDelta: 0
+    grantNextBattleFocus: 0
+    fallbackWaterCost: 0
+    fallbackRareRelicIfValveEquipped: 1
     rewardAssetId: EQ-VLV-01
-    resultLine: "\u65AD\u7247\u5212\u4F24\u624B\u80CC\uFF0C\u4F46\u53D6\u51FA\u4E00\u526F\u5B8C\u597D\u5355\u9600\u3002"
+    resultLine: "\u624B\u80CC\u64E6\u4F24\uFF0C\u5BFB\u5F97\u6C14\u9600\u6216\u7CBE\u826F\u9057\u7269\u3002"
   - choiceText: "\u987A\u624B\u522E\u8D70\u5916\u9732\u7126\u70AD\uFF08\u9ED1\u70AD+28\uFF09"
     requiredClueId: 
     isInquirySuccess: 0
@@ -34,6 +39,10 @@ MonoBehaviour:
     coalDelta: 28
     waterDelta: 0
     hpDelta: 0
+    mentalityDelta: 0
+    grantNextBattleFocus: 0
+    fallbackWaterCost: 0
+    fallbackRareRelicIfValveEquipped: 0
     rewardAssetId: 
     resultLine: "\u7701\u53BB\u5192\u9669\uFF0C\u7A33\u59A5\u88C5\u8D70\u788E\u70AD\u3002"
   - choiceText: "\u7A0D\u4F5C\u5598\u606F\u540E\u7ED5\u9053\u79BB\u5F00\uFF08\u751F\u547D+8\uFF09"
@@ -43,5 +52,9 @@ MonoBehaviour:
     coalDelta: 0
     waterDelta: 0
     hpDelta: 8
+    mentalityDelta: 0
+    grantNextBattleFocus: 0
+    fallbackWaterCost: 0
+    fallbackRareRelicIfValveEquipped: 0
     rewardAssetId: 
     resultLine: "\u7559\u5B58\u4F53\u529B\uFF0C\u8C28\u614E\u907F\u5F00\u584C\u65B9\u70DF\u9053\u3002"

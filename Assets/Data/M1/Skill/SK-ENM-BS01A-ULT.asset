@@ -27,9 +27,9 @@ MonoBehaviour:
   animationTriggerName: HeavyAttack
   staminaCosts: 030000000300000003000000
   basicDamages:
-  - 32
   - 36
   - 40
+  - 44
   basicDefends:
   - 0
   - 0
@@ -63,16 +63,16 @@ MonoBehaviour:
   castEffectPrefab: {fileID: 0}
   castSoundEffect: {fileID: 0}
   effects:
-  - rid: 4068133150220091426
-  - rid: 4068133150220091427
+  - rid: 4068133215315427367
+  - rid: 4068133215315427368
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091426
+    - rid: 4068133215315427367
       type: {class: AntiShieldDamageEffect, ns: , asm: Assembly-CSharp}
       data:
         extraShieldDamages: 0c0000000e00000010000000
-    - rid: 4068133150220091427
+    - rid: 4068133215315427368
       type: {class: ApplyStatusEffect, ns: , asm: Assembly-CSharp}
       data:
         statusType: 12

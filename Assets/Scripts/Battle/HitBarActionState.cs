@@ -34,6 +34,7 @@ public class HitBarActionState : BattleState
         HitBarConfig leveledConfig = attackSkill.GetLeveledHitBarConfig(level);
 
         // 修复基线隐患：统一走 GetAllActiveEquips()，破损防具不再提供额外打击区间
+        float primaryPeakAxis = FindPrimaryPeakAxis(leveledConfig.sections);
         List<HitSection> extraSections = new List<HitSection>();
         if (attackSkill.skillType == SkillType.Attack)
         {
@@ -47,14 +48,25 @@ public class HitBarActionState : BattleState
                 });
             }
 
-            // 剑心洞察 2.0：若敌方处于架防或厚甲状态，额外显露 1 段高倍「破绽区间」
+            // P1-Batch1：以血淬火额外追加 1 段 Lv4（锚定当前招式非 Level99 主峰）
+            if (attacker.bloodTemperActiveThisTurn)
+            {
+                extraSections.Add(new HitSection
+                {
+                    level = attacker.bloodTemperSectionLevel,
+                    axisPosition = primaryPeakAxis,
+                    width = attacker.bloodTemperSectionWidth
+                });
+            }
+
+            // 剑心洞察 2.0：若敌方处于架防或厚甲状态，额外显露 1 段高倍「破绽区间」（锚定当前招式非 Level99 主峰）
             bool enemyFortified = defender != null && (defender.currentExtraLife > 0 || defender.tempDamageReduction > 0f);
             if (attacker.isHyperSenseActiveThisTurn && enemyFortified)
             {
                 extraSections.Add(new HitSection
                 {
                     level = cfg.hyperSenseFlawSectionLevel,
-                    axisPosition = 50f,
+                    axisPosition = primaryPeakAxis,
                     width = cfg.hyperSenseFlawSectionWidth
                 });
             }
@@ -90,13 +102,42 @@ public class HitBarActionState : BattleState
         battleManager.hitBarManager.StartHitBar(finalConfig, attackSkill.hitTimes, OnHitComplete, attacker, attackSlot, isAI: false);
     }
 
+    private static float FindPrimaryPeakAxis(HitSection[] sections)
+    {
+        if (sections == null || sections.Length == 0) return 50f;
+        float bestAxis = 50f;
+        int bestLevel = -1;
+        for (int i = 0; i < sections.Length; i++)
+        {
+            if (sections[i].level == SectionLevel.Level99) continue;
+            int lvl = (int)sections[i].level;
+            if (lvl >= bestLevel)
+            {
+                bestLevel = lvl;
+                bestAxis = sections[i].axisPosition;
+            }
+        }
+        return bestAxis;
+    }
+
     private HitSection BuildAdjustedSection(
         HitSection original, float enemyModifier, float statusWidthModifier,
         List<GlobalBattleRules.ModifyHitSectionWidthEquipEffect> widthModifiers,
         bool isOnslaught, bool isBlazing, bool isDrunk, CombatMathConfig cfg)
     {
+        // P1-Batch1：保护招式内置 Level99 灰雾雷区，禁止任何正向加宽或醉酒偏移吞没高倍区
+        if (original.level == SectionLevel.Level99)
+        {
+            return new HitSection
+            {
+                level = SectionLevel.Level99,
+                axisPosition = original.axisPosition,
+                width = Mathf.Max(2f, original.width)
+            };
+        }
+
         SectionLevel targetLvl = original.level;
-        if (isOnslaught && original.level != SectionLevel.Level99)
+        if (isOnslaught)
         {
             targetLvl = (SectionLevel)Mathf.Clamp((int)original.level + 1, 0, 6);
         }

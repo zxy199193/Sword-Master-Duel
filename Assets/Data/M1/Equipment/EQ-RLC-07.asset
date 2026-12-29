@@ -16,12 +16,12 @@ MonoBehaviour:
   pathTag: 1
   enablesArmDiff: 0
   equipName: "\u542C\u5251\u6B8B\u94C3"
-  description: "\u7F3A\u53E3\u53E4\u94DC\u5C0F\u94C3\uFF1A\u7CBE\u795E+1\uFF0C\u3010\u5251\u5FC3\u6D1E\u5BDF\u3011\u4E0A\u9650\u989D\u5916+1\u3002"
+  description: "\u7F3A\u53E3\u53E4\u94DC\u5C0F\u94C3\uFF1A\u7CBE\u795E+1\uFF0C\u3010\u5251\u5FC3\u6D1E\u5BDF\u3011\u4E0A\u9650+1\uFF0C\u4E14\u6BCF\u6B21\u5F00\u542F\u3010\u5251\u5FC3\u6D1E\u5BDF\u3011\u5F53\u56DE\u5408\u7ACB\u523B+1\u4F53\u529B\u3002"
   icon: {fileID: 0}
   equipType: 2
   quality: 1
   weight: 1
-  price: 68
+  price: 72
   bonusLife: 0
   bonusStamina: 0
   bonusVitality: 0
@@ -34,12 +34,19 @@ MonoBehaviour:
   slowdownBonusMultiplier: 0
   qiToFurnaceBonus: 0
   equipEffects:
-  - rid: 4068133150220091414
+  - rid: 4068133215315427353
+  - rid: 4068133215315427354
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091414
+    - rid: 4068133215315427353
       type: {class: GlobalBattleRules/HyperSenseLimitEquipEffect, ns: , asm: Assembly-CSharp}
       data:
         triggerTiming: 0
         extraLimit: 1
+    - rid: 4068133215315427354
+      type: {class: GlobalBattleRules/RecoverStaminaInstantEquipEffect, ns: , asm: Assembly-CSharp}
+      data:
+        triggerTiming: 14
+        recoverAmount: 1
+        maxUsesPerBattle: 0

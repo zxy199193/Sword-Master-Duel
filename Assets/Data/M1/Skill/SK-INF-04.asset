@@ -21,7 +21,7 @@ MonoBehaviour:
   consumesBlazeSteam: 0
   enablesArmDiff: 0
   skillName: "\u900F\u9AA8\u523A"
-  description: "\u7A84\u533A\u7A7F\u5FC3\u7A81\u523A\uFF0C\u547D\u4E2DLv3\u53CA\u4EE5\u4E0A\u989D\u5916\u5BF9\u654C\u65BD\u52A02\u56DE\u5408\u3010\u8D64\u9508\u4FB5\u8680\u3011\u3002"
+  description: "\u4E2D\u592E\u7070\u96FE\u96F7\u533A\u53CC\u950B\u7A81\u523A\uFF0C\u53F3\u5CF0\u6F5C\u85CFLv4\u7EDD\u523A\uFF1B\u547D\u4E2DLv3\u53CA\u4EE5\u4E0A\u989D\u5916\u5BF9\u654C\u65BD\u52A0\u3010\u8D64\u9508\u4FB5\u8680\u3011\u3002"
   skillIcon: {fileID: 0}
   skillType: 0
   animationTriggerName: Attack
@@ -57,26 +57,38 @@ MonoBehaviour:
     baseSlowdown: 110
     actionTime: 0
     sections:
+    - level: 7
+      axisPosition: 50
+      width: 12
     - level: 1
-      axisPosition: 50
-      width: 32
+      axisPosition: 25
+      width: 22
+    - level: 1
+      axisPosition: 75
+      width: 22
     - level: 2
-      axisPosition: 50
-      width: 18
+      axisPosition: 25
+      width: 14
+    - level: 2
+      axisPosition: 75
+      width: 14
     - level: 3
-      axisPosition: 50
-      width: 10
+      axisPosition: 25
+      width: 8
+    - level: 3
+      axisPosition: 75
+      width: 8
     - level: 4
-      axisPosition: 50
-      width: 5
+      axisPosition: 75
+      width: 4
   castEffectPrefab: {fileID: 0}
   castSoundEffect: {fileID: 0}
   effects:
-  - rid: 4068133150220091418
+  - rid: 4068133215315427358
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091418
+    - rid: 4068133215315427358
       type: {class: ApplyStatusOnHitLevelEffect, ns: , asm: Assembly-CSharp}
       data:
         statusType: 37

@@ -16,7 +16,7 @@ MonoBehaviour:
   pathTag: 3
   enablesArmDiff: 1
   equipName: "\u70AD\u7A91\u706B\u79CD\u5323"
-  description: "\u5C0F\u5DE7\u94DC\u94C1\u706B\u5323\uFF1A\u89E6\u53D1\u3010\u70BD\u6C7D\u3011\u5171\u9E23\u65F6\u7ACB\u523B\u83B7\u5F971\u56DE\u5408\u3010\u96C6\u4E2D\u3011\uFF0C\u8FDE\u8D2F\u53CC\u9053\u7206\u53D1\u3002"
+  description: "\u5C0F\u5DE7\u94DC\u94C1\u706B\u5323\uFF1A\u89E6\u53D1\u3010\u70BD\u6C7D\u3011\u5171\u9E23\u65F6\u83B72\u56DE\u5408\u3010\u96C6\u4E2D\u3011\u5E76\u7ACB\u523B+1\u4F53\u529B\uFF08\u6BCF\u6218\u96502\u6B21\uFF09\u3002"
   icon: {fileID: 0}
   equipType: 2
   quality: 1
@@ -34,14 +34,21 @@ MonoBehaviour:
   slowdownBonusMultiplier: 0
   qiToFurnaceBonus: 0
   equipEffects:
-  - rid: 4068133150220091462
+  - rid: 4068133215315427410
+  - rid: 4068133215315427411
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091462
+    - rid: 4068133215315427410
       type: {class: GlobalBattleRules/ApplyStatusEquipEffect, ns: , asm: Assembly-CSharp}
       data:
         triggerTiming: 12
         statusType: 1
-        duration: 1
+        duration: 2
         applyToSelf: 1
+    - rid: 4068133215315427411
+      type: {class: GlobalBattleRules/RecoverStaminaInstantEquipEffect, ns: , asm: Assembly-CSharp}
+      data:
+        triggerTiming: 12
+        recoverAmount: 1
+        maxUsesPerBattle: 2

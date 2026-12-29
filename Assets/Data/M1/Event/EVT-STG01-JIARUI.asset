@@ -16,17 +16,22 @@ MonoBehaviour:
   eventTitle: "\u98CE\u9732\u5947\u9047"
   eventDescription: "\u70DF\u5C18\u7F1D\u9699\u91CC\u8E72\u7740\u4F4D\u62AB\u892A\u8272\u5929\u9752\u957F\u56F4\u5DFE\u7684\u7075\u52A8\u5C0F\u7CBE\u7075\u846D\u745E\uFF0C\u6B63\u628A\u73A9\u4E00\u9897\u6676\u6DA6\u7684\u65E7\u7409\u7483\u73E0\u3002"
   isEasterEggNpcEvent: 1
+  eventWeight: 15
   eventPortrait: {fileID: 0}
   choices:
-  - choiceText: "\u752830\u9ED1\u70AD\u6362\u53D6\u4EAE\u6676\u6676\u7409\u7483\u73E0\uFF08\u5F97\u9057\u7269\u300A\u98CE\u9732\u7409\u7483\u73E0\u300B\uFF09"
+  - choiceText: "25\u9ED1\u70AD\u62161\u51C0\u6C34\u6362\u300A\u98CE\u9732\u7409\u7483\u73E0\u300B"
     requiredClueId: 
     isInquirySuccess: 0
     grantClueId: CLUE-NPC06-MET
-    coalDelta: -30
+    coalDelta: -25
     waterDelta: 0
     hpDelta: 0
+    mentalityDelta: 0
+    grantNextBattleFocus: 0
+    fallbackWaterCost: 1
+    fallbackRareRelicIfValveEquipped: 0
     rewardAssetId: EQ-RLC-14
-    resultLine: "\u846D\u745E\u6B22\u559C\u6536\u70AD\uFF0C\u628A\u7409\u7483\u73E0\u8F7B\u629B\u5165\u4F60\u638C\u5FC3\u3002"
+    resultLine: "\u846D\u745E\u6B22\u559C\u6536\u793C\uFF0C\u629B\u6765\u7409\u7483\u73E0\u3002"
   - choiceText: "\u8BA8\u4E00\u53E3\u98CE\u9732\u6D3B\u6C34\uFF08\u51C0\u6C34+1\uFF0C\u751F\u547D+8\uFF09"
     requiredClueId: 
     isInquirySuccess: 0
@@ -34,8 +39,12 @@ MonoBehaviour:
     coalDelta: 0
     waterDelta: 1
     hpDelta: 8
+    mentalityDelta: 0
+    grantNextBattleFocus: 0
+    fallbackWaterCost: 0
+    fallbackRareRelicIfValveEquipped: 0
     rewardAssetId: 
-    resultLine: "\u846D\u745E\u7728\u773C\u9012\u6765\u6E05\u51BD\u6C34\u73E0\uFF0C\u70E6\u8E81\u987F\u6D88\u3002"
+    resultLine: "\u846D\u745E\u9012\u6765\u6E05\u51BD\u6C34\u73E0\uFF0C\u70E6\u8E81\u987F\u6D88\u3002"
   - choiceText: "\u7B11\u522B\u8D76\u8DEF\uFF08\u9ED1\u70AD+15\uFF09"
     requiredClueId: 
     isInquirySuccess: 0
@@ -43,5 +52,9 @@ MonoBehaviour:
     coalDelta: 15
     waterDelta: 0
     hpDelta: 0
+    mentalityDelta: 0
+    grantNextBattleFocus: 0
+    fallbackWaterCost: 0
+    fallbackRareRelicIfValveEquipped: 0
     rewardAssetId: 
-    resultLine: "\u4E34\u884C\u524D\u5979\u987A\u624B\u585E\u7ED9\u4F60\u51E0\u5757\u95EA\u4EAE\u7164\u6838\u3002"
+    resultLine: "\u4E34\u884C\u5979\u987A\u624B\u585E\u6765\u51E0\u5757\u4EAE\u7164\u6838\u3002"

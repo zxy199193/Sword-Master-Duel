@@ -16,7 +16,7 @@ MonoBehaviour:
   pathTag: 2
   enablesArmDiff: 1
   equipName: "\u56DE\u6C7D\u8865\u7532\u9600"
-  description: "\u7A33\u6321\u65F6\u5C06\u51B2\u51FB\u5BFC\u56DE\u6C14\u7F38\uFF1A\u6BCF\u6B21\u7A33\u6321\u989D\u5916\u79EF\u65126\u70B9\u7089\u538B\uFF0C\u5E76\u63D0\u5347\u5239\u8F66\u7A33\u5EA6\u3002"
+  description: "\u7A33\u6321\u65F6\u5C06\u51B2\u51FB\u5BFC\u56DE\u6C14\u7F38\uFF1A\u6BCF\u6B21\u7A33\u6321\u989D\u5916\u79EF\u65126\u70B9\u7089\u538B\u5E76\u4FEE\u88652\u70B9\u62A4\u7532\u8010\u4E45\u3002"
   icon: {fileID: 0}
   equipType: 3
   quality: 2
@@ -34,20 +34,26 @@ MonoBehaviour:
   slowdownBonusMultiplier: 0.12
   qiToFurnaceBonus: 5
   equipEffects:
-  - rid: 4068133150220091460
-  - rid: 4068133150220091461
+  - rid: 4068133215315427407
+  - rid: 4068133215315427408
+  - rid: 4068133215315427409
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091460
+    - rid: 4068133215315427407
       type: {class: GlobalBattleRules/DualResourceEquipEffect, ns: , asm: Assembly-CSharp}
       data:
         triggerTiming: 0
         heartFireDelta: 0
         furnacePressureDelta: 15
-    - rid: 4068133150220091461
+    - rid: 4068133215315427408
       type: {class: GlobalBattleRules/DualResourceEquipEffect, ns: , asm: Assembly-CSharp}
       data:
         triggerTiming: 7
         heartFireDelta: 0
         furnacePressureDelta: 6
+    - rid: 4068133215315427409
+      type: {class: GlobalBattleRules/ArmorRepairEquipEffect, ns: , asm: Assembly-CSharp}
+      data:
+        triggerTiming: 7
+        repairAmount: 2

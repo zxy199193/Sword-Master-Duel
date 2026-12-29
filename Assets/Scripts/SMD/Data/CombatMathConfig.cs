@@ -35,6 +35,11 @@ public class CombatMathConfig : ScriptableObject
     public int baseMaxLoad = 10;
     public int loadPerEndurance = 3;
 
+    [Header("体力方案 C（每回合固定重置 + 完美截招顺延）")]
+    public bool useFixedTurnResetStamina = true;
+    public int fixedTurnResetBaseStamina = 4;
+    public int fixedTurnResetMaxOverflowStamina = 6;
+
     [Header("力量与伤害公式（消除旧双乘区二次方膨胀）")]
     [Tooltip("开启后使用单主乘区软衰减曲线，不再叠加 ⌊STR/4⌋ + 3%STR 双乘区")]
     public bool useSingleStrengthCurve = true;
@@ -120,17 +125,24 @@ public class CombatMathConfig : ScriptableObject
     [Range(0f, 1f)] public float coalRetainOnDeathBaseRate = 0.30f;
     [Range(0f, 1f)] public float coalRetainOnClearRate = 0.80f;
     [Range(0f, 1f)] public float waterRetainOnDeathRate = 1.00f;
-    [Range(0f, 1f)] public float blacksmithDailyAwayChance = 0.25f;
+    [Range(0f, 1f)] public float blacksmithDailyAwayChance = 0.16f;
 
     [Header("跨关乱入「哈得三友」动态缩放 (v1.19 · 关 1 / 关 2 / 关 3)")]
     [Tooltip("4A 悬赏节点触发哈得三友跨关乱入的默认概率")]
     [Range(0f, 1f)] public float defaultBountyGuestIntrusionChance = 0.25f;
-    [Tooltip("2B 奇遇节点触发哈得三友跨关乱入的默认概率")]
-    [Range(0f, 1f)] public float defaultEventGuestIntrusionChance = 0.12f;
+    [Tooltip("2B 奇遇节点触发哈得三友跨关乱入的默认概率（P1-Batch3 已收口为 0.0）")]
+    [Range(0f, 1f)] public float defaultEventGuestIntrusionChance = 0.0f;
     public float[] guestBossHpScaleByStage = new float[3] { 1.0f, 1.45f, 1.95f };
     public float[] guestBossArmorScaleByStage = new float[3] { 1.0f, 1.40f, 1.85f };
     public float[] guestBossDamageScaleByStage = new float[3] { 1.0f, 1.25f, 1.55f };
     public float[] guestBossRewardScaleByStage = new float[3] { 1.0f, 1.35f, 1.75f };
+
+    [Header("P1-Batch3 周铁头反连走 & 步 3 进阶恶战运行态缩放 (#19/#20)")]
+    public int blacksmithGuaranteedPresentVisits = 2;
+    public bool blacksmithPreventConsecutiveAway = true;
+    public float eliteCombatHpScale = 1.15f;
+    public float eliteCombatArmorScale = 1.15f;
+    public float eliteCombatDamageScale = 1.10f;
 
     public float GetGuestBossHpScale(int stageOrder) => GetStageArrayVal(guestBossHpScaleByStage, stageOrder, 1f);
     public float GetGuestBossArmorScale(int stageOrder) => GetStageArrayVal(guestBossArmorScaleByStage, stageOrder, 1f);

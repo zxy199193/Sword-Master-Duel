@@ -19,7 +19,7 @@ MonoBehaviour:
   roleDescription: "\u7126\u7164\u5173\u7B2C4A\u6B65\u60AC\u8D4F\u5F3A\u654C\uFF08\u590D\u7ED8\u94C1\u9505\u7089\u536B\u7D20\u4F53\uFF09\uFF0C\u539A\u7532\u9AD8\u538B\u4E14\u91CD\u9524\u731B\u70C8\uFF0C\u51FB\u8D25\u5FC5\u6389\u9AD8\u989D\u9ED1\u70AD\u4E0E\u51C0\u6C34\u3002"
   roleModel: {fileID: 21300000, guid: 53c4c1583093ccbfd022282d5065bf3e, type: 3}
   animatorController: {fileID: 0}
-  maxBasicLife: 48
+  maxBasicLife: 58
   maxStamina: 6
   vitality: 4
   endurance: 5
@@ -75,6 +75,13 @@ MonoBehaviour:
   inquiryWeakenedArmorPct: 0
   inquiryDisablesRepair: 0
   inquiryInterceptBonusWidth: 0
+  useFixedBossPattern: 0
+  bossChargeTriggersAfterCount: 1
+  bossRepairArmorThreshold: 14
+  bossChargeSkillId: 
+  bossRepairSkillId: 
+  bossPrimaryAttackSkillId: 
+  bossPhase2AttackSkillId: 
   goldReward: 50
   waterReward: 1
   expReward: 35

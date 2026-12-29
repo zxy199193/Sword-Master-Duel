@@ -16,7 +16,7 @@ MonoBehaviour:
   pathTag: 0
   enablesArmDiff: 0
   equipName: "\u65E7\u94DC\u7B97\u76D8"
-  description: "\u65AD\u5251\u9053\u8001\u5546\u7559\u4E0B\u7684\u5C0F\u94DC\u7B97\u73E0\uFF1A\u6218\u6597\u80DC\u5229\u83B7\u5F97\u7684\u9ED1\u70AD\u5956\u52B1+25%\u3002"
+  description: "\u65AD\u5251\u9053\u8001\u5546\u7559\u4E0B\u7684\u5C0F\u94DC\u7B97\u73E0\uFF1A\u6218\u6597\u80DC\u5229\u83B7\u5F97\u7684\u9ED1\u70AD\u5956\u52B1+30%\u3002"
   icon: {fileID: 0}
   equipType: 2
   quality: 0
@@ -34,13 +34,13 @@ MonoBehaviour:
   slowdownBonusMultiplier: 0
   qiToFurnaceBonus: 0
   equipEffects:
-  - rid: 4068133150220091431
+  - rid: 4068133215315427374
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091431
+    - rid: 4068133215315427374
       type: {class: GlobalBattleRules/RewardModifierEquipEffect, ns: , asm: Assembly-CSharp}
       data:
         triggerTiming: 3
         isGold: 1
-        bonusAmount: 25
+        bonusAmount: 30

@@ -16,7 +16,7 @@ MonoBehaviour:
   pathTag: 1
   enablesArmDiff: 0
   equipName: "\u5E72\u8840\u5251\u7A57"
-  description: "\u65E7\u5251\u5BA2\u9057\u843D\u7684\u6697\u7EA2\u5251\u7A57\uFF1A\u5B8C\u7F8E\u622A\u62DB\u65F6\u7ACB\u523B\u56DE\u590D3\u70B9\u57FA\u7840\u751F\u547D\u3002"
+  description: "\u65E7\u5251\u5BA2\u9057\u843D\u7684\u6697\u7EA2\u5251\u7A57\uFF1A\u5B8C\u7F8E\u622A\u62DB\u65F6\u7ACB\u523B\u56DE\u590D5\u70B9\u57FA\u7840\u751F\u547D\u5E76+8\u5FC3\u706B\u3002"
   icon: {fileID: 0}
   equipType: 2
   quality: 1
@@ -34,12 +34,19 @@ MonoBehaviour:
   slowdownBonusMultiplier: 0
   qiToFurnaceBonus: 0
   equipEffects:
-  - rid: 4068133150220091467
+  - rid: 4068133215315427416
+  - rid: 4068133215315427417
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091467
+    - rid: 4068133215315427416
       type: {class: GlobalBattleRules/RestoreHpOnBattleStartEquipEffect, ns: , asm: Assembly-CSharp}
       data:
         triggerTiming: 6
-        restoreAmount: 3
+        restoreAmount: 5
+    - rid: 4068133215315427417
+      type: {class: GlobalBattleRules/DualResourceEquipEffect, ns: , asm: Assembly-CSharp}
+      data:
+        triggerTiming: 6
+        heartFireDelta: 8
+        furnacePressureDelta: 0

@@ -21,7 +21,7 @@ MonoBehaviour:
   consumesBlazeSteam: 1
   enablesArmDiff: 1
   skillName: "\u70BD\u6C7D\u7206\u71C3"
-  description: "\u4EE5\u6C14\u70E7\u6C7D\u7EC8\u7ED3\u6280\uFF1A\u53CC\u8017\u5FC3\u706B\u4E0E\u7089\u538B\u65A9\u51FA\u6781\u70ED\u7834\u58F3\u7206\u65A9\uFF0C\u5E76\u9644\u52A02\u56DE\u5408\u3010\u707C\u70E7\u3011\u3002"
+  description: "\u4EE5\u6C14\u70E7\u6C7D\u7EC8\u7ED3\u6280\uFF1A\u53CC\u5CF0\u5171\u632F\uFF0C\u56FA\u5B9A\u6D88\u801740\u5FC3\u706B\u4E0E40\u7089\u538B\u65A9\u51FA\u6781\u70ED\u7834\u58F3\u7206\u65A9\u5E76\u9644\u52A0\u3010\u707C\u70E7\u3011\u3002"
   skillIcon: {fileID: 0}
   skillType: 0
   animationTriggerName: HeavyAttack
@@ -58,26 +58,29 @@ MonoBehaviour:
     actionTime: 0
     sections:
     - level: 1
-      axisPosition: 50
-      width: 38
+      axisPosition: 26
+      width: 28
     - level: 2
-      axisPosition: 50
-      width: 20
+      axisPosition: 26
+      width: 16
+    - level: 1
+      axisPosition: 74
+      width: 28
     - level: 3
-      axisPosition: 50
-      width: 10
+      axisPosition: 74
+      width: 11
     - level: 4
-      axisPosition: 50
-      width: 4
+      axisPosition: 74
+      width: 5
   castEffectPrefab: {fileID: 0}
   castSoundEffect: {fileID: 0}
   effects:
-  - rid: 4068133150220091464
-  - rid: 4068133150220091465
+  - rid: 4068133215315427413
+  - rid: 4068133215315427414
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091464
+    - rid: 4068133215315427413
       type: {class: BlazeSteamFinisherEffect, ns: , asm: Assembly-CSharp}
       data:
         bonusDamagePer10Resource:
@@ -85,7 +88,9 @@ MonoBehaviour:
         - 1.8
         - 2.2
         extraArmorBreaks: 06000000080000000a000000
-    - rid: 4068133150220091465
+        heartFireCost: 40
+        furnacePressureCost: 40
+    - rid: 4068133215315427414
       type: {class: ApplyStatusEffect, ns: , asm: Assembly-CSharp}
       data:
         statusType: 12

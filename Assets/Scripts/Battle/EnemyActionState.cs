@@ -49,7 +49,8 @@ public class EnemyActionState : BattleState
 
         if (intent == null || intent.intentType == EnemyIntentType.None)
         {
-            battleManager.SpawnGeneralPopup(false, "<color=#EAE6DC>气息未稳</color>");
+            string skipMsg = (intent != null && !string.IsNullOrEmpty(intent.displayTitle)) ? intent.displayTitle : "气息未稳";
+            battleManager.SpawnGeneralPopup(false, $"<color=#EAE6DC>{skipMsg}</color>");
             yield return new WaitForSeconds(0.4f);
             battleManager.ChangeState(new TurnEndState(battleManager));
             yield break;
@@ -112,8 +113,10 @@ public class EnemyActionState : BattleState
         if (intent.intentType == EnemyIntentType.Charge)
         {
             enemy.bossChargeProgress++;
-            int cycle = (enemy.roleData != null && enemy.roleData.bossChargeCycleTurns > 0) ? enemy.roleData.bossChargeCycleTurns : 2;
-            enemy.isBossUltimateReady = enemy.bossChargeProgress >= Mathf.Max(1, cycle - 1);
+            int triggerCount = (enemy.roleData != null && enemy.roleData.bossChargeTriggersAfterCount > 0)
+                ? enemy.roleData.bossChargeTriggersAfterCount
+                : 1;
+            enemy.isBossUltimateReady = enemy.bossChargeProgress >= Mathf.Max(1, triggerCount);
             enemy.AddStatus(StatusType.Charging, 2, enemy, true);
             enemy.OnBossChargeChanged?.Invoke(enemy.bossChargeProgress, enemy.isBossUltimateReady);
             if (battleManager.bossVfxController != null)
@@ -219,10 +222,26 @@ public class EnemyActionState : BattleState
 
             battleManager.SpawnGeneralPopup(true, "<color=#F2C14E>完美截招!</color>");
 
-            // 回复体力与双道资源
-            player.currentStamina = Mathf.Min(player.GetFinalMaxStamina(), player.currentStamina + mathCfg.perfectInterceptStaminaGain);
-            player.OnStaminaChanged?.Invoke();
-            player.ModifyHeartFire(mathCfg.perfectInterceptHeartFireGain, battleManager);
+            // 回复体力与双道资源（方案 C 防覆盖：改为顺延至次轮开局，避免被重置吃掉）
+            if (mathCfg.useFixedTurnResetStamina)
+            {
+                player.pendingNextTurnBonusStamina += mathCfg.perfectInterceptStaminaGain;
+                battleManager.SpawnRecoverPopup(true, $"<color=#F2C14E>下回体力 +{mathCfg.perfectInterceptStaminaGain}</color>", false);
+            }
+            else
+            {
+                player.currentStamina = Mathf.Min(player.GetFinalMaxStamina(), player.currentStamina + mathCfg.perfectInterceptStaminaGain);
+                player.OnStaminaChanged?.Invoke();
+            }
+
+            int interceptHfGain = mathCfg.perfectInterceptHeartFireGain;
+            if (player.currentExtraLife <= 0)
+            {
+                var breakBoosts = player.GetAllEquipEffects<ArmorBreakPowerBoostEquipEffect>();
+                for (int i = 0; i < breakBoosts.Count; i++)
+                    interceptHfGain += breakBoosts[i].perfectInterceptHeartFireBonus;
+            }
+            player.ModifyHeartFire(interceptHfGain, battleManager);
             if (player.ShouldDisplaySteamArmDiff() && !player.IsValveLocked)
                 player.ModifyFurnacePressure(mathCfg.perfectInterceptFurnaceGain, battleManager);
 

@@ -21,7 +21,7 @@ MonoBehaviour:
   consumesBlazeSteam: 0
   enablesArmDiff: 0
   skillName: "\u94BB\u70DF\u9519\u6B65"
-  description: "\u4F4E\u8EAB\u94BB\u5165\u70DF\u6C14\u95EA\u907F\uFF0C\u4EE4\u5BF9\u624B\u9677\u51651\u56DE\u5408\u3010\u70DF\u5E55\u3011\u3002"
+  description: "\u4F4E\u8EAB\u94BB\u5165\u70AD\u7070\u95EA\u907F\uFF0C\u4EE4\u5BF9\u624B\u9677\u51651\u56DE\u5408\u3010\u906E\u853D\u3011\u3002"
   skillIcon: {fileID: 0}
   skillType: 2
   animationTriggerName: Dodge
@@ -60,14 +60,14 @@ MonoBehaviour:
   castEffectPrefab: {fileID: 0}
   castSoundEffect: {fileID: 0}
   effects:
-  - rid: 4068133150220091446
+  - rid: 4068133215315427392
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091446
+    - rid: 4068133215315427392
       type: {class: ApplyStatusEffect, ns: , asm: Assembly-CSharp}
       data:
-        statusType: 11
+        statusType: 9
         baseDurations: 010000000100000002000000
         applyToSelf: 0
         ignoreMentalityBonus: 1

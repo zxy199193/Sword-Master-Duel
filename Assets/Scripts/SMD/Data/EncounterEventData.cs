@@ -11,6 +11,7 @@ public class EncounterEventData : ScriptableObject
     public string eventTitle;
     [TextArea] public string eventDescription;
     public bool isEasterEggNpcEvent = false;
+    public int eventWeight = 25;
     public Sprite eventPortrait;
     public List<DialogueChoiceEntry> choices = new List<DialogueChoiceEntry>();
 }

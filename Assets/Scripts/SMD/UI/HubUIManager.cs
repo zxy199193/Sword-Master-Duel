@@ -79,12 +79,13 @@ public class HubUIManager : MonoBehaviour
 
         if (npcLineText != null)
         {
+            // P1-Batch3 #5-F6：接入 DLG-HUB-DEPARTED / DLG-HUB-NORMAL-CLEAR / DLG-HUB-AWAY（保留原句兜底）
             if (meta.blacksmithPermanentDeparted)
-                npcLineText.text = "阿炭：「汤别喝凉的。师父留了字条。」";
+                npcLineText.text = gm.RunFlow.GetFormattedDialogueLines("DLG-HUB-DEPARTED", 2, "阿炭：「汤别喝凉的。师父留了字条。」");
             else if (showJiangPoHint)
-                npcLineText.text = "姜婆：「剑门认三点余火，舍得丢才开。」";
+                npcLineText.text = gm.RunFlow.GetFormattedDialogueLines("DLG-HUB-NORMAL-CLEAR", 2, "姜婆：「剑门认三点余火，舍得丢才开。」");
             else if (atanActive)
-                npcLineText.text = "阿炭：「师父又上山找铁了，我先替着。」";
+                npcLineText.text = gm.RunFlow.GetFormattedDialogueLines("DLG-HUB-AWAY", 2, "阿炭：「师父又上山找铁了，我先替着。」");
             else
                 npcLineText.text = "周铁头：「刀钝了就丢炉边，别硬撑。」";
         }

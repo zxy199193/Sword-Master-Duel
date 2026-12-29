@@ -58,25 +58,25 @@ MonoBehaviour:
     actionTime: 0
     sections:
     - level: 1
-      axisPosition: 50
+      axisPosition: 65
       width: 38
     - level: 2
-      axisPosition: 50
+      axisPosition: 65
       width: 20
     - level: 3
-      axisPosition: 50
+      axisPosition: 65
       width: 9
     - level: 4
-      axisPosition: 50
+      axisPosition: 65
       width: 4
   castEffectPrefab: {fileID: 0}
   castSoundEffect: {fileID: 0}
   effects:
-  - rid: 4068133150220091413
+  - rid: 4068133215315427352
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091413
+    - rid: 4068133215315427352
       type: {class: AntiShieldDamageEffect, ns: , asm: Assembly-CSharp}
       data:
         extraShieldDamages: 06000000080000000a000000

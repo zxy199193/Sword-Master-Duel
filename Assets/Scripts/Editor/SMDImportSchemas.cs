@@ -21,6 +21,10 @@ namespace SMD.EditorTools
         public int baseMaxLoad = 10;
         public int loadPerEndurance = 3;
 
+        public bool useFixedTurnResetStamina = true;
+        public int fixedTurnResetBaseStamina = 4;
+        public int fixedTurnResetMaxOverflowStamina = 6;
+
         public bool useSingleStrengthCurve = true;
         public float strengthFlatDivisor = 4f;
         public float strengthDamageScalePerPoint = 0.04f;
@@ -93,15 +97,22 @@ namespace SMD.EditorTools
         public float coalRetainOnDeathBaseRate = 0.30f;
         public float coalRetainOnClearRate = 0.80f;
         public float waterRetainOnDeathRate = 1.00f;
-        public float blacksmithDailyAwayChance = 0.25f;
+        public float blacksmithDailyAwayChance = 0.16f;
 
         // M6-v1.19 哈得三友跨关乱入与关序缩放
         public float defaultBountyGuestIntrusionChance = 0.25f;
-        public float defaultEventGuestIntrusionChance = 0.12f;
+        public float defaultEventGuestIntrusionChance = 0.0f;
         public float[] guestBossHpScaleByStage = new float[3] { 1.0f, 1.45f, 1.95f };
         public float[] guestBossArmorScaleByStage = new float[3] { 1.0f, 1.40f, 1.85f };
         public float[] guestBossDamageScaleByStage = new float[3] { 1.0f, 1.25f, 1.55f };
         public float[] guestBossRewardScaleByStage = new float[3] { 1.0f, 1.35f, 1.75f };
+
+        // P1-Batch3 周铁头反连走 & 步 3 进阶恶战缩放 (#19/#20)
+        public int blacksmithGuaranteedPresentVisits = 2;
+        public bool blacksmithPreventConsecutiveAway = true;
+        public float eliteCombatHpScale = 1.15f;
+        public float eliteCombatArmorScale = 1.15f;
+        public float eliteCombatDamageScale = 1.10f;
     }
 
     [Serializable] public class StatusTableDTO { public List<StatusRowDTO> items = new List<StatusRowDTO>(); }
@@ -138,6 +149,7 @@ namespace SMD.EditorTools
         public string sectionLevel;
         public string attributeType;
         public int intValue;
+        public int intValue2;
         public float floatValue;
         public bool boolValue;
         public bool boolValue2;
@@ -275,6 +287,14 @@ namespace SMD.EditorTools
         public float inquiryWeakenedArmorPct;
         public bool inquiryDisablesRepair;
         public float inquiryInterceptBonusWidth;
+        // P1-Batch2 Boss 3回合固定脚本参数
+        public bool useFixedBossPattern = false;
+        public int bossChargeTriggersAfterCount = 1;
+        public int bossRepairArmorThreshold = 14;
+        public string bossChargeSkillId = "";
+        public string bossRepairSkillId = "";
+        public string bossPrimaryAttackSkillId = "";
+        public string bossPhase2AttackSkillId = "";
         public float[] subSkillProbabilities = new float[4] { 0.3f, -1f, -1f, -1f };
         public List<NPCSkillDTO> npcSkills = new List<NPCSkillDTO>();
     }
@@ -370,6 +390,10 @@ namespace SMD.EditorTools
         public int coalDelta;
         public int waterDelta;
         public int hpDelta;
+        public int mentalityDelta;
+        public bool grantNextBattleFocus;
+        public int fallbackWaterCost;
+        public bool fallbackRareRelicIfValveEquipped;
         public string rewardAssetId;
         public string resultLine;
     }
@@ -392,6 +416,7 @@ namespace SMD.EditorTools
         public string eventTitle;
         public string eventDescription;
         public bool isEasterEggNpcEvent;
+        public int eventWeight = 25;
         public List<DialogueChoiceDTO> choices = new List<DialogueChoiceDTO>();
     }
 

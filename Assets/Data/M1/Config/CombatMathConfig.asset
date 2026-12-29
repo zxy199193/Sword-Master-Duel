@@ -19,6 +19,9 @@ MonoBehaviour:
   endurancePerDefendBonus: 4
   baseMaxLoad: 12
   loadPerEndurance: 3
+  useFixedTurnResetStamina: 1
+  fixedTurnResetBaseStamina: 4
+  fixedTurnResetMaxOverflowStamina: 6
   useSingleStrengthCurve: 1
   strengthFlatDivisor: 4
   strengthDamageScalePerPoint: 0.045
@@ -94,9 +97,9 @@ MonoBehaviour:
   coalRetainOnDeathBaseRate: 0.35
   coalRetainOnClearRate: 0.8
   waterRetainOnDeathRate: 1
-  blacksmithDailyAwayChance: 0.25
+  blacksmithDailyAwayChance: 0.16
   defaultBountyGuestIntrusionChance: 0.25
-  defaultEventGuestIntrusionChance: 0.12
+  defaultEventGuestIntrusionChance: 0
   guestBossHpScaleByStage:
   - 1
   - 1.45
@@ -113,3 +116,8 @@ MonoBehaviour:
   - 1
   - 1.35
   - 1.75
+  blacksmithGuaranteedPresentVisits: 2
+  blacksmithPreventConsecutiveAway: 1
+  eliteCombatHpScale: 1.15
+  eliteCombatArmorScale: 1.15
+  eliteCombatDamageScale: 1.1

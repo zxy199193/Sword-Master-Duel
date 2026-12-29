@@ -21,7 +21,7 @@ MonoBehaviour:
   consumesBlazeSteam: 0
   enablesArmDiff: 0
   skillName: "\u59DC\u8FA3\u6C64\u818F"
-  description: "\u59DC\u5A46\u79D8\u71AC\u6D53\u818F\uFF1A\u56DE\u590D16\u70B9\u57FA\u7840\u751F\u547D\uFF0C\u5E76\u6E05\u9664\u3010\u8D64\u9508\u4FB5\u8680\u3011\u4E0E\u3010\u6EDE\u91CD\u3011\u3002"
+  description: "\u59DC\u5A46\u79D8\u71AC\u6D53\u818F\uFF1A\u56DE\u590D16\u70B9\u57FA\u7840\u751F\u547D\u3001\u5F53\u56DE\u5408\u7ACB\u523B+1\u4F53\u529B\uFF0C\u5E76\u6E05\u9664\u3010\u8D64\u9508\u4FB5\u8680\u3011\u4E0E\u3010\u6EDE\u91CD\u3011\u3002"
   skillIcon: {fileID: 0}
   skillType: 4
   animationTriggerName: Defend
@@ -60,18 +60,23 @@ MonoBehaviour:
   castEffectPrefab: {fileID: 0}
   castSoundEffect: {fileID: 0}
   effects:
-  - rid: 4068133150220091437
-  - rid: 4068133150220091438
+  - rid: 4068133215315427382
+  - rid: 4068133215315427383
+  - rid: 4068133215315427384
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091437
+    - rid: 4068133215315427382
       type: {class: HealEffect, ns: , asm: Assembly-CSharp}
       data:
         healAmounts: 100000001000000010000000
-    - rid: 4068133150220091438
+    - rid: 4068133215315427383
       type: {class: RemoveStatusEffect, ns: , asm: Assembly-CSharp}
       data:
         applyToSelf: 1
         removeAllNegative: 0
         specificTypes: 2500000011000000
+    - rid: 4068133215315427384
+      type: {class: RecoverStaminaEffect, ns: , asm: Assembly-CSharp}
+      data:
+        staminaAmounts: 010000000100000001000000

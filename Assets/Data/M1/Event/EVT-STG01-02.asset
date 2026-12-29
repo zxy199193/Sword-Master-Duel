@@ -16,6 +16,7 @@ MonoBehaviour:
   eventTitle: "\u7126\u5D16\u77F3\u7011"
   eventDescription: "\u9ED1\u77F3\u65AD\u5D16\u88C2\u9699\u6E17\u51FA\u7EC6\u5FAE\u6D3B\u6C34\uFF0C\u77F3\u58C1\u4E0A\u523B\u7740\u534A\u9053\u65E9\u5DF2\u78E8\u949D\u7684\u6B8B\u5E74\u5251\u75D5\u3002"
   isEasterEggNpcEvent: 0
+  eventWeight: 28
   eventPortrait: {fileID: 0}
   choices:
   - choiceText: "\u76DB\u6EE1\u77F3\u9699\u51C0\u6C34\uFF08\u51C0\u6C34+1\uFF0C\u751F\u547D+6\uFF09"
@@ -25,6 +26,10 @@ MonoBehaviour:
     coalDelta: 0
     waterDelta: 1
     hpDelta: 6
+    mentalityDelta: 0
+    grantNextBattleFocus: 0
+    fallbackWaterCost: 0
+    fallbackRareRelicIfValveEquipped: 0
     rewardAssetId: 
     resultLine: "\u6D3B\u6C34\u5FAE\u51C9\u6E05\u5589\uFF0C\u8FDE\u5FD9\u5C01\u597D\u6C34\u56CA\u3002"
   - choiceText: "\u6CBF\u5D16\u5E95\u62FE\u6361\u6563\u843D\u9ED1\u70AD\uFF08\u9ED1\u70AD+26\uFF09"
@@ -34,14 +39,22 @@ MonoBehaviour:
     coalDelta: 26
     waterDelta: 0
     hpDelta: 0
+    mentalityDelta: 0
+    grantNextBattleFocus: 0
+    fallbackWaterCost: 0
+    fallbackRareRelicIfValveEquipped: 0
     rewardAssetId: 
     resultLine: "\u5D16\u811A\u79EF\u7740\u4E0D\u5C11\u7126\u7164\u5757\uFF0C\u6B63\u597D\u5145\u56CA\u3002"
-  - choiceText: "\u9A7B\u8DB3\u7EC6\u89C2\u58C1\u4E0A\u6B8B\u5251\u75D5\uFF08\u8BB0\u4E0B\u7EBF\u7D22\uFF0C\u9ED1\u70AD+10\uFF09"
+  - choiceText: "\u609F\u6B8B\u5251\u75D5\uFF08\u8BB0\u7EBF\u7D22\uFF0C\u7CBE\u795E+1\uFF0C\u4E0B\u6218\u96C6\u4E2D\uFF09"
     requiredClueId: 
     isInquirySuccess: 0
     grantClueId: CLUE-STG01-WALL
-    coalDelta: 10
+    coalDelta: 0
     waterDelta: 0
     hpDelta: 0
+    mentalityDelta: 1
+    grantNextBattleFocus: 1
+    fallbackWaterCost: 0
+    fallbackRareRelicIfValveEquipped: 0
     rewardAssetId: 
-    resultLine: "\u5251\u52BF\u76F4\u6307\u5929\u5251\uFF0C\u5FC3\u4E2D\u6697\u8BB0\u4E0B\u8FD9\u7B14\u950B\u610F\u3002"
+    resultLine: "\u5251\u610F\u5165\u795E\uFF0C\u4E0B\u6218\u5FC5\u80FD\u7A33\u4E2D\u7834\u62DB\u3002"

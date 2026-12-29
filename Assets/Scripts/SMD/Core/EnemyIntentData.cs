@@ -13,7 +13,8 @@ public enum EnemyIntentType
     Buff = 5,
     Debuff = 6,
     Charge = 7,
-    RepairArmor = 8
+    RepairArmor = 8,
+    Dodge = 9
 }
 
 /// <summary>

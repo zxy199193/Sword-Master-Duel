@@ -15,8 +15,8 @@ MonoBehaviour:
   id: EQ-RLC-06
   pathTag: 0
   enablesArmDiff: 0
-  equipName: "\u9ED1\u7070\u6EE4\u5DFE"
-  description: "\u7A91\u5DE5\u9632\u7164\u70DF\u7684\u539A\u7EB1\u56F4\u5DFE\uFF1A\u514D\u75AB\u3010\u906E\u853D\u3011\u96F7\u533A\u4E0E\u3010\u70DF\u5E55\u3011\u5E72\u6270\u3002"
+  equipName: "\u7A7F\u70DF\u7070\u5DFE"
+  description: "\u7A91\u5DE5\u9632\u7164\u70DF\u539A\u7EB1\u56F4\u5DFE\uFF1A\u514D\u75AB\u3010\u906E\u853D\u3011\u3010\u70DF\u5E55\u3011\uFF0C\u4E14\u653B\u51FB\u8EAB\u5904\u3010\u70DF\u5E55/\u906E\u853D\u3011\u7684\u654C\u4EBA\u65F6\u57FA\u7840\u4F24\u5BB3+4\u3002"
   icon: {fileID: 0}
   equipType: 2
   quality: 1
@@ -34,18 +34,26 @@ MonoBehaviour:
   slowdownBonusMultiplier: 0
   qiToFurnaceBonus: 0
   equipEffects:
-  - rid: 4068133150220091468
-  - rid: 4068133150220091469
+  - rid: 4068133215315427418
+  - rid: 4068133215315427419
+  - rid: 4068133215315427420
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091468
+    - rid: 4068133215315427418
       type: {class: GlobalBattleRules/StatusImmunityEquipEffect, ns: , asm: Assembly-CSharp}
       data:
         triggerTiming: 0
         immuneStatus: 9
-    - rid: 4068133150220091469
+    - rid: 4068133215315427419
       type: {class: GlobalBattleRules/StatusImmunityEquipEffect, ns: , asm: Assembly-CSharp}
       data:
         triggerTiming: 0
         immuneStatus: 11
+    - rid: 4068133215315427420
+      type: {class: GlobalBattleRules/BonusDamageVsStatusEquipEffect, ns: , asm: Assembly-CSharp}
+      data:
+        triggerTiming: 1
+        targetStatus: 11
+        bonusDamage: 4
+        alsoMatchObscured: 1

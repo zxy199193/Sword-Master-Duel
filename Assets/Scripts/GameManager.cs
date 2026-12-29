@@ -18,6 +18,8 @@ public class PlayerProfile
     public int endurance;
     public int baseStrength;
     public int baseMentality;
+    public int runBonusMentality = 0;
+    [System.NonSerialized] public int debugBonusStrength = 0; // P1-Batch3: 仅运行态调试高攻加成，绝不序列化进资产或存档
 
     [Header("战斗与实时资源 (Combat Resources)")]
     public int currentHp;
@@ -100,6 +102,10 @@ public class PlayerProfile
     public int GetFinalMaxStamina()
     {
         var cfg = CombatMath.ActiveConfig;
+        if (cfg != null && cfg.useFixedTurnResetStamina)
+        {
+            return Mathf.Max(1, cfg.fixedTurnResetMaxOverflowStamina);
+        }
         int div = Mathf.Max(1, cfg.endurancePerMaxStamina);
         int total = baseMaxStamina + (GetFinalEndurance() / div);
         CombatMath.AccumulateStaticEquipBonus(equippedWeapon, equippedArmor, equippedValve, equippedAccessories, e => total += e.bonusStamina);
@@ -122,14 +128,14 @@ public class PlayerProfile
 
     public int GetFinalStrength()
     {
-        int total = baseStrength;
+        int total = baseStrength + debugBonusStrength;
         CombatMath.AccumulateStaticEquipBonus(equippedWeapon, equippedArmor, equippedValve, equippedAccessories, e => total += e.bonusStrength);
         return total;
     }
 
     public int GetFinalMentality()
     {
-        int total = baseMentality;
+        int total = baseMentality + runBonusMentality;
         CombatMath.AccumulateStaticEquipBonus(equippedWeapon, equippedArmor, equippedValve, equippedAccessories, e => total += e.bonusMentality);
         return total;
     }
@@ -588,6 +594,7 @@ public class GameManager : MonoBehaviour
         playerProfile.equippedItems = DeepCopySkillSlotList(defaultEquippedItems);
         playerProfile.storageEquipments = new List<EquipmentData>(defaultStorageEquipments);
         playerProfile.storageSkillsAndItems = DeepCopySkillSlotList(defaultStorageSkillsAndItems);
+        playerProfile.runBonusMentality = 0;
         playerProfile.hasMassageBuff = false;
         playerProfile.hasPurchasedOpponentInfo = false;
         playerProfile.hasFeastBuff = false;
@@ -1358,16 +1365,19 @@ public class GameManager : MonoBehaviour
         if (AudioManager.Instance != null) AudioManager.Instance.SwitchBGM(AudioManager.BgmType.None);
     }
 
-    public void LaunchSingleBattleV2(RoleData enemyData, bool inquiryWeakened, int stageOrder = 1, bool enableStageMist = true)
+    public void LaunchSingleBattleV2(RoleData enemyData, bool inquiryWeakened, int stageOrder = 1, bool enableStageMist = true, bool isEliteCombat = false)
     {
         if (enemyData == null || battleManager == null) return;
         HideAllRunOverlays();
         if (playerProfile != null)
         {
-            playerProfile.currentStamina = playerProfile.GetFinalMaxStamina();
+            var cfg = CombatMath.ActiveConfig;
+            playerProfile.currentStamina = (cfg != null && cfg.useFixedTurnResetStamina)
+                ? Mathf.Clamp(cfg.fixedTurnResetBaseStamina, 1, Mathf.Max(1, cfg.fixedTurnResetMaxOverflowStamina))
+                : playerProfile.GetFinalMaxStamina();
         }
         battleManager.gameObject.SetActive(true);
-        battleManager.SetupNewBattle(playerProfile.playerRoleAsset, enemyData, inquiryWeakened, stageOrder, enableStageMist);
+        battleManager.SetupNewBattle(playerProfile.playerRoleAsset, enemyData, inquiryWeakened, stageOrder, enableStageMist, isEliteCombat);
 
         if (AudioManager.Instance != null)
         {
@@ -1417,6 +1427,7 @@ public class GameManager : MonoBehaviour
         RunSave.endurance = playerProfile.endurance;
         RunSave.baseStrength = playerProfile.baseStrength;
         RunSave.baseMentality = playerProfile.baseMentality;
+        RunSave.runBonusMentality = playerProfile.runBonusMentality;
         RunSave.currentHp = playerProfile.currentHp;
         RunSave.currentStamina = playerProfile.currentStamina;
         RunSave.currentExtraLife = playerProfile.currentExtraLife;
@@ -1464,6 +1475,7 @@ public class GameManager : MonoBehaviour
         playerProfile.endurance = loaded.endurance;
         playerProfile.baseStrength = loaded.baseStrength;
         playerProfile.baseMentality = loaded.baseMentality;
+        playerProfile.runBonusMentality = loaded.runBonusMentality;
         playerProfile.currentHp = loaded.currentHp;
         playerProfile.currentStamina = loaded.currentStamina;
         playerProfile.currentExtraLife = loaded.currentExtraLife;
@@ -2645,6 +2657,8 @@ public class SaveData
     public int endurance;
     public int baseStrength;
     public int baseMentality;
+    public int runBonusMentality = 0;
+    [System.NonSerialized] public int debugBonusStrength = 0; // P1-Batch3: 仅运行态调试高攻加成，绝不序列化进资产或存档
     public int currentHp;
     public int currentStamina;
     public int currentExtraLife;

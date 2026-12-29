@@ -15,9 +15,12 @@ public class RunFlowManager
 
     /// <summary>当前进入战斗的节点步序配置（供战后发奖用）</summary>
     public StageStepConfig ActiveCombatStep { get; private set; }
+    public StageNodeType ActiveCombatNodeType { get; private set; }
     public bool ActiveCombatIsBoss { get; private set; }
     public bool ActiveCombatIsFinalBoss { get; private set; }
     public bool ActiveCombatIsGuestBoss { get; private set; }
+    private int lastBattleCoalGain = 0;
+    private int lastBattleWaterGain = 0;
 
     public RunFlowManager(GameManager gameManager)
     {
@@ -41,11 +44,64 @@ public class RunFlowManager
             return;
         }
 
-        // 日常障眼法：未离去前按概率随机外出，由阿炭无缝代班（100% 同功能）
-        float awayChance = CombatMath.ActiveConfig.blacksmithDailyAwayChance;
-        bool isAway = gm.MetaSave.totalRunsStarted > 0 && UnityEngine.Random.value < awayChance;
+        // P1-Batch3 #20：前 N 次回栈强制周铁头在栈 + 禁连抽 2 次外出 + 降频至 16% + 落盘
+        var cfg = CombatMath.ActiveConfig;
+        gm.MetaSave.totalHubVisits++;
+        bool guaranteedPresent = gm.MetaSave.totalHubVisits <= cfg.blacksmithGuaranteedPresentVisits;
+        bool preventStreak = cfg.blacksmithPreventConsecutiveAway && gm.MetaSave.lastHubBlacksmithWasAway;
+        bool isAway = !guaranteedPresent && !preventStreak && UnityEngine.Random.value < cfg.blacksmithDailyAwayChance;
+        gm.MetaSave.lastHubBlacksmithWasAway = isAway;
         ActiveBlacksmithNpcId = isAway ? SMDL1Registry.NPC_ATAN : SMDL1Registry.NPC_BLACKSMITH;
-        Debug.Log($"[HUB-01] 今日铁匠炉当班 NPC：{ActiveBlacksmithNpcId}（{(isAway ? "周铁头外出·阿炭代班" : "周铁头在栈")}）");
+        SaveSystem.SaveMeta(gm.MetaSave);
+        Debug.Log($"[HUB-01] 第 {gm.MetaSave.totalHubVisits} 次回栈，当班 NPC：{ActiveBlacksmithNpcId}（{(isAway ? "周铁头外出·阿炭代班" : "周铁头在栈")}）");
+    }
+
+    // ==========================================
+    // P1-Batch3 #5-F6：统一读取 7 组 DLG-* 对白资产（含安全兜底）
+    // ==========================================
+
+    public string GetDialogueLineOrFallback(string dialogueId, int lineIndex, string fallback)
+    {
+        var seq = gm != null && gm.contentRegistry != null ? gm.contentRegistry.GetDialogue(dialogueId) : null;
+        if (seq == null || seq.lines == null || lineIndex < 0 || lineIndex >= seq.lines.Count) return fallback;
+        var line = seq.lines[lineIndex];
+        return (line != null && !string.IsNullOrEmpty(line.text)) ? line.text : fallback;
+    }
+
+    public string GetFormattedDialogueLine(string dialogueId, int lineIndex, string fallback)
+    {
+        var seq = gm != null && gm.contentRegistry != null ? gm.contentRegistry.GetDialogue(dialogueId) : null;
+        if (seq == null || seq.lines == null || lineIndex < 0 || lineIndex >= seq.lines.Count) return fallback;
+        var line = seq.lines[lineIndex];
+        if (line == null || string.IsNullOrEmpty(line.text)) return fallback;
+        return string.IsNullOrEmpty(line.speakerName) ? line.text : $"{line.speakerName}：「{line.text}」";
+    }
+
+    public string GetFormattedDialogueLines(string dialogueId, int maxLines, string fallback)
+    {
+        var seq = gm != null && gm.contentRegistry != null ? gm.contentRegistry.GetDialogue(dialogueId) : null;
+        if (seq == null || seq.lines == null || seq.lines.Count == 0) return fallback;
+        int take = Mathf.Min(Mathf.Max(1, maxLines), seq.lines.Count);
+        string speaker = "";
+        var parts = new List<string>(take);
+        for (int i = 0; i < take; i++)
+        {
+            var line = seq.lines[i];
+            if (line == null || string.IsNullOrEmpty(line.text)) continue;
+            if (string.IsNullOrEmpty(speaker)) speaker = line.speakerName;
+            parts.Add(line.text);
+        }
+        if (parts.Count == 0) return fallback;
+        string merged = string.Join(" ", parts);
+        return string.IsNullOrEmpty(speaker) ? merged : $"{speaker}：「{merged}」";
+    }
+
+    public void ResetLockedStepState()
+    {
+        if (gm == null || gm.RunSave == null) return;
+        gm.RunSave.lockedStepIndex = -1;
+        gm.RunSave.lockedEventId = "";
+        gm.RunSave.lockedMerchantSeed = 0;
     }
 
     public bool TryPurchaseHubUpgrade(string upgradeId)
@@ -110,12 +166,15 @@ public class RunFlowManager
     private const string DefaultStarterWeaponId = "EQ-WPN-01";
     private const string DefaultStarterArmorId  = "EQ-ARM-01";
     private const int MerchantArmorRepairCost   = 15;
+    private const int MerchantSkillUpgradeCost  = 35;
 
     private sealed class MerchantShelfOffer
     {
         public SkillData skill;
         public EquipmentData equip;
+        public SkillData consumableItem;
         public bool isArmorRepair;
+        public bool isSkillUpgrade;
         public int price;
         public bool sold;
     }
@@ -189,7 +248,10 @@ public class RunFlowManager
         profile.maxHpSacrificePenalty = 0;
         profile.hasCampfireFocusBuff = false;
         profile.currentHp = profile.GetFinalMaxLife();
-        profile.currentStamina = profile.GetFinalMaxStamina();
+        var runMathCfg = CombatMath.ActiveConfig;
+        profile.currentStamina = (runMathCfg != null && runMathCfg.useFixedTurnResetStamina)
+            ? Mathf.Clamp(runMathCfg.fixedTurnResetBaseStamina, 1, Mathf.Max(1, runMathCfg.fixedTurnResetMaxOverflowStamina))
+            : profile.GetFinalMaxStamina();
         profile.currentExtraLife = profile.GetArmorExtraLife() + Mathf.RoundToInt(SumHubUpgradeEffect(HubUpgradeEffectType.BonusInitArmorDurability));
         profile.totalGold = gm.initialGold;
 
@@ -206,7 +268,10 @@ public class RunFlowManager
             emberSeedsLit = new bool[3] { false, false, false },
             playerRoleId = playerRoleId,
             runInitialWaterCarried = startWater,
-            runCleanWaterEarned = 0
+            runCleanWaterEarned = 0,
+            lockedStepIndex = -1,
+            lockedEventId = "",
+            lockedMerchantSeed = 0
         };
 
         RollBossForCurrentStage();
@@ -291,6 +356,7 @@ public class RunFlowManager
 
         StageNodeType nodeType = (!step.isBranching || chooseBranchA) ? step.nodeTypeA : step.nodeTypeB;
         ActiveCombatStep = step;
+        ActiveCombatNodeType = nodeType;
         ActiveCombatIsBoss = (nodeType == StageNodeType.BossCombat || nodeType == StageNodeType.FinalBossCombat);
         ActiveCombatIsFinalBoss = (nodeType == StageNodeType.FinalBossCombat || stage.isFinalStage);
         ActiveCombatIsGuestBoss = false;
@@ -317,15 +383,8 @@ public class RunFlowManager
                 break;
 
             case StageNodeType.Event:
-                // M6-v1.19：第 2B 步奇遇池预留「哈得三友」低概率跨关随机乱入
-                if (TryRollGuestBossIntrusion(stage, step, isBountyNode: false, out RoleData eventGuest))
-                {
-                    StartGuestBossCombat(eventGuest, stage);
-                }
-                else
-                {
-                    StartEncounterEvent(step.eventPoolIdsB);
-                }
+                // P1-Batch3 #5-F5：移除 2B 奇遇乱入，哈得三友仅限 4A 悬赏节点触发
+                StartEncounterEvent(step.eventPoolIdsB);
                 break;
 
             case StageNodeType.Merchant:
@@ -350,6 +409,11 @@ public class RunFlowManager
     public bool TryRollGuestBossIntrusion(StageNodeMapData stage, StageStepConfig step, bool isBountyNode, out RoleData guestBoss)
     {
         guestBoss = null;
+        // P1-Batch3 #5-F5：哈得三友仅限 4A 悬赏节点触发，且单局限遇 1 次
+        if (!isBountyNode) return false;
+        if (gm.RunSave != null && gm.RunSave.encounteredGuestBossIdsThisRun != null &&
+            gm.RunSave.encounteredGuestBossIdsThisRun.Count >= 1)
+            return false;
         if (stage == null || stage.isFinalStage || gm.contentRegistry == null) return false;
 
         float chance = (step != null && step.guestIntrusionChanceOverride >= 0f)
@@ -420,9 +484,11 @@ public class RunFlowManager
         }
 
         gm.MetaSave.RecordEnemyEncounter(enemy.GetStableId());
+        bool isEliteCombat = (ActiveCombatNodeType == StageNodeType.EliteCombat);
         gm.LaunchSingleBattleV2(enemy, inquiryWeakened: false,
             stageOrder: stage != null ? stage.stageOrder : 1,
-            enableStageMist: stage == null || stage.enableStageMist);
+            enableStageMist: stage == null || stage.enableStageMist,
+            isEliteCombat: isEliteCombat);
     }
 
     private void StartBossWithOptionalInquiry()
@@ -467,25 +533,65 @@ public class RunFlowManager
             }
         }
 
+        // P1-Batch3 #5-F6：仅对 !boss.hasInquiry 的 BS-01A 播放 DLG-BS01A-INTRO 战前开场对白（运行期拷贝加「拔刀迎战」）
+        if (!boss.hasInquiry && boss.GetStableId() == SMDL1Registry.BS_01A && gm.inquiryDialogueUI != null && gm.contentRegistry != null)
+        {
+            var introSeq = gm.contentRegistry.GetDialogue("DLG-BS01A-INTRO");
+            if (introSeq != null && introSeq.lines != null && introSeq.lines.Count > 0)
+            {
+                var runtimeIntro = ScriptableObject.CreateInstance<DialogueSequenceData>();
+                runtimeIntro.id = introSeq.id;
+                runtimeIntro.speakerNpcOrRoleId = introSeq.speakerNpcOrRoleId;
+                runtimeIntro.triggerContext = DialogueTriggerContext.EventEncounter;
+                runtimeIntro.defaultPortrait = introSeq.defaultPortrait;
+                runtimeIntro.lines.AddRange(introSeq.lines);
+                runtimeIntro.choices.Add(new DialogueChoiceEntry { choiceText = "拔刀迎战" });
+                gm.inquiryDialogueUI.ShowDialogue(runtimeIntro, gm.MetaSave, (_) =>
+                {
+                    UnityEngine.Object.Destroy(runtimeIntro);
+                    gm.LaunchSingleBattleV2(boss, inquiryWeakened: false, stageOrder: stageOrder, enableStageMist: enableMist);
+                });
+                return;
+            }
+        }
+
         gm.LaunchSingleBattleV2(boss, inquiryWeakened: false, stageOrder: stageOrder, enableStageMist: enableMist);
     }
 
     private void StartEncounterEvent(List<string> eventPoolIds)
     {
-        EncounterEventData evt = null;
+        var candidates = new List<EncounterEventData>();
         if (eventPoolIds != null && eventPoolIds.Count > 0 && gm.contentRegistry != null)
         {
-            string pickedId = eventPoolIds[UnityEngine.Random.Range(0, eventPoolIds.Count)];
-            evt = gm.contentRegistry.GetEvent(pickedId);
+            for (int i = 0; i < eventPoolIds.Count; i++)
+            {
+                var found = gm.contentRegistry.GetEvent(eventPoolIds[i]);
+                if (found != null) candidates.Add(found);
+            }
         }
 
-        if (evt != null && gm.inquiryDialogueUI != null)
+        if (candidates.Count > 0 && gm.inquiryDialogueUI != null)
         {
-            gm.inquiryDialogueUI.ShowEvent(evt, gm.MetaSave, (choice) =>
+            // P1-Batch3 #5-F9：2B 事件锁步落盘，防强退 SL 重随
+            EncounterEventData picked = null;
+            if (gm.RunSave != null && gm.RunSave.lockedStepIndex == gm.RunSave.currentStepIndex &&
+                !string.IsNullOrEmpty(gm.RunSave.lockedEventId))
             {
-                ApplyDialogueChoiceOutcome(choice);
-                AdvanceStepAfterNonCombatNode();
-            });
+                picked = candidates.Find(e => e != null && e.id == gm.RunSave.lockedEventId);
+            }
+
+            if (picked == null)
+            {
+                picked = PickWeightedEncounterEvent(candidates);
+                if (gm.RunSave != null && picked != null)
+                {
+                    gm.RunSave.lockedStepIndex = gm.RunSave.currentStepIndex;
+                    gm.RunSave.lockedEventId = picked.id;
+                    gm.SyncProfileIntoRunSaveAndPersist();
+                }
+            }
+
+            PresentEncounterEvent(picked, overrideDesc: null);
             return;
         }
 
@@ -494,28 +600,287 @@ public class RunFlowManager
         AdvanceStepAfterNonCombatNode();
     }
 
-    private void ApplyDialogueChoiceOutcome(DialogueChoiceEntry choice)
+    private static EncounterEventData PickWeightedEncounterEvent(List<EncounterEventData> candidates)
     {
-        if (choice == null) return;
+        int totalWeight = 0;
+        for (int i = 0; i < candidates.Count; i++)
+            totalWeight += Mathf.Max(0, candidates[i].eventWeight);
+
+        if (totalWeight <= 0)
+            return candidates[UnityEngine.Random.Range(0, candidates.Count)];
+
+        int roll = UnityEngine.Random.Range(0, totalWeight);
+        int sum = 0;
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            sum += Mathf.Max(0, candidates[i].eventWeight);
+            if (roll < sum) return candidates[i];
+        }
+        return candidates[candidates.Count - 1];
+    }
+
+    private void PresentEncounterEvent(EncounterEventData evt, string overrideDesc)
+    {
+        if (evt == null || gm.inquiryDialogueUI == null)
+        {
+            AdvanceStepAfterNonCombatNode();
+            return;
+        }
+
+        var seq = ScriptableObject.CreateInstance<DialogueSequenceData>();
+        seq.id = $"DLG-EVT-{evt.id}";
+        seq.defaultPortrait = evt.eventPortrait;
+        seq.triggerContext = DialogueTriggerContext.EventEncounter;
+
+        // P1-Batch3 #5-F6：葭瑞奇遇前置接入 DLG-NPC06-JIARUI 问候对白
+        if (evt.id == "EVT-STG01-JIARUI" && string.IsNullOrEmpty(overrideDesc) && gm.contentRegistry != null)
+        {
+            var jiaruiSeq = gm.contentRegistry.GetDialogue("DLG-NPC06-JIARUI");
+            if (jiaruiSeq != null && jiaruiSeq.lines != null)
+            {
+                for (int i = 0; i < jiaruiSeq.lines.Count; i++)
+                {
+                    if (jiaruiSeq.lines[i] != null) seq.lines.Add(jiaruiSeq.lines[i]);
+                }
+            }
+        }
+
+        seq.lines.Add(new DialogueLineEntry
+        {
+            speakerName = evt.eventTitle,
+            text = string.IsNullOrEmpty(overrideDesc) ? evt.eventDescription : overrideDesc
+        });
+        if (evt.choices != null) seq.choices.AddRange(evt.choices);
+
+        gm.inquiryDialogueUI.ShowDialogue(seq, gm.MetaSave, (choice) =>
+        {
+            UnityEngine.Object.Destroy(seq);
+            HandleEncounterChoice(evt, choice);
+        });
+    }
+
+    private void HandleEncounterChoice(EncounterEventData evt, DialogueChoiceEntry choice)
+    {
+        if (choice == null)
+        {
+            AdvanceStepAfterNonCombatNode();
+            return;
+        }
+
         var profile = gm.playerProfile;
-        if (choice.coalDelta != 0) profile.totalGold = Mathf.Max(0, profile.totalGold + choice.coalDelta);
+        bool useFallbackWater = false;
+
+        // P1-Batch2：黑炭不足时允许改扣 fallbackWaterCost 份净水；炭水均不足时拒绝兑换并停留在当前事件重选
+        if (choice.coalDelta < 0)
+        {
+            int coalCost = -choice.coalDelta;
+            if (profile.totalGold >= coalCost)
+            {
+                useFallbackWater = false;
+            }
+            else if (choice.fallbackWaterCost > 0 && profile.cleanWater >= choice.fallbackWaterCost)
+            {
+                useFallbackWater = true;
+            }
+            else
+            {
+                string tip = choice.fallbackWaterCost > 0
+                    ? $"黑炭与净水均不足（需 {coalCost} 炭或 {choice.fallbackWaterCost} 净水），请重选。"
+                    : $"黑炭不足（需 {coalCost} 炭），请重选。";
+                PresentEncounterEvent(evt, tip);
+                return;
+            }
+        }
+
+        if (useFallbackWater)
+        {
+            profile.ConsumeCleanWater(choice.fallbackWaterCost);
+        }
+        else if (choice.coalDelta != 0)
+        {
+            profile.totalGold = Mathf.Max(0, profile.totalGold + choice.coalDelta);
+        }
+
         if (choice.waterDelta != 0)
         {
             profile.cleanWater = Mathf.Max(0, profile.cleanWater + choice.waterDelta);
             if (choice.waterDelta > 0 && gm.RunSave != null) gm.RunSave.runCleanWaterEarned += choice.waterDelta;
         }
-        if (choice.hpDelta != 0) profile.currentHp = Mathf.Clamp(profile.currentHp + choice.hpDelta, 1, profile.GetFinalMaxLife());
-        if (!string.IsNullOrEmpty(choice.grantClueId)) gm.MetaSave.UnlockClue(choice.grantClueId);
+        if (choice.hpDelta != 0)
+            profile.currentHp = Mathf.Clamp(profile.currentHp + choice.hpDelta, 1, profile.GetFinalMaxLife());
+        if (choice.mentalityDelta != 0)
+            profile.runBonusMentality += choice.mentalityDelta;
+        if (choice.grantNextBattleFocus)
+            profile.hasCampfireFocusBuff = true;
+        if (!string.IsNullOrEmpty(choice.grantClueId))
+            gm.MetaSave.UnlockClue(choice.grantClueId);
 
-        if (!string.IsNullOrEmpty(choice.rewardAssetId) && gm.contentRegistry != null)
+        // P1-Batch2：根治奇遇奖励只进 storageEquipments 不自动装配的 Bug，并支持已装气阀时改抽精良遗物
+        if (choice.fallbackRareRelicIfValveEquipped && profile.equippedValve != null)
+        {
+            EquipmentData rareRelic = PickUnownedRareRelicFromCurrentStage(profile);
+            if (rareRelic != null)
+            {
+                string eqMsg = AcquireAndAutoEquipEquipment(profile, rareRelic, allowReplaceOccupied: false);
+                Debug.Log($"<color=#F2C14E>[2B 奇遇·改奖精良遗物] {eqMsg}</color>");
+            }
+            else
+            {
+                profile.totalGold += 35;
+                Debug.Log("<color=#F2C14E>[2B 奇遇·改奖黑炭] 无未拥有精良遗物可用，改奖黑炭 +35。</color>");
+            }
+        }
+        else if (!string.IsNullOrEmpty(choice.rewardAssetId) && gm.contentRegistry != null)
         {
             var eq = gm.contentRegistry.GetEquipment(choice.rewardAssetId);
-            if (eq != null) profile.storageEquipments.Add(eq);
-            var sk = gm.contentRegistry.GetSkill(choice.rewardAssetId);
-            if (sk != null) profile.storageSkillsAndItems.Add(new SkillSlot { skillData = sk, level = 1, quantity = 1 });
+            if (eq != null)
+            {
+                string eqMsg = AcquireAndAutoEquipEquipment(profile, eq, allowReplaceOccupied: false);
+                Debug.Log($"<color=#F2C14E>[2B 奇遇奖励] {eqMsg}</color>");
+            }
+            else
+            {
+                var sk = gm.contentRegistry.GetSkill(choice.rewardAssetId);
+                if (sk != null)
+                {
+                    AcquireSkillInteractive(profile, sk, (skMsg) =>
+                    {
+                        Debug.Log($"<color=#F2C14E>[2B 奇遇奖励] {skMsg}</color>");
+                        SaveSystem.SaveMeta(gm.MetaSave);
+                        gm.NotifyRunCurrencyOrProgressChanged();
+                        AdvanceStepAfterNonCombatNode();
+                    });
+                    return;
+                }
+            }
         }
 
         SaveSystem.SaveMeta(gm.MetaSave);
+        gm.NotifyRunCurrencyOrProgressChanged();
+        AdvanceStepAfterNonCombatNode();
+    }
+
+    private EquipmentData PickUnownedRareRelicFromCurrentStage(PlayerProfile profile)
+    {
+        var stage = GetCurrentStageMap();
+        if (stage == null || stage.shopEquipPoolIds == null || gm.contentRegistry == null || profile == null)
+            return null;
+
+        var candidates = new List<EquipmentData>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < stage.shopEquipPoolIds.Count; i++)
+        {
+            string id = stage.shopEquipPoolIds[i];
+            if (string.IsNullOrEmpty(id) || !seen.Add(id)) continue;
+            if (!IsAssetUnlockedByBlueprints(id)) continue;
+
+            var eq = gm.contentRegistry.GetEquipment(id);
+            if (eq == null || eq.equipType != EquipmentType.Accessory || eq.quality != ItemQuality.Rare) continue;
+            if (profile.equippedAccessories != null && profile.equippedAccessories.Contains(eq)) continue;
+            if (profile.storageEquipments != null && profile.storageEquipments.Contains(eq)) continue;
+            candidates.Add(eq);
+        }
+
+        return candidates.Count > 0 ? candidates[UnityEngine.Random.Range(0, candidates.Count)] : null;
+    }
+
+    public bool HasUpgradeableDeckSkill(PlayerProfile profile)
+    {
+        if (profile == null || profile.flatDeckSkills == null) return false;
+        for (int i = 0; i < profile.flatDeckSkills.Count; i++)
+        {
+            var slot = profile.flatDeckSkills[i];
+            if (slot != null && slot.skillData != null && slot.skillData.skillType != SkillType.Item && slot.level < 3)
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// P1-Batch2：熄炉营地与 4B 笑语行商共用的自选淬招弹窗（取消不扣炭、不耗行动权）。
+    /// </summary>
+    public void PresentSkillUpgradePicker(int coalCost, Action<bool, string> onComplete)
+    {
+        var profile = gm.playerProfile;
+        if (profile == null || gm.inquiryDialogueUI == null)
+        {
+            onComplete?.Invoke(false, "当前无法进行淬招。");
+            return;
+        }
+
+        if (profile.totalGold < coalCost)
+        {
+            onComplete?.Invoke(false, $"黑炭不够，还差 {coalCost - profile.totalGold}。");
+            return;
+        }
+
+        if (profile.flatDeckSkills == null) profile.flatDeckSkills = new List<SkillSlot>();
+        var upgradeableIndices = new List<int>();
+        for (int i = 0; i < profile.flatDeckSkills.Count; i++)
+        {
+            var s = profile.flatDeckSkills[i];
+            if (s != null && s.skillData != null && s.skillData.skillType != SkillType.Item && s.level < 3)
+                upgradeableIndices.Add(i);
+        }
+
+        if (upgradeableIndices.Count == 0)
+        {
+            onComplete?.Invoke(false, "当前没有可升阶的招式。");
+            return;
+        }
+
+        var seq = ScriptableObject.CreateInstance<DialogueSequenceData>();
+        seq.id = "DLG-SKILL-UPGRADE-PICKER";
+        seq.triggerContext = DialogueTriggerContext.EventEncounter;
+        seq.lines.Add(new DialogueLineEntry
+        {
+            speakerName = "黑炭淬招",
+            text = $"消耗 {coalCost} 黑炭，择一招升阶："
+        });
+
+        for (int k = 0; k < upgradeableIndices.Count; k++)
+        {
+            int idx = upgradeableIndices[k];
+            var slot = profile.flatDeckSkills[idx];
+            seq.choices.Add(new DialogueChoiceEntry
+            {
+                choiceText = $"槽{idx + 1}：{slot.skillData.skillName}（Lv.{slot.level} → Lv.{slot.level + 1}）",
+                rewardAssetId = $"UPGRADE_SLOT:{idx}"
+            });
+        }
+
+        seq.choices.Add(new DialogueChoiceEntry
+        {
+            choiceText = "暂不升级（返回）",
+            rewardAssetId = "UPGRADE_CANCEL"
+        });
+
+        gm.inquiryDialogueUI.ShowDialogue(seq, gm.MetaSave, (chosen) =>
+        {
+            UnityEngine.Object.Destroy(seq);
+            if (chosen != null && chosen.rewardAssetId != null &&
+                chosen.rewardAssetId.StartsWith("UPGRADE_SLOT:", StringComparison.Ordinal) &&
+                int.TryParse(chosen.rewardAssetId.Substring("UPGRADE_SLOT:".Length), out int slotIdx) &&
+                slotIdx >= 0 && slotIdx < profile.flatDeckSkills.Count)
+            {
+                var target = profile.flatDeckSkills[slotIdx];
+                if (target != null && target.skillData != null && target.skillData.skillType != SkillType.Item && target.level < 3)
+                {
+                    if (!profile.ConsumeGold(coalCost))
+                    {
+                        onComplete?.Invoke(false, $"黑炭不够，还差 {coalCost - profile.totalGold}。");
+                        return;
+                    }
+                    target.level = Mathf.Min(3, target.level + 1);
+                    gm.NotifyRunCurrencyOrProgressChanged();
+                    Debug.Log($"<color=#F2C14E>[黑炭淬招] 《{target.skillData.skillName}》升至 Lv.{target.level}（消耗 {coalCost} 黑炭）。</color>");
+                    onComplete?.Invoke(true, $"《{target.skillData.skillName}》已升至 Lv.{target.level}！");
+                    return;
+                }
+            }
+
+            onComplete?.Invoke(false, "未进行淬招。");
+        });
     }
 
     private void OpenStageMerchant(StageNodeMapData stage)
@@ -530,8 +895,24 @@ public class RunFlowManager
 
         if (gm.inquiryDialogueUI != null && stage != null)
         {
-            List<MerchantShelfOffer> offers = BuildSliceMerchantOffers(stage);
-            PresentSliceMerchantShelf(stage, offers, "刀钝了买点货，别空手见庞三。");
+            // P1-Batch3 #5-F9：4B 行商锁步随机种子落盘，确定性抽取货架，防强退 SL
+            int seed = 0;
+            if (gm.RunSave != null)
+            {
+                if (gm.RunSave.lockedStepIndex != gm.RunSave.currentStepIndex || gm.RunSave.lockedMerchantSeed == 0)
+                {
+                    gm.RunSave.lockedStepIndex = gm.RunSave.currentStepIndex;
+                    gm.RunSave.lockedMerchantSeed = UnityEngine.Random.Range(1, int.MaxValue);
+                    gm.SyncProfileIntoRunSaveAndPersist();
+                }
+                seed = gm.RunSave.lockedMerchantSeed;
+            }
+
+            List<MerchantShelfOffer> offers = BuildSliceMerchantOffers(stage, seed);
+            // P1-Batch3 #5-F6：接入 DLG-NPC04-SHOP 初始问候句
+            string fallbackShopLine = GetDialogueLineOrFallback("DLG-NPC04-SHOP", 0, "刀钝了买点货，别空手见庞三。");
+            string greeting = GetDialogueLineOrFallback("DLG-NPC04-SHOP", 1, fallbackShopLine);
+            PresentSliceMerchantShelf(stage, offers, greeting);
             return;
         }
 
@@ -539,54 +920,184 @@ public class RunFlowManager
     }
 
     /// <summary>
-    /// M-06: 从 stage.shopSkillPoolIds / shopEquipPoolIds 抽 2 件可购商品 + 1 项「炭炉修甲」，接入 NPC-04 笑语 4B 货架。
+    /// P1-Batch1 蓝图门控：校验 hub_upgrades 解锁型资产（如 SK-STM-08 / UPG-ZHOU-01、EQ-VLV-03 / UPG-ZHOU-05）是否已解锁，防止未解锁先入池穿帮。
     /// </summary>
-    private List<MerchantShelfOffer> BuildSliceMerchantOffers(StageNodeMapData stage)
+    private bool IsAssetUnlockedByBlueprints(string assetId)
+    {
+        if (string.IsNullOrEmpty(assetId)) return true;
+
+        var tree = gm.contentRegistry != null ? gm.contentRegistry.hubUpgradeTree : null;
+        bool gatedByTree = false;
+        if (tree != null && tree.upgrades != null)
+        {
+            foreach (var node in tree.upgrades)
+            {
+                if (node == null) continue;
+                if ((node.effectType == HubUpgradeEffectType.UnlockPoolSkill ||
+                     node.effectType == HubUpgradeEffectType.UnlockPoolEquip) &&
+                    node.unlockAssetId == assetId)
+                {
+                    gatedByTree = true;
+                    if (gm.MetaSave != null &&
+                        (gm.MetaSave.GetUpgradeLevel(node.id) > 0 ||
+                         (gm.MetaSave.unlockedBlueprintIds != null && gm.MetaSave.unlockedBlueprintIds.Contains(assetId))))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+        if (gatedByTree) return false;
+
+        // 兜底硬门控（防止 hubUpgradeTree 尚未装配时漏拦）
+        if (assetId == "SK-STM-08")
+        {
+            return gm.MetaSave != null &&
+                   (gm.MetaSave.GetUpgradeLevel("UPG-ZHOU-01") > 0 ||
+                    (gm.MetaSave.unlockedBlueprintIds != null && gm.MetaSave.unlockedBlueprintIds.Contains("SK-STM-08")));
+        }
+        if (assetId == "EQ-VLV-03")
+        {
+            return gm.MetaSave != null &&
+                   (gm.MetaSave.GetUpgradeLevel("UPG-ZHOU-05") > 0 ||
+                    (gm.MetaSave.unlockedBlueprintIds != null && gm.MetaSave.unlockedBlueprintIds.Contains("EQ-VLV-03")));
+        }
+
+        return true;
+    }
+
+    private List<EquipmentData> GetPlayerActiveEquipsForMeta(PlayerProfile profile)
+    {
+        var list = new List<EquipmentData>();
+        if (profile == null) return list;
+        if (profile.equippedWeapon != null) list.Add(profile.equippedWeapon);
+        if (profile.equippedArmor != null && profile.currentExtraLife > 0) list.Add(profile.equippedArmor);
+        if (profile.equippedValve != null) list.Add(profile.equippedValve);
+        if (profile.equippedAccessories != null)
+        {
+            for (int i = 0; i < profile.equippedAccessories.Count; i++)
+            {
+                if (profile.equippedAccessories[i] != null) list.Add(profile.equippedAccessories[i]);
+            }
+        }
+        return list;
+    }
+
+    private int GetExtraLootDraftCount(PlayerProfile profile)
+    {
+        int total = 0;
+        var equips = GetPlayerActiveEquipsForMeta(profile);
+        for (int i = 0; i < equips.Count; i++)
+        {
+            var eq = equips[i];
+            if (eq == null || eq.equipEffects == null) continue;
+            for (int j = 0; j < eq.equipEffects.Count; j++)
+            {
+                if (eq.equipEffects[j] is GlobalBattleRules.ExtraLootDraftEquipEffect extraEff)
+                    total += Mathf.Max(0, extraEff.extraDraftCount);
+            }
+        }
+        return total;
+    }
+
+    /// <summary>
+    /// M-06 + P1-Batch1/3: 从 stage.shopSkillPoolIds / shopEquipPoolIds / shopItemPoolIds 按锁步种子确定性抽取货架（含蓝图门控与已佩戴遗物过滤）。
+    /// </summary>
+    private List<MerchantShelfOffer> BuildSliceMerchantOffers(StageNodeMapData stage, int seed = 0)
     {
         var offers = new List<MerchantShelfOffer>();
         var profile = gm.playerProfile;
 
-        if (gm.contentRegistry != null && stage.shopSkillPoolIds != null && stage.shopSkillPoolIds.Count > 0)
+        bool useSeed = seed != 0;
+        UnityEngine.Random.State savedState = default;
+        if (useSeed)
         {
-            var skillCandidates = new List<SkillData>();
-            foreach (string id in stage.shopSkillPoolIds)
-            {
-                var sk = gm.contentRegistry.GetSkill(id);
-                if (sk == null) continue;
-                var owned = profile.flatDeckSkills != null ? profile.flatDeckSkills.Find(s => s != null && s.skillData == sk) : null;
-                if (owned != null && owned.level >= 3) continue;
-                skillCandidates.Add(sk);
-            }
-            if (skillCandidates.Count > 0)
-            {
-                var pickedSk = skillCandidates[UnityEngine.Random.Range(0, skillCandidates.Count)];
-                offers.Add(new MerchantShelfOffer
-                {
-                    skill = pickedSk,
-                    price = pickedSk.price > 0 ? pickedSk.price : 30
-                });
-            }
+            savedState = UnityEngine.Random.state;
+            UnityEngine.Random.InitState(seed);
         }
 
-        if (gm.contentRegistry != null && stage.shopEquipPoolIds != null && stage.shopEquipPoolIds.Count > 0)
+        try
         {
-            var equipCandidates = new List<EquipmentData>();
-            foreach (string id in stage.shopEquipPoolIds)
+            if (gm.contentRegistry != null && stage.shopSkillPoolIds != null && stage.shopSkillPoolIds.Count > 0)
             {
-                var eq = gm.contentRegistry.GetEquipment(id);
-                if (eq == null) continue;
-                if (eq == profile.equippedWeapon || eq == profile.equippedArmor || eq == profile.equippedValve) continue;
-                equipCandidates.Add(eq);
-            }
-            if (equipCandidates.Count > 0)
-            {
-                var pickedEq = equipCandidates[UnityEngine.Random.Range(0, equipCandidates.Count)];
-                offers.Add(new MerchantShelfOffer
+                var skillCandidates = new List<SkillData>();
+                foreach (string id in stage.shopSkillPoolIds)
                 {
-                    equip = pickedEq,
-                    price = pickedEq.price > 0 ? pickedEq.price : 35
-                });
+                    if (!IsAssetUnlockedByBlueprints(id)) continue;
+                    var sk = gm.contentRegistry.GetSkill(id);
+                    if (sk == null) continue;
+                    var owned = profile.flatDeckSkills != null ? profile.flatDeckSkills.Find(s => s != null && s.skillData == sk) : null;
+                    if (owned != null && owned.level >= 3) continue;
+                    skillCandidates.Add(sk);
+                }
+                if (skillCandidates.Count > 0)
+                {
+                    var pickedSk = skillCandidates[UnityEngine.Random.Range(0, skillCandidates.Count)];
+                    offers.Add(new MerchantShelfOffer
+                    {
+                        skill = pickedSk,
+                        price = pickedSk.price > 0 ? pickedSk.price : 30
+                    });
+                }
             }
+
+            if (gm.contentRegistry != null && stage.shopEquipPoolIds != null && stage.shopEquipPoolIds.Count > 0)
+            {
+                var equipCandidates = new List<EquipmentData>();
+                foreach (string id in stage.shopEquipPoolIds)
+                {
+                    if (!IsAssetUnlockedByBlueprints(id)) continue;
+                    var eq = gm.contentRegistry.GetEquipment(id);
+                    if (eq == null) continue;
+                    if (eq == profile.equippedWeapon || eq == profile.equippedArmor || eq == profile.equippedValve) continue;
+                    // P1-Batch3 #5-F2：过滤已佩戴遗物防重复刷出
+                    if (profile.equippedAccessories != null && profile.equippedAccessories.Contains(eq)) continue;
+                    equipCandidates.Add(eq);
+                }
+                if (equipCandidates.Count > 0)
+                {
+                    var pickedEq = equipCandidates[UnityEngine.Random.Range(0, equipCandidates.Count)];
+                    offers.Add(new MerchantShelfOffer
+                    {
+                        equip = pickedEq,
+                        price = pickedEq.price > 0 ? pickedEq.price : 35
+                    });
+                }
+            }
+
+            // P1-Batch1：4B 笑语行商补 1 格消耗品位
+            if (gm.contentRegistry != null && stage.shopItemPoolIds != null && stage.shopItemPoolIds.Count > 0)
+            {
+                var itemCandidates = new List<SkillData>();
+                foreach (string id in stage.shopItemPoolIds)
+                {
+                    if (!IsAssetUnlockedByBlueprints(id)) continue;
+                    var item = gm.contentRegistry.GetSkill(id);
+                    if (item != null) itemCandidates.Add(item);
+                }
+                if (itemCandidates.Count > 0)
+                {
+                    var pickedItem = itemCandidates[UnityEngine.Random.Range(0, itemCandidates.Count)];
+                    offers.Add(new MerchantShelfOffer
+                    {
+                        consumableItem = pickedItem,
+                        price = pickedItem.price > 0 ? pickedItem.price : 20
+                    });
+                }
+            }
+        }
+        finally
+        {
+            if (useSeed) UnityEngine.Random.state = savedState;
+        }
+
+        if (HasUpgradeableDeckSkill(profile))
+        {
+            offers.Add(new MerchantShelfOffer
+            {
+                isSkillUpgrade = true,
+                price = MerchantSkillUpgradeCost
+            });
         }
 
         offers.Add(new MerchantShelfOffer
@@ -618,15 +1129,24 @@ public class RunFlowManager
         {
             var offer = offers[i];
             if (offer.sold) continue;
+            if (offer.isSkillUpgrade && !HasUpgradeableDeckSkill(profile)) continue;
 
             string label;
-            if (offer.isArmorRepair)
+            if (offer.isSkillUpgrade)
+            {
+                label = $"黑炭淬招：自选1招升阶（{offer.price}炭）";
+            }
+            else if (offer.isArmorRepair)
             {
                 label = $"炭炉修甲：护甲回满（{offer.price}炭 | 现{profile.currentExtraLife}/{maxArmor}）";
             }
             else if (offer.skill != null)
             {
                 label = $"买招：{offer.skill.skillName}（{offer.price}炭）";
+            }
+            else if (offer.consumableItem != null)
+            {
+                label = $"买物：{offer.consumableItem.skillName}（{offer.price}炭）";
             }
             else
             {
@@ -660,8 +1180,10 @@ public class RunFlowManager
                 if (int.TryParse(chosen.rewardAssetId.Substring("MERCHANT_OFFER:".Length), out int idx) &&
                     idx >= 0 && idx < offers.Count)
                 {
-                    string feedback = TryPurchaseSliceMerchantOffer(offers[idx], maxArmor);
-                    PresentSliceMerchantShelf(stage, offers, feedback);
+                    TryPurchaseSliceMerchantOfferInteractive(offers[idx], maxArmor, (feedback) =>
+                    {
+                        PresentSliceMerchantShelf(stage, offers, feedback);
+                    });
                     return;
                 }
             }
@@ -670,32 +1192,64 @@ public class RunFlowManager
         });
     }
 
-    private string TryPurchaseSliceMerchantOffer(MerchantShelfOffer offer, int maxArmor)
+    private void TryPurchaseSliceMerchantOfferInteractive(MerchantShelfOffer offer, int maxArmor, Action<string> onComplete)
     {
         var profile = gm.playerProfile;
-        if (offer == null || offer.sold) return "这件已经卖出去了。";
+        if (offer == null || offer.sold) { onComplete?.Invoke("这件已经卖出去了。"); return; }
+
+        if (offer.isSkillUpgrade)
+        {
+            if (!HasUpgradeableDeckSkill(profile)) { onComplete?.Invoke("招式都到顶啦。"); return; }
+            if (profile.totalGold < offer.price) { onComplete?.Invoke($"黑炭不够，还差 {offer.price - profile.totalGold}。"); return; }
+            PresentSkillUpgradePicker(offer.price, (upgraded, msg) =>
+            {
+                if (upgraded) offer.sold = true;
+                onComplete?.Invoke($"{msg}余 {profile.totalGold} 黑炭。");
+            });
+            return;
+        }
 
         if (offer.isArmorRepair)
         {
-            if (maxArmor <= 0 || profile.currentExtraLife >= maxArmor) return "甲还完好，省着炭吧。";
-            if (!profile.ConsumeGold(offer.price)) return $"黑炭不够，还差 {offer.price - profile.totalGold}。";
+            if (maxArmor <= 0 || profile.currentExtraLife >= maxArmor) { onComplete?.Invoke("甲还完好，省着炭吧。"); return; }
+            if (!profile.ConsumeGold(offer.price)) { onComplete?.Invoke($"黑炭不够，还差 {offer.price - profile.totalGold}。"); return; }
             profile.currentExtraLife = maxArmor;
             offer.sold = true;
             gm.NotifyRunCurrencyOrProgressChanged();
             Debug.Log($"<color=#F2C14E>[4B 笑语行商] 炭炉修甲完成，护甲回满至 {maxArmor}（剩余黑炭 {profile.totalGold}）。</color>");
-            return $"甲补好了，余 {profile.totalGold} 黑炭。";
+            onComplete?.Invoke($"甲补好了，余 {profile.totalGold} 黑炭。");
+            return;
         }
 
         if (!profile.ConsumeGold(offer.price))
-            return $"黑炭不够，还差 {offer.price - profile.totalGold}。";
+        {
+            onComplete?.Invoke($"黑炭不够，还差 {offer.price - profile.totalGold}。");
+            return;
+        }
 
         if (offer.skill != null)
         {
-            string equipMsg = AcquireAndAutoEquipSkill(profile, offer.skill);
+            offer.sold = true;
+            AcquireSkillInteractive(profile, offer.skill, (equipMsg) =>
+            {
+                gm.NotifyRunCurrencyOrProgressChanged();
+                Debug.Log($"<color=#F2C14E>[4B 笑语行商] 购入招式《{offer.skill.skillName}》→ {equipMsg}（剩余黑炭 {profile.totalGold}）。</color>");
+                onComplete?.Invoke($"{equipMsg}，余 {profile.totalGold} 黑炭。");
+            });
+            return;
+        }
+
+        if (offer.consumableItem != null)
+        {
+            if (profile.equippedItems == null) profile.equippedItems = new List<SkillSlot>();
+            var existingItem = profile.equippedItems.Find(s => s != null && s.skillData == offer.consumableItem);
+            if (existingItem != null) existingItem.quantity += 1;
+            else profile.equippedItems.Add(new SkillSlot { skillData = offer.consumableItem, level = 1, quantity = 1 });
             offer.sold = true;
             gm.NotifyRunCurrencyOrProgressChanged();
-            Debug.Log($"<color=#F2C14E>[4B 笑语行商] 购入招式《{offer.skill.skillName}》→ {equipMsg}（剩余黑炭 {profile.totalGold}）。</color>");
-            return $"{equipMsg}，余 {profile.totalGold} 黑炭。";
+            Debug.Log($"<color=#F2C14E>[4B 笑语行商] 购入消耗品《{offer.consumableItem.skillName}》+1（剩余黑炭 {profile.totalGold}）。</color>");
+            onComplete?.Invoke($"收下《{offer.consumableItem.skillName}》+1，余 {profile.totalGold} 黑炭。");
+            return;
         }
 
         if (offer.equip != null)
@@ -704,10 +1258,11 @@ public class RunFlowManager
             offer.sold = true;
             gm.NotifyRunCurrencyOrProgressChanged();
             Debug.Log($"<color=#F2C14E>[4B 笑语行商] 购入《{offer.equip.equipName}》→ {equipMsg}（剩余黑炭 {profile.totalGold}）。</color>");
-            return $"{equipMsg}，余 {profile.totalGold} 黑炭。";
+            onComplete?.Invoke($"{equipMsg}，余 {profile.totalGold} 黑炭。");
+            return;
         }
 
-        return "挑好了就早些上路。";
+        onComplete?.Invoke("挑好了就早些上路。");
     }
 
     // ==========================================
@@ -720,7 +1275,7 @@ public class RunFlowManager
         public EquipmentData equip;
     }
 
-    private string AcquireAndAutoEquipSkill(PlayerProfile profile, SkillData skill)
+    public string AcquireAndAutoEquipSkill(PlayerProfile profile, SkillData skill)
     {
         if (profile == null || skill == null) return "未获得招式";
         if (profile.flatDeckSkills == null) profile.flatDeckSkills = new List<SkillSlot>();
@@ -743,7 +1298,77 @@ public class RunFlowManager
         return $"槽满，《{skill.skillName}》已入行囊";
     }
 
-    private string AcquireAndAutoEquipEquipment(PlayerProfile profile, EquipmentData eq, bool allowReplaceOccupied)
+    /// <summary>
+    /// P1-Batch1：满 5 招且非同名升级时弹出 InquiryDialogueUI 让玩家自选替换槽 1~5 或收入行囊。
+    /// </summary>
+    private void AcquireSkillInteractive(PlayerProfile profile, SkillData skill, Action<string> onComplete)
+    {
+        if (profile == null || skill == null)
+        {
+            onComplete?.Invoke("未获得招式");
+            return;
+        }
+        if (profile.flatDeckSkills == null) profile.flatDeckSkills = new List<SkillSlot>();
+        if (profile.storageSkillsAndItems == null) profile.storageSkillsAndItems = new List<SkillSlot>();
+        profile.flatDeckSkills.RemoveAll(s => s == null || s.skillData == null);
+
+        var existing = profile.flatDeckSkills.Find(s => s.skillData == skill);
+        if ((existing != null && existing.level < 3) || profile.flatDeckSkills.Count < 5 || gm.inquiryDialogueUI == null)
+        {
+            onComplete?.Invoke(AcquireAndAutoEquipSkill(profile, skill));
+            return;
+        }
+
+        var seq = ScriptableObject.CreateInstance<DialogueSequenceData>();
+        seq.id = "DLG-SKILL-SWAP-5SLOT";
+        seq.triggerContext = DialogueTriggerContext.EventEncounter;
+        seq.lines.Add(new DialogueLineEntry
+        {
+            speakerName = "招式更替",
+            text = $"招槽已满，择槽换入《{skill.skillName}》："
+        });
+
+        int slotCount = Mathf.Min(5, profile.flatDeckSkills.Count);
+        for (int i = 0; i < slotCount; i++)
+        {
+            var oldSlot = profile.flatDeckSkills[i];
+            string oldName = oldSlot != null && oldSlot.skillData != null ? oldSlot.skillData.skillName : "空槽";
+            int oldLvl = oldSlot != null ? oldSlot.level : 1;
+            seq.choices.Add(new DialogueChoiceEntry
+            {
+                choiceText = $"替换槽{i + 1}：{oldName} Lv.{oldLvl}",
+                rewardAssetId = $"SWAP_SLOT:{i}"
+            });
+        }
+
+        seq.choices.Add(new DialogueChoiceEntry
+        {
+            choiceText = "收入行囊（保留原 5 招）",
+            rewardAssetId = "SWAP_KEEP"
+        });
+
+        gm.inquiryDialogueUI.ShowDialogue(seq, gm.MetaSave, (chosen) =>
+        {
+            UnityEngine.Object.Destroy(seq);
+            if (chosen != null && chosen.rewardAssetId != null &&
+                chosen.rewardAssetId.StartsWith("SWAP_SLOT:", StringComparison.Ordinal) &&
+                int.TryParse(chosen.rewardAssetId.Substring("SWAP_SLOT:".Length), out int slotIdx) &&
+                slotIdx >= 0 && slotIdx < profile.flatDeckSkills.Count)
+            {
+                var replaced = profile.flatDeckSkills[slotIdx];
+                if (replaced != null && replaced.skillData != null)
+                    profile.storageSkillsAndItems.Add(replaced);
+                profile.flatDeckSkills[slotIdx] = new SkillSlot { skillData = skill, level = 1, quantity = 1 };
+                onComplete?.Invoke($"已替换槽{slotIdx + 1}为《{skill.skillName}》");
+                return;
+            }
+
+            profile.storageSkillsAndItems.Add(new SkillSlot { skillData = skill, level = 1, quantity = 1 });
+            onComplete?.Invoke($"已将《{skill.skillName}》收入行囊");
+        });
+    }
+
+    public string AcquireAndAutoEquipEquipment(PlayerProfile profile, EquipmentData eq, bool allowReplaceOccupied)
     {
         if (profile == null || eq == null) return "未获得装备";
         if (profile.storageEquipments == null) profile.storageEquipments = new List<EquipmentData>();
@@ -817,40 +1442,58 @@ public class RunFlowManager
         }
     }
 
-    private List<PostBattleRewardOption> BuildPostBattleRewardOptions(StageNodeMapData stage)
+    private List<PostBattleRewardOption> BuildPostBattleRewardOptions(
+        StageNodeMapData stage, HashSet<string> excludedOfferedIds = null, HashSet<string> excludedPickedIds = null)
     {
         var results = new List<PostBattleRewardOption>();
         var profile = gm.playerProfile;
         if (stage == null || gm.contentRegistry == null || profile == null) return results;
 
-        var candidateSkills = new List<SkillData>();
-        if (stage.shopSkillPoolIds != null)
+        List<SkillData> CollectSkills(HashSet<string> excludeIds)
         {
+            var list = new List<SkillData>();
+            if (stage.shopSkillPoolIds == null) return list;
             var seenSkillIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (string id in stage.shopSkillPoolIds)
             {
                 if (string.IsNullOrEmpty(id) || !seenSkillIds.Add(id)) continue;
+                if (!IsAssetUnlockedByBlueprints(id)) continue;
+                if (excludeIds != null && excludeIds.Contains(id)) continue;
                 var sk = gm.contentRegistry.GetSkill(id);
                 if (sk == null) continue;
                 var owned = profile.flatDeckSkills != null ? profile.flatDeckSkills.Find(s => s != null && s.skillData == sk) : null;
                 if (owned != null && owned.level >= 3) continue;
-                candidateSkills.Add(sk);
+                list.Add(sk);
             }
+            return list;
         }
 
-        var candidateEquips = new List<EquipmentData>();
-        if (stage.shopEquipPoolIds != null)
+        List<EquipmentData> CollectEquips(HashSet<string> excludeIds)
         {
+            var list = new List<EquipmentData>();
+            if (stage.shopEquipPoolIds == null) return list;
             var seenEquipIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (string id in stage.shopEquipPoolIds)
             {
                 if (string.IsNullOrEmpty(id) || !seenEquipIds.Add(id)) continue;
+                if (!IsAssetUnlockedByBlueprints(id)) continue;
+                if (excludeIds != null && excludeIds.Contains(id)) continue;
                 var eq = gm.contentRegistry.GetEquipment(id);
                 if (eq == null) continue;
                 if (eq == profile.equippedWeapon || eq == profile.equippedArmor || eq == profile.equippedValve) continue;
                 if (profile.equippedAccessories != null && profile.equippedAccessories.Contains(eq)) continue;
-                candidateEquips.Add(eq);
+                list.Add(eq);
             }
+            return list;
+        }
+
+        var candidateSkills = CollectSkills(excludedOfferedIds);
+        var candidateEquips = CollectEquips(excludedOfferedIds);
+        // 若多轮剔除已展示项后候选池不足 3 件，退回仅剔除已选过项以保证能出满三选一
+        if (candidateSkills.Count + candidateEquips.Count < 3 && excludedOfferedIds != null && excludedOfferedIds.Count > 0)
+        {
+            candidateSkills = CollectSkills(excludedPickedIds);
+            candidateEquips = CollectEquips(excludedPickedIds);
         }
 
         // 候选 1：优先抽 1 个招式
@@ -921,26 +1564,55 @@ public class RunFlowManager
         return "战利品";
     }
 
-    private void PresentPostBattleRewardDraft(StageNodeMapData stage, int coalGain, int waterGain, Action onDone)
+    private static string GetRewardOptionAssetId(PostBattleRewardOption opt)
     {
-        List<PostBattleRewardOption> options = BuildPostBattleRewardOptions(stage);
+        if (opt == null) return "";
+        if (opt.skill != null) return opt.skill.GetStableId();
+        if (opt.equip != null) return opt.equip.GetStableId();
+        return "";
+    }
+
+    private void PresentPostBattleRewardDraftSequence(
+        StageNodeMapData stage, int totalRounds, int currentRound, int coalGain, int waterGain,
+        HashSet<string> excludedOfferedIds, HashSet<string> excludedPickedIds, Action onDone)
+    {
+        if (currentRound > totalRounds)
+        {
+            onDone?.Invoke();
+            return;
+        }
+
+        List<PostBattleRewardOption> options = BuildPostBattleRewardOptions(stage, excludedOfferedIds, excludedPickedIds);
         if (options.Count == 0 || gm.inquiryDialogueUI == null)
         {
             onDone?.Invoke();
             return;
         }
 
+        if (excludedOfferedIds != null)
+        {
+            for (int i = 0; i < options.Count; i++)
+            {
+                string optId = GetRewardOptionAssetId(options[i]);
+                if (!string.IsNullOrEmpty(optId)) excludedOfferedIds.Add(optId);
+            }
+        }
+
         gm.battleManager?.HideBroadcast();
 
         var seq = ScriptableObject.CreateInstance<DialogueSequenceData>();
-        seq.id = "DLG-POST-BATTLE-REWARD-DRAFT";
+        seq.id = $"DLG-POST-BATTLE-REWARD-DRAFT-{currentRound}";
         seq.triggerContext = DialogueTriggerContext.EventEncounter;
 
         string waterNote = waterGain > 0 ? $"，净水+{waterGain}" : "";
+        string roundTag = totalRounds > 1 ? $"（残炉回响 {currentRound}/{totalRounds}）" : "";
+        string lineText = currentRound == 1
+            ? $"胜出！黑炭+{coalGain}{waterNote}{roundTag}，择一构筑："
+            : $"残炉回响{roundTag}，再择一构筑：";
         seq.lines.Add(new DialogueLineEntry
         {
             speakerName = "战利整备",
-            text = $"胜出！黑炭+{coalGain}{waterNote}，择一构筑（自动装配）："
+            text = lineText
         });
 
         for (int i = 0; i < options.Count; i++)
@@ -954,9 +1626,15 @@ public class RunFlowManager
 
         seq.choices.Add(new DialogueChoiceEntry
         {
-            choiceText = "跳过保留（继续前路）",
+            choiceText = currentRound < totalRounds ? "跳过本轮（进入下一选）" : "跳过保留（继续前路）",
             rewardAssetId = "BATTLE_REWARD_SKIP"
         });
+
+        Action advanceNext = () =>
+        {
+            PresentPostBattleRewardDraftSequence(stage, totalRounds, currentRound + 1, coalGain, waterGain,
+                excludedOfferedIds, excludedPickedIds, onDone);
+        };
 
         gm.inquiryDialogueUI.ShowDialogue(seq, gm.MetaSave, (chosen) =>
         {
@@ -968,17 +1646,27 @@ public class RunFlowManager
                     idx >= 0 && idx < options.Count)
                 {
                     var picked = options[idx];
-                    string resultMsg = picked.skill != null
-                        ? AcquireAndAutoEquipSkill(gm.playerProfile, picked.skill)
-                        : AcquireAndAutoEquipEquipment(gm.playerProfile, picked.equip, allowReplaceOccupied: false);
-                    Debug.Log($"<color=#F2C14E>[#5-A 战后三选一] {resultMsg}</color>");
+                    string pickedId = GetRewardOptionAssetId(picked);
+                    if (excludedPickedIds != null && !string.IsNullOrEmpty(pickedId)) excludedPickedIds.Add(pickedId);
+
+                    if (picked.skill != null)
+                    {
+                        AcquireSkillInteractive(gm.playerProfile, picked.skill, (resultMsg) =>
+                        {
+                            Debug.Log($"<color=#F2C14E>[#5-A 战后三选一·第{currentRound}轮] {resultMsg}</color>");
+                            advanceNext();
+                        });
+                        return;
+                    }
+                    string equipMsg = AcquireAndAutoEquipEquipment(gm.playerProfile, picked.equip, allowReplaceOccupied: false);
+                    Debug.Log($"<color=#F2C14E>[#5-A 战后三选一·第{currentRound}轮] {equipMsg}</color>");
+                    advanceNext();
+                    return;
                 }
             }
-            else
-            {
-                Debug.Log("[#5-A 战后三选一] 玩家选择跳过保留，继续前路。");
-            }
-            onDone?.Invoke();
+
+            Debug.Log($"[#5-A 战后三选一·第{currentRound}轮] 玩家选择跳过。");
+            advanceNext();
         });
     }
 
@@ -986,6 +1674,7 @@ public class RunFlowManager
     {
         gm.NotifyRunCurrencyOrProgressChanged();
         gm.RunSave.currentStepIndex++;
+        ResetLockedStepState();
         gm.SyncProfileIntoRunSaveAndPersist();
         gm.ShowStageRouteUI();
     }
@@ -1045,9 +1734,133 @@ public class RunFlowManager
 
         int heal = Mathf.Max(10, Mathf.RoundToInt(profile.GetFinalMaxLife() * stage.campfireWaterHealPct));
         profile.currentHp = Mathf.Min(profile.GetFinalMaxLife(), profile.currentHp + heal);
+        // P1-Batch3 #5-F1：饮水调息同步修满护甲耐久
+        profile.currentExtraLife = profile.GetArmorExtraLife() + Mathf.RoundToInt(SumHubUpgradeEffect(HubUpgradeEffectType.BonusInitArmorDurability));
         profile.hasCampfireFocusBuff = true;
-        Debug.Log($"<color=#EAE6DC>[熄炉营地·饮水调息] 消耗 1 净水，恢复 {heal} HP，下战开局获得【集中】！</color>");
+        Debug.Log($"<color=#EAE6DC>[熄炉营地·饮水调息] 消耗 1 净水，恢复 {heal} HP，护甲已修满，下战开局获得【集中】！</color>");
         return true;
+    }
+
+    private void CompleteK1EmberSeedLighting()
+    {
+        if (gm.RunSave == null || gm.RunSave.currentStageIndex < 0 || gm.RunSave.currentStageIndex >= 3) return;
+        gm.RunSave.emberSeedsLit[gm.RunSave.currentStageIndex] = true;
+        if (AudioManager.Instance != null) AudioManager.Instance.PlayLevelUpSound();
+        Debug.Log($"<color=#D93829>[K1 投火点种] 第 {gm.RunSave.currentStageIndex + 1} 枚【余烬种】已点亮！远方传来一声镇岁剑低鸣！</color>");
+
+        gm.SyncProfileIntoRunSaveAndPersist();
+        gm.NotifyRunCurrencyOrProgressChanged();
+    }
+
+    /// <summary>
+    /// P1-Batch3 #5-F3：K1 弃器投炉自选弹窗（取消不扣代价、不点炉、不耗营地行动权）。
+    /// </summary>
+    public void PresentK1SacrificePicker(K1SacrificeOption option, Action<bool, string> onResolved)
+    {
+        if (option == null || option.sacrificeType != K1SacrificeType.DestroyRelicOrDowngradeSkill || gm.inquiryDialogueUI == null)
+        {
+            ExecuteK1EmberSacrifice(option);
+            onResolved?.Invoke(true, "余烬种燃起，镇岁剑发出低沉一鸣。");
+            return;
+        }
+
+        var profile = gm.playerProfile;
+        var seq = ScriptableObject.CreateInstance<DialogueSequenceData>();
+        seq.id = "DLG-K1-SACRIFICE-PICKER";
+        seq.triggerContext = DialogueTriggerContext.EventEncounter;
+
+        var relicIndices = new List<int>();
+        if (profile.equippedAccessories != null)
+        {
+            for (int i = 0; i < profile.equippedAccessories.Count; i++)
+                if (profile.equippedAccessories[i] != null) relicIndices.Add(i);
+        }
+
+        var highSkillRefs = new List<SkillSlot>();
+        if (relicIndices.Count == 0)
+        {
+            var deck = profile.GetEffectiveDeckSkills();
+            for (int i = 0; i < deck.Count; i++)
+                if (deck[i] != null && deck[i].skillData != null && deck[i].level > 1) highSkillRefs.Add(deck[i]);
+        }
+
+        if (relicIndices.Count > 0)
+        {
+            seq.lines.Add(new DialogueLineEntry { speakerName = "弃器投炉", text = "择一件已戴遗物投入旧炉：" });
+            for (int k = 0; k < relicIndices.Count; k++)
+            {
+                int idx = relicIndices[k];
+                seq.choices.Add(new DialogueChoiceEntry
+                {
+                    choiceText = $"投入遗物：{profile.equippedAccessories[idx].equipName}",
+                    rewardAssetId = $"K1_RELIC:{idx}"
+                });
+            }
+        }
+        else if (highSkillRefs.Count > 0)
+        {
+            seq.lines.Add(new DialogueLineEntry { speakerName = "弃器投炉", text = "无遗物可弃，择一门招式降阶：" });
+            for (int k = 0; k < highSkillRefs.Count; k++)
+            {
+                var sl = highSkillRefs[k];
+                seq.choices.Add(new DialogueChoiceEntry
+                {
+                    choiceText = $"降级招式：{sl.skillData.skillName} Lv.{sl.level}→Lv.{sl.level - 1}",
+                    rewardAssetId = $"K1_SKILL:{k}"
+                });
+            }
+        }
+        else
+        {
+            seq.lines.Add(new DialogueLineEntry { speakerName = "弃器投炉", text = "无遗物与高阶招，改割 8 点生命上限：" });
+            seq.choices.Add(new DialogueChoiceEntry
+            {
+                choiceText = "断血燃种兜底（最大生命-8）",
+                rewardAssetId = "K1_HP_FALLBACK"
+            });
+        }
+
+        seq.choices.Add(new DialogueChoiceEntry
+        {
+            choiceText = "返回营地（取消）",
+            rewardAssetId = "K1_CANCEL"
+        });
+
+        gm.inquiryDialogueUI.ShowDialogue(seq, gm.MetaSave, (chosen) =>
+        {
+            UnityEngine.Object.Destroy(seq);
+            if (chosen == null || chosen.rewardAssetId == "K1_CANCEL")
+            {
+                onResolved?.Invoke(false, "");
+                return;
+            }
+
+            if (chosen.rewardAssetId.StartsWith("K1_RELIC:", StringComparison.Ordinal) &&
+                int.TryParse(chosen.rewardAssetId.Substring("K1_RELIC:".Length), out int rIdx) &&
+                profile.equippedAccessories != null && rIdx >= 0 && rIdx < profile.equippedAccessories.Count &&
+                profile.equippedAccessories[rIdx] != null)
+            {
+                string removedName = profile.equippedAccessories[rIdx].equipName;
+                profile.equippedAccessories[rIdx] = null;
+                Debug.Log($"[K1 弃器点种] 玩家自选投入遗物：{removedName}");
+            }
+            else if (chosen.rewardAssetId.StartsWith("K1_SKILL:", StringComparison.Ordinal) &&
+                     int.TryParse(chosen.rewardAssetId.Substring("K1_SKILL:".Length), out int sIdx) &&
+                     sIdx >= 0 && sIdx < highSkillRefs.Count)
+            {
+                highSkillRefs[sIdx].level = Mathf.Max(1, highSkillRefs[sIdx].level - 1);
+                Debug.Log($"[K1 弃器点种] 玩家自选降级招式：{highSkillRefs[sIdx].skillData.skillName} → Lv.{highSkillRefs[sIdx].level}");
+            }
+            else if (chosen.rewardAssetId == "K1_HP_FALLBACK")
+            {
+                profile.maxHpSacrificePenalty += 8;
+                profile.currentHp = Mathf.Clamp(profile.currentHp, 1, profile.GetFinalMaxLife());
+                Debug.Log("[K1 弃器点种] 无遗物/高阶招兜底：最大生命 -8。");
+            }
+
+            CompleteK1EmberSeedLighting();
+            onResolved?.Invoke(true, "余烬种燃起，镇岁剑发出低沉一鸣。");
+        });
     }
 
     public void ExecuteK1EmberSacrifice(K1SacrificeOption option)
@@ -1081,19 +1894,67 @@ public class RunFlowManager
             }
         }
 
-        gm.RunSave.emberSeedsLit[gm.RunSave.currentStageIndex] = true;
-        if (AudioManager.Instance != null) AudioManager.Instance.PlayLevelUpSound();
-        Debug.Log($"<color=#D93829>[K1 投火点种] 第 {gm.RunSave.currentStageIndex + 1} 枚【余烬种】已点亮！远方传来一声镇岁剑低鸣！</color>");
-
-        gm.SyncProfileIntoRunSaveAndPersist();
-        gm.NotifyRunCurrencyOrProgressChanged();
+        CompleteK1EmberSeedLighting();
     }
 
     public void AdvanceStepAfterNonCombatNode()
     {
         gm.RunSave.currentStepIndex++;
+        ResetLockedStepState();
         gm.SyncProfileIntoRunSaveAndPersist();
         gm.ShowStageRouteUI();
+    }
+
+    // ==========================================
+    // P1-Batch3 #8-F4：Editor 调试面板安全桥接方法
+    // ==========================================
+
+    public void DebugJumpToStageStep(int stepZeroBased, bool branchA)
+    {
+        if (gm == null) return;
+        if (gm.RunSave == null || !gm.RunSave.hasActiveRun)
+        {
+            StartNewRunFromHub();
+        }
+        if (gm.RunSave == null) return;
+        gm.RunSave.currentStepIndex = Mathf.Clamp(stepZeroBased, 0, 5);
+        ResetLockedStepState();
+        gm.SyncProfileIntoRunSaveAndPersist();
+        EnterStepNode(gm.RunSave.currentStepIndex, branchA);
+    }
+
+    public void DebugTriggerEncounterEvent(EncounterEventData evt)
+    {
+        if (evt == null || gm == null || gm.inquiryDialogueUI == null) return;
+        gm.HideAllRunOverlays();
+        if (gm.battleManager != null) gm.battleManager.gameObject.SetActive(false);
+        PresentEncounterEvent(evt, overrideDesc: null);
+    }
+
+    public void DebugSetBlacksmithMode(string mode)
+    {
+        if (gm == null || gm.MetaSave == null) return;
+        switch (mode)
+        {
+            case "Present":
+                gm.MetaSave.blacksmithPermanentDeparted = false;
+                gm.MetaSave.lastHubBlacksmithWasAway = false;
+                ActiveBlacksmithNpcId = SMDL1Registry.NPC_BLACKSMITH;
+                break;
+            case "Away":
+                gm.MetaSave.blacksmithPermanentDeparted = false;
+                gm.MetaSave.lastHubBlacksmithWasAway = true;
+                ActiveBlacksmithNpcId = SMDL1Registry.NPC_ATAN;
+                break;
+            case "Departed":
+                gm.MetaSave.blacksmithPermanentDeparted = true;
+                gm.MetaSave.swordGatePermanentlyUnlocked = true;
+                ActiveBlacksmithNpcId = SMDL1Registry.NPC_ATAN;
+                break;
+        }
+        SaveSystem.SaveMeta(gm.MetaSave);
+        if (gm.hubUIManager != null && gm.hubUIManager.gameObject.activeInHierarchy)
+            gm.hubUIManager.RefreshAll();
     }
 
     // ==========================================
@@ -1133,20 +1994,59 @@ public class RunFlowManager
             }
         }
 
+        // P1-Batch1：结算 RewardModifierEquipEffect（如 EQ-RLC-02 旧铜算盘 +30% 战利品黑炭）
+        if (gm.playerProfile != null)
+        {
+            int bonusCoalPct = 0;
+            var activeEquips = GetPlayerActiveEquipsForMeta(gm.playerProfile);
+            for (int i = 0; i < activeEquips.Count; i++)
+            {
+                var eq = activeEquips[i];
+                if (eq == null || eq.equipEffects == null) continue;
+                for (int j = 0; j < eq.equipEffects.Count; j++)
+                {
+                    if (eq.equipEffects[j] is GlobalBattleRules.RewardModifierEquipEffect rm && rm.isGold && rm.bonusAmount > 0)
+                        bonusCoalPct += rm.bonusAmount;
+                }
+            }
+            if (bonusCoalPct > 0)
+            {
+                int bonusCoal = Mathf.RoundToInt(coalGain * (bonusCoalPct / 100f));
+                coalGain += bonusCoal;
+                Debug.Log($"<color=#F2C14E>[旧铜算盘] 战利品黑炭 +{bonusCoalPct}%（+{bonusCoal}）→ 共 +{coalGain}</color>");
+            }
+        }
+
+        lastBattleCoalGain = coalGain;
+        lastBattleWaterGain = waterGain;
+
         gm.playerProfile.totalGold += coalGain;
         gm.playerProfile.cleanWater += waterGain;
         if (waterGain > 0 && gm.RunSave != null) gm.RunSave.runCleanWaterEarned += waterGain;
         gm.NotifyRunCurrencyOrProgressChanged();
         Debug.Log($"<color=#F2C14E>[战后结算] 获得 黑炭 +{coalGain}，净水 +{waterGain}</color>");
 
+        int extraLootDrafts = GetExtraLootDraftCount(gm.playerProfile);
+
         if (ActiveCombatIsFinalBoss)
         {
+            // P1-Batch3 #5-F4：终局 Boss 保持直进 E2 结局抉择（不拖节奏）
             OnFinalBossCleared();
             return;
         }
 
         if (ActiveCombatIsBoss)
         {
+            // P1-Batch3 #5-F4：非终局关底 Boss 保底 1 轮战利品三选一（戴《残炉回响匣》为 2 轮）
+            if (gm.inquiryDialogueUI != null && gm.contentRegistry != null)
+            {
+                int totalRounds = 1 + extraLootDrafts;
+                PresentPostBattleRewardDraftSequence(GetCurrentStageMap(), totalRounds, 1,
+                    lastBattleCoalGain, lastBattleWaterGain,
+                    new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal),
+                    () => OnStageBossVictory(wasInquirySurrender));
+                return;
+            }
             OnStageBossVictory(wasInquirySurrender);
             return;
         }
@@ -1169,10 +2069,16 @@ public class RunFlowManager
             }
         }
 
-        // #5-A: 非 Boss 战胜利后弹出战后三选一构筑掉落（复用现有池 + 自动装配），随后推进下一步
+        // #5-A + P1-Batch1: 精英(步3) / 悬赏(步4A) 支持【残炉回响匣】连续弹出 1 + extra 轮不重复三选一
         if (gm.inquiryDialogueUI != null && gm.contentRegistry != null)
         {
-            PresentPostBattleRewardDraft(GetCurrentStageMap(), coalGain, waterGain, FinalizeNonBossStepAdvance);
+            bool eligibleForExtra = ActiveCombatNodeType == StageNodeType.EliteCombat ||
+                                    ActiveCombatNodeType == StageNodeType.BountyCombat;
+            int totalRounds = 1 + (eligibleForExtra ? extraLootDrafts : 0);
+            PresentPostBattleRewardDraftSequence(GetCurrentStageMap(), totalRounds, 1,
+                coalGain, waterGain,
+                new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal),
+                FinalizeNonBossStepAdvance);
             return;
         }
 
@@ -1223,6 +2129,7 @@ public class RunFlowManager
             // 进入下一道剑关 (STG-02 / STG-03)
             gm.RunSave.currentStageIndex++;
             gm.RunSave.currentStepIndex = 0;
+            ResetLockedStepState();
             RollBossForCurrentStage();
             gm.SyncProfileIntoRunSaveAndPersist();
             gm.ShowStageRouteUI();

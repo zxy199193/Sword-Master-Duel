@@ -27,9 +27,9 @@ MonoBehaviour:
   animationTriggerName: Attack
   staminaCosts: 020000000200000002000000
   basicDamages:
-  - 16
   - 19
   - 22
+  - 25
   basicDefends:
   - 0
   - 0
@@ -63,11 +63,11 @@ MonoBehaviour:
   castEffectPrefab: {fileID: 0}
   castSoundEffect: {fileID: 0}
   effects:
-  - rid: 4068133150220091429
+  - rid: 4068133215315427370
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091429
+    - rid: 4068133215315427370
       type: {class: ApplyStatusEffect, ns: , asm: Assembly-CSharp}
       data:
         statusType: 37

@@ -54,7 +54,7 @@ namespace SMD.EditorTools
         private const string SpriteEn01B            = "Assets/Resource/PixelV2/Enemies/STG-01/EN-01B_px73x76.png";
         private const string SpriteEn01C            = "Assets/Resource/PixelV2/Enemies/STG-01/EN-01C_px65x77.png";
         private const string SpriteEn01D            = "Assets/Resource/PixelV2/Enemies/STG-01/EN-01D_px73x69.png";
-        private const string SpriteBs01A            = "Assets/Resource/PixelV2/Placeholders/Boss/BS-01A_Placeholder_px103x140.png";
+        private const string SpriteBs01A            = "Assets/Resource/PixelV2/Bosses/BS-01A_px103x140.png";
         private const string SpriteEmberLit         = "Assets/Resource/PixelV2/UI/UI_EmberSeed_Lit_16x16.png";
         private const string SpriteEmberEmpty       = "Assets/Resource/PixelV2/UI/UI_EmberSeed_Empty_16x16.png";
 
@@ -1068,10 +1068,13 @@ namespace SMD.EditorTools
                 { SMDL1Registry.MC_MALE, SpriteMaleIdle },
                 { SMDL1Registry.MC_FEMALE, SpriteFemaleIdle },
                 { "EN-01A", SpriteEn01A },
+                { "EN-01A-ELITE", SpriteEn01A }, // 精英复用 EN-01A
                 { "EN-01B", SpriteEn01B },
                 { "EN-01B-ELITE", SpriteEn01B }, // 精英复用 EN-01B
                 { "EN-01C", SpriteEn01C },
+                { "EN-01C-ELITE", SpriteEn01C }, // 精英复用 EN-01C
                 { "EN-01D", SpriteEn01D },
+                { "EN-01D-ELITE", SpriteEn01D }, // 精英复用 EN-01D
                 { SMDL1Registry.BS_01A, SpriteBs01A }
             };
 
@@ -1103,7 +1106,7 @@ namespace SMD.EditorTools
 
             if (boundSprites > 0)
             {
-                report.LogSection($"[M1 RoleData 静帧] 已自动为 {boundSprites} 份未配图 M1 RoleData 匹配 Assets/Resource/PixelV2/ 静帧（EN-01B-ELITE 复用 EN-01B）。");
+                report.LogSection($"[M1 RoleData 静帧] 已自动为 {boundSprites} 份未配图 M1 RoleData 匹配 Assets/Resource/PixelV2/ 真图（EN-01A/B/C/D-ELITE 复用对应基础小兵）。");
             }
         }
 

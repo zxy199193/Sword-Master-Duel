@@ -38,7 +38,7 @@ public class DamageSettleState : BattleState
         if (battleManager.currentHitResults.Count == 0 && battleManager.currentAttackTimeout)
         {
             Debug.Log("[DamageSettleState] 攻击超时，未输入有效指令。");
-            if (attacker != null) attacker.consecutiveHitDamageBonus = 0;
+            ResetOrHalveConsecutiveBonus(attacker);
             battleManager.StartCoroutine(DelayFinish(0.6f));
         }
         else if (attacker != null && attackSkill != null)
@@ -189,8 +189,9 @@ public class DamageSettleState : BattleState
 
             int attackTypeBonus = battleManager.GetSkillTypeBonus(attacker, SkillType.Attack);
             int strengthFlatBonus = CombatMath.CalculateStrengthFlatBonus(finalStrength);
+            int nextAttackBonus = skill.skillType == SkillType.Attack ? attacker.tempNextAttackBonusDamage : 0;
             float totalBaseDamage = skill.GetBasicDamage(level) + strengthFlatBonus + equipDamageModifier +
-                                    skillEffectBaseDamageMod + attackTypeBonus + attacker.consecutiveHitDamageBonus;
+                                    skillEffectBaseDamageMod + attackTypeBonus + attacker.consecutiveHitDamageBonus + nextAttackBonus;
 
             if (defendSkill != null && defendSkill.skillType == SkillType.Defend &&
                 attacker.HasEquipEffect<DoubleDamageOnDefendEquipEffect>(out _))
@@ -217,6 +218,17 @@ public class DamageSettleState : BattleState
             float strengthMult = CombatMath.CalculateStrengthDamageMultiplier(finalStrength);
             float dualPathMult = CombatMath.CalculateDualPathDamageMultiplier(attacker);
             float powerPoolMult = 1f + (strengthMult - 1f) + (dualPathMult - 1f);
+
+            // P1-Batch1：断甲死斗带（破甲态下内力/混修招式并入加法池增伤）
+            if (attacker.isPlayer && attacker.currentExtraLife <= 0 &&
+                (skill.skillPath == SkillPath.InnerForce || skill.skillPath == SkillPath.Hybrid))
+            {
+                var breakBoosts = attacker.GetAllEquipEffects<ArmorBreakPowerBoostEquipEffect>();
+                for (int i = 0; i < breakBoosts.Count; i++)
+                {
+                    powerPoolMult += breakBoosts[i].damageBonusMultiplier;
+                }
+            }
 
             // P0-3(c): ExposedFlaw（破绽暴露）统一易伤倍率 = 1.25f（对齐 T1 84,000 场仿真模型）
             float flawVulnerability = defender.activeStatuses.ContainsKey(StatusType.ExposedFlaw)
@@ -260,8 +272,22 @@ public class DamageSettleState : BattleState
                 hitLanded = defender.TakeDamage(finalDamage);
             }
 
-            int consecutiveHitEquips = attacker.GetAllEquipEffects<ConsecutiveHitDamageEquipEffect>().Count;
-            if (consecutiveHitEquips > 0) attacker.consecutiveHitDamageBonus += consecutiveHitEquips;
+            var consecEquips = attacker.GetAllEquipEffects<ConsecutiveHitDamageEquipEffect>();
+            if (consecEquips.Count > 0)
+            {
+                int addTotal = 0;
+                int maxCap = 0;
+                bool hasUnlimited = false;
+                foreach (var ce in consecEquips)
+                {
+                    addTotal += ce.bonusPerHit > 0 ? ce.bonusPerHit : 1;
+                    if (ce.maxBonusCap <= 0) hasUnlimited = true;
+                    else if (ce.maxBonusCap > maxCap) maxCap = ce.maxBonusCap;
+                }
+                attacker.consecutiveHitDamageBonus += addTotal;
+                if (!hasUnlimited && maxCap > 0)
+                    attacker.consecutiveHitDamageBonus = Mathf.Min(attacker.consecutiveHitDamageBonus, maxCap);
+            }
 
             if (hitLanded)
             {
@@ -317,7 +343,7 @@ public class DamageSettleState : BattleState
         }
         else
         {
-            attacker.consecutiveHitDamageBonus = 0;
+            ResetOrHalveConsecutiveBonus(attacker);
             if (!attacker.isPlayer)
                 attacker.currentAiReactionTolerance = Mathf.Max(0f, attacker.currentAiReactionTolerance - 0.05f);
 
@@ -347,6 +373,20 @@ public class DamageSettleState : BattleState
         }
     }
 
+    private static void ResetOrHalveConsecutiveBonus(BattleEntity attacker)
+    {
+        if (attacker == null) return;
+        bool halve = false;
+        var consecEquips = attacker.GetAllEquipEffects<ConsecutiveHitDamageEquipEffect>();
+        for (int i = 0; i < consecEquips.Count; i++)
+        {
+            if (consecEquips[i].halveOnMiss) { halve = true; break; }
+        }
+        attacker.consecutiveHitDamageBonus = halve
+            ? Mathf.FloorToInt(attacker.consecutiveHitDamageBonus * 0.5f)
+            : 0;
+    }
+
     private void FinishStateAndTurn()
     {
         BattleEntity attacker = battleManager.isPlayerAttacking ? battleManager.playerEntity : battleManager.enemyEntity;
@@ -354,6 +394,11 @@ public class DamageSettleState : BattleState
 
         if (attacker != null && attackSlot != null && attackSlot.skillData != null && attackSlot.skillData.skillType == SkillType.Attack)
         {
+            // P1-Batch1：消费完本次攻击招式后清零下刀增伤与过旺快照
+            attacker.tempNextAttackBonusDamage = 0;
+            attacker.wasHeartFireOverloadedAtCastStart = false;
+            attacker.overloadVentHealedThisCast = false;
+
             if (attacker.lastUsedAttackSkill == attackSlot.skillData) attacker.lastUsedAttackSkillRepeatCount++;
             else attacker.lastUsedAttackSkillRepeatCount = 0;
             attacker.lastUsedAttackSkill = attackSlot.skillData;

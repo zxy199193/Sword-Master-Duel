@@ -28,6 +28,11 @@ public class BattleInitState : BattleState
         // 1.5 M6-v1.19 关卡轻雾带显隐（STG-01 开启，STG-02 关闭）与哈得三友跨关动态缩放
         battleManager.ApplyStageMistVisibility(battleManager.pendingEnableStageMist);
         battleManager.enemyEntity.ApplyStageOrderDynamicScaling(battleManager.pendingStageOrder);
+        // P1-Batch3 #19：严格在 ApplyStageOrderDynamicScaling 之后执行步 3 进阶恶战缩放，防止被重置为 0 / 1f
+        if (battleManager.isPendingEliteCombat)
+        {
+            battleManager.enemyEntity.ApplyEliteCombatScaling();
+        }
 
         // 2. 应用战前营地/据点 Buff（不触发 TickStatuses，避免提前扣回合）
         if (GameManager.Instance != null && GameManager.Instance.playerProfile != null)

@@ -20,8 +20,8 @@ MonoBehaviour:
   isSteamVentSkill: 0
   consumesBlazeSteam: 0
   enablesArmDiff: 1
-  skillName: "\u7EDE\u529B\u9501\u5175"
-  description: "\u9501\u81C2\u7F20\u6597\u67B6\u9632\uFF1A\u7A33\u6321\u540E\u9707\u6563\u5BF9\u624B\u52BF\u5934\uFF08\u6263\u9664\u4F53\u529B\u5E76\u524A\u5F31\u653B\u52BF\uFF09\uFF0C\u79EF\u6512\u7089\u538B\u3002"
+  skillName: "\u56DE\u7089\u6CC4\u9501"
+  description: "\u8FC7\u70ED\u53CD\u5236\u67B6\u9632\uFF1A\u7A33\u6321/\u53D7\u51FB/\u5B8C\u7F8E\u622A\u62DB\u7ACB\u5373\u89E3\u9664\u3010\u6392\u6C7D\u9501\u95ED/\u8FC7\u70ED\u3011\u5E76\u5BFC\u56DE15/18/20\u7089\u538B\uFF0C\u788E\u654C\u75326/8/10\u5E76\u6302\u3010\u7D27\u5F20\u3011\u3002"
   skillIcon: {fileID: 0}
   skillType: 1
   animationTriggerName: Defend
@@ -40,7 +40,7 @@ MonoBehaviour:
   - 0
   coalBoostCost: 0
   heartFireDeltas: 000000000000000000000000
-  furnacePressureDeltas: 0e0000001000000012000000
+  furnacePressureDeltas: 0f0000001200000014000000
   interceptSteadyWidths:
   - 38
   - 41
@@ -60,17 +60,13 @@ MonoBehaviour:
   castEffectPrefab: {fileID: 0}
   castSoundEffect: {fileID: 0}
   effects:
-  - rid: 4068133150220091457
-  - rid: 4068133150220091458
+  - rid: 4068133215315427405
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091457
-      type: {class: DrainAttackerStaminaOnHitEffect, ns: , asm: Assembly-CSharp}
+    - rid: 4068133215315427405
+      type: {class: UnlockValveAndShredOnBlockEffect, ns: , asm: Assembly-CSharp}
       data:
-        drainAmounts: 020000000300000004000000
-    - rid: 4068133150220091458
-      type: {class: ApplyStatusOnBeingHitEffect, ns: , asm: Assembly-CSharp}
-      data:
-        statusType: 1
-        durations: 010000000100000002000000
+        shredAmounts: 06000000080000000a000000
+        statusDurations: 010000000100000002000000
+        statusToApply: 0

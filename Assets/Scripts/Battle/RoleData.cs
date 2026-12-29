@@ -102,6 +102,15 @@ public class RoleData : ScriptableObject
     [Range(0f, 1f)] public float inquiryWeakenedArmorPct = 0f;
     public bool inquiryDisablesRepair = false;
     public float inquiryInterceptBonusWidth = 0f;
+
+    [Header("Boss 3回合固定脚本参数 (P1-Batch2)")]
+    public bool useFixedBossPattern = false;
+    public int bossChargeTriggersAfterCount = 1;
+    public int bossRepairArmorThreshold = 14;
+    public string bossChargeSkillId = "";
+    public string bossRepairSkillId = "";
+    public string bossPrimaryAttackSkillId = "";
+    public string bossPhase2AttackSkillId = "";
     
     [Tooltip("击败该敌人可获得的黑炭(旧金币) / 净水 / 经验奖励")]
     public int goldReward = 50;

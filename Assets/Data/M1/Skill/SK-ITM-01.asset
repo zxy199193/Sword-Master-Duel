@@ -20,8 +20,8 @@ MonoBehaviour:
   isSteamVentSkill: 0
   consumesBlazeSteam: 0
   enablesArmDiff: 0
-  skillName: "\u6D3B\u6C34\u56CA"
-  description: "\u5E94\u6025\u51C0\u6C34\u56CA\uFF1A\u7ACB\u523B\u56DE\u590D14\u70B9\u57FA\u7840\u751F\u547D\uFF0C\u538B\u964D\u5FC3\u706B\u4E0E\u7089\u538B\u5E76\u6E05\u9664\u8D64\u9508\u4FB5\u8680\u4E0E\u707C\u70E7\u3002"
+  skillName: "\u6E05\u6CC9\u6EE1\u74F6"
+  description: "\u5E94\u6025\u8865\u6C34\u74F6\uFF1A\u968F\u8EAB\u51C0\u6C34\u5B58\u91CF+1\uFF0C\u5E76\u7ACB\u523B\u56DE\u590D6\u70B9\u57FA\u7840\u751F\u547D\u3002"
   skillIcon: {fileID: 0}
   skillType: 4
   animationTriggerName: Defend
@@ -39,8 +39,8 @@ MonoBehaviour:
   - 0
   - 0
   coalBoostCost: 0
-  heartFireDeltas: d8ffffffd8ffffffd8ffffff
-  furnacePressureDeltas: d3ffffffd3ffffffd3ffffff
+  heartFireDeltas: 000000000000000000000000
+  furnacePressureDeltas: 000000000000000000000000
   interceptSteadyWidths:
   - 0
   - 0
@@ -50,7 +50,7 @@ MonoBehaviour:
   - 0
   - 0
   isConsumable: 1
-  price: 50
+  price: 45
   hitTimes: 1
   hitBarConfig:
     baseSpeed: 95
@@ -60,18 +60,16 @@ MonoBehaviour:
   castEffectPrefab: {fileID: 0}
   castSoundEffect: {fileID: 0}
   effects:
-  - rid: 4068133150220091411
-  - rid: 4068133150220091412
+  - rid: 4068133215315427350
+  - rid: 4068133215315427351
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091411
+    - rid: 4068133215315427350
+      type: {class: AddCleanWaterEffect, ns: , asm: Assembly-CSharp}
+      data:
+        waterAmounts: 010000000100000001000000
+    - rid: 4068133215315427351
       type: {class: HealEffect, ns: , asm: Assembly-CSharp}
       data:
-        healAmounts: 0e0000000e0000000e000000
-    - rid: 4068133150220091412
-      type: {class: RemoveStatusEffect, ns: , asm: Assembly-CSharp}
-      data:
-        applyToSelf: 1
-        removeAllNegative: 0
-        specificTypes: 250000000c0000002600000023000000
+        healAmounts: 060000000600000006000000

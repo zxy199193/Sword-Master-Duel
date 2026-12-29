@@ -520,7 +520,24 @@ public class AntiShieldDamageEffect : SkillEffect
         }
     }
 
-    public override void Execute(BattleEntity caster, BattleEntity target, BattleManager manager, int skillLevel) { }
+    public override void Execute(BattleEntity caster, BattleEntity target, BattleManager manager, int skillLevel)
+    {
+        // P1-Batch2：补齐 Item 消耗品（如 SK-ITM-04 碎铁钉）直投路径的碎甲效果
+        bool isItemCast = manager != null &&
+                          manager.currentExecutingSkill != null &&
+                          manager.currentExecutingSkill.skillData != null &&
+                          manager.currentExecutingSkill.skillData.skillType == SkillType.Item;
+        if (!isItemCast || target == null || target.currentExtraLife <= 0) return;
+        if (target.activeStatuses.ContainsKey(StatusType.Clone)) return;
+
+        int idx = Mathf.Clamp(skillLevel - 1, 0, Mathf.Max(0, extraShieldDamages.Length - 1));
+        int shred = extraShieldDamages.Length > 0 ? extraShieldDamages[idx] : 0;
+        if (shred <= 0) return;
+
+        int actual = Mathf.Min(target.currentExtraLife, shred);
+        target.DamageArmorOnly(actual, manager);
+        manager.SpawnGeneralPopup(target.isPlayer, $"<color=#E88B2E>碎甲 -{actual}</color>");
+    }
 }
 
 [Serializable]
@@ -532,7 +549,7 @@ public class HeavyLoadExtraDamageEffect : SkillEffect
     public override int GetBaseDamageModifier(BattleEntity caster, BattleEntity target, BattleManager manager, int skillLevel)
     {
         float ratio = caster.GetLoadRatio();
-        if (ratio >= 0.8f)
+        if (ratio >= 0.7f)
         {
             int idx = Mathf.Clamp(skillLevel - 1, 0, Mathf.Max(0, heavyLoadDamages.Length - 1));
             int bonus = heavyLoadDamages.Length > 0 ? heavyLoadDamages[idx] : 0;
@@ -550,6 +567,15 @@ public class ChargeAttackEffect : SkillEffect
 {
     [Tooltip("各等级下，第一回合蓄力时使对方命中区间改变的宽度")]
     public float[] defenseWidthModifiers = new float[3];
+    [Tooltip("各等级下，第一回合蓄力时赋予自身的临时架防减伤（如 SK-STM-08: 10/12/15）")]
+    public int[] chargeDefendBonuses = new int[3];
+
+    public int GetChargeDefendBonus(int skillLevel)
+    {
+        if (chargeDefendBonuses == null || chargeDefendBonuses.Length == 0) return 0;
+        int idx = Mathf.Clamp(skillLevel - 1, 0, chargeDefendBonuses.Length - 1);
+        return Mathf.Max(0, chargeDefendBonuses[idx]);
+    }
 
     public override void Execute(BattleEntity caster, BattleEntity target, BattleManager manager, int skillLevel) { }
 }
@@ -742,6 +768,10 @@ public class BlazeSteamFinisherEffect : SkillEffect
     public float[] bonusDamagePer10Resource = new float[3] { 2f, 3f, 4f };
     [Tooltip("额外碎甲值")]
     public int[] extraArmorBreaks = new int[3] { 6, 9, 12 };
+    [Tooltip("固定消耗心火量（非清空余量）")]
+    public int heartFireCost = 40;
+    [Tooltip("固定消耗炉压量（非清空余量）")]
+    public int furnacePressureCost = 40;
 
     public override int GetBaseDamageModifier(BattleEntity caster, BattleEntity target, BattleManager manager, int skillLevel)
     {
@@ -765,10 +795,209 @@ public class BlazeSteamFinisherEffect : SkillEffect
     {
         if (caster != null && caster.isPlayer)
         {
-            caster.ModifyHeartFire(-caster.heartFire, manager);
-            caster.ModifyFurnacePressure(-caster.furnacePressure, manager);
+            int hfSpend = Mathf.Min(caster.heartFire, Mathf.Max(0, heartFireCost));
+            int fpSpend = Mathf.Min(caster.furnacePressure, Mathf.Max(0, furnacePressureCost));
+            if (hfSpend > 0) caster.ModifyHeartFire(-hfSpend, manager);
+            if (fpSpend > 0) caster.ModifyFurnacePressure(-fpSpend, manager);
             manager?.SpawnGeneralPopup(caster.isPlayer, "<color=#F2C14E>炽汽爆燃!</color>");
         }
+    }
+}
+
+// ==========================================
+// P1-Batch1 新增 5 个多态技能特效
+// ==========================================
+
+[Serializable]
+public class OverloadVentBonusEffect : SkillEffect
+{
+    [Tooltip("施放瞬间心火过旺(>=80)时额外增加的基础伤害")]
+    public int[] bonusDamages = new int[3] { 4, 5, 6 };
+    [Tooltip("施放瞬间心火过旺(>=80)时首次命中额外回复的生命值")]
+    public int[] bonusHeals = new int[3] { 5, 6, 8 };
+
+    public override int GetBaseDamageModifier(BattleEntity caster, BattleEntity target, BattleManager manager, int skillLevel)
+    {
+        if (caster == null || !caster.wasHeartFireOverloadedAtCastStart) return 0;
+        int idx = Mathf.Clamp(skillLevel - 1, 0, Mathf.Max(0, bonusDamages.Length - 1));
+        return bonusDamages.Length > 0 ? bonusDamages[idx] : 0;
+    }
+
+    public override void OnAttackHit(BattleEntity caster, BattleEntity target, BattleManager manager, int skillLevel, SectionLevel hitLevel)
+    {
+        if (caster == null || !caster.wasHeartFireOverloadedAtCastStart || caster.overloadVentHealedThisCast) return;
+        caster.overloadVentHealedThisCast = true;
+        int idx = Mathf.Clamp(skillLevel - 1, 0, Mathf.Max(0, bonusHeals.Length - 1));
+        int healAmt = bonusHeals.Length > 0 ? bonusHeals[idx] : 0;
+        if (healAmt <= 0) return;
+
+        int oldHp = caster.currentBasicLife;
+        caster.currentBasicLife = Mathf.Min(caster.GetFinalMaxLife(), caster.currentBasicLife + healAmt);
+        int gained = caster.currentBasicLife - oldHp;
+        caster.OnHpChanged?.Invoke();
+        if (gained > 0)
+            manager?.SpawnRecoverPopup(caster.isPlayer, $"<color=#F2C14E>归烬回血 +{gained}</color>", true);
+    }
+
+    public override void Execute(BattleEntity caster, BattleEntity target, BattleManager manager, int skillLevel) { }
+}
+
+[Serializable]
+public class HealOnEvadeEffect : SkillEffect
+{
+    [Tooltip("完美截招/闪避成功时回复的基础生命值")]
+    public int[] healAmounts = new int[3] { 4, 6, 8 };
+
+    public override void OnEvadeSuccess(BattleEntity defender, BattleEntity attacker, BattleManager manager, int skillLevel)
+    {
+        if (defender == null) return;
+        int idx = Mathf.Clamp(skillLevel - 1, 0, Mathf.Max(0, healAmounts.Length - 1));
+        int healAmt = healAmounts.Length > 0 ? healAmounts[idx] : 0;
+        if (healAmt <= 0) return;
+
+        int oldHp = defender.currentBasicLife;
+        defender.currentBasicLife = Mathf.Min(defender.GetFinalMaxLife(), defender.currentBasicLife + healAmt);
+        int gained = defender.currentBasicLife - oldHp;
+        defender.OnHpChanged?.Invoke();
+        manager?.SpawnRecoverPopup(defender.isPlayer, $"<color=#F2C14E>饮锋回息 +{gained}</color>", true);
+    }
+
+    public override void Execute(BattleEntity caster, BattleEntity target, BattleManager manager, int skillLevel) { }
+}
+
+[Serializable]
+public class UnlockValveAndShredOnBlockEffect : SkillEffect
+{
+    [Tooltip("稳挡/受击/完美截招时碎敌甲量")]
+    public int[] shredAmounts = new int[3] { 6, 8, 10 };
+    [Tooltip("施加给敌方的状态回合数")]
+    public int[] statusDurations = new int[3] { 1, 1, 2 };
+    public StatusType statusToApply = StatusType.Tension;
+
+    private void TriggerEffect(BattleEntity defender, BattleEntity attacker, BattleManager manager, int skillLevel)
+    {
+        if (defender == null) return;
+        bool hadLock = defender.valveLockedTurns > 0 ||
+                       defender.activeStatuses.ContainsKey(StatusType.ValveLocked) ||
+                       defender.activeStatuses.ContainsKey(StatusType.Overheated);
+
+        defender.valveLockedTurns = 0;
+        defender.RemoveStatus(StatusType.ValveLocked, false);
+        defender.RemoveStatus(StatusType.Overheated, false);
+
+        SkillSlot stanceSlot = defender.activeDefendInterceptSlot;
+        if (hadLock && stanceSlot != null && stanceSlot.skillData != null)
+        {
+            int fpBack = stanceSlot.skillData.GetFurnacePressureDelta(skillLevel);
+            if (fpBack > 0) defender.ModifyFurnacePressure(fpBack, manager);
+        }
+
+        int idx = Mathf.Clamp(skillLevel - 1, 0, Mathf.Max(0, shredAmounts.Length - 1));
+        int shred = shredAmounts.Length > 0 ? shredAmounts[idx] : 0;
+        int dIdx = Mathf.Clamp(skillLevel - 1, 0, Mathf.Max(0, statusDurations.Length - 1));
+        int dur = statusDurations.Length > 0 ? statusDurations[dIdx] : 0;
+
+        if (attacker != null)
+        {
+            if (shred > 0 && attacker.currentExtraLife > 0)
+            {
+                int actual = Mathf.Min(attacker.currentExtraLife, shred);
+                attacker.DamageArmorOnly(actual, manager);
+                manager?.SpawnGeneralPopup(attacker.isPlayer, $"<color=#E88B2E>泄锁碎甲 -{actual}</color>");
+            }
+            if (dur > 0)
+            {
+                attacker.AddStatus(statusToApply, dur, defender);
+            }
+        }
+
+        manager?.SpawnGeneralPopup(defender.isPlayer, hadLock
+            ? "<color=#F2C14E>回炉泄锁!</color>"
+            : "<color=#F2C14E>泄锁震甲!</color>");
+    }
+
+    public override void OnBeingHit(BattleEntity defender, BattleEntity attacker, BattleManager manager, int skillLevel, SectionLevel hitLevel)
+    {
+        TriggerEffect(defender, attacker, manager, skillLevel);
+    }
+
+    public override void OnEvadeSuccess(BattleEntity defender, BattleEntity attacker, BattleManager manager, int skillLevel)
+    {
+        TriggerEffect(defender, attacker, manager, skillLevel);
+    }
+
+    public override void Execute(BattleEntity caster, BattleEntity target, BattleManager manager, int skillLevel) { }
+}
+
+[Serializable]
+public class ShedArmorIgniteEffect : SkillEffect
+{
+    public int armorStep = 4;
+    public int[] heartFirePerStep = new int[3] { 6, 7, 8 };
+    public int[] nextAtkBonusPerStep = new int[3] { 2, 3, 3 };
+    public float maxNextAtkBonus = 18f;
+    public int zeroArmorBaseHeartFire = 15;
+
+    public override void Execute(BattleEntity caster, BattleEntity target, BattleManager manager, int skillLevel)
+    {
+        if (caster == null) return;
+        int idx = Mathf.Clamp(skillLevel - 1, 0, 2);
+        int step = Mathf.Max(1, armorStep);
+        int hfRate = (heartFirePerStep != null && heartFirePerStep.Length > idx) ? heartFirePerStep[idx] : 6;
+        int dmgRate = (nextAtkBonusPerStep != null && nextAtkBonusPerStep.Length > idx) ? nextAtkBonusPerStep[idx] : 2;
+        int cap = Mathf.RoundToInt(Mathf.Max(0f, maxNextAtkBonus));
+
+        int shedArmor = Mathf.Max(0, caster.currentExtraLife);
+        int hfGain;
+        int atkBonus = 0;
+
+        if (shedArmor > 0)
+        {
+            caster.DamageArmorOnly(shedArmor, manager);
+            int steps = shedArmor / step;
+            hfGain = steps * hfRate;
+            atkBonus = Mathf.Min(cap, steps * dmgRate);
+            if (hfGain <= 0) hfGain = zeroArmorBaseHeartFire;
+        }
+        else
+        {
+            int levelFloorBonus = skillLevel >= 3 ? 7 : (skillLevel == 2 ? 3 : 0);
+            hfGain = zeroArmorBaseHeartFire + levelFloorBonus;
+        }
+
+        if (caster.isPlayer && hfGain > 0)
+            caster.ModifyHeartFire(hfGain, manager);
+        if (atkBonus > 0)
+            caster.tempNextAttackBonusDamage += atkBonus;
+
+        int focusTurns = skillLevel >= 3 ? 2 : 1;
+        caster.AddStatus(StatusType.Focus, focusTurns, caster);
+
+        string bonusText = atkBonus > 0 ? $" 下刀+{atkBonus}" : "";
+        manager?.SpawnGeneralPopup(caster.isPlayer, $"<color=#D93829>卸甲焚锋! 心火+{hfGain}{bonusText}</color>");
+        Debug.Log($"<color=#D93829>[卸甲焚锋] 烧甲 {shedArmor} → 心火 +{hfGain}，下次攻击基伤 +{atkBonus}，集中 {focusTurns} 回合！</color>");
+    }
+}
+
+[Serializable]
+public class AddCleanWaterEffect : SkillEffect
+{
+    public int[] waterAmounts = new int[3] { 1, 1, 1 };
+
+    public override void Execute(BattleEntity caster, BattleEntity target, BattleManager manager, int skillLevel)
+    {
+        int idx = Mathf.Clamp(skillLevel - 1, 0, Mathf.Max(0, waterAmounts.Length - 1));
+        int gain = waterAmounts.Length > 0 ? waterAmounts[idx] : 1;
+        if (gain <= 0) return;
+
+        if (GameManager.Instance != null && GameManager.Instance.playerProfile != null)
+        {
+            GameManager.Instance.playerProfile.cleanWater += gain;
+            if (GameManager.Instance.RunSave != null)
+                GameManager.Instance.RunSave.runCleanWaterEarned += gain;
+            GameManager.Instance.NotifyRunCurrencyOrProgressChanged();
+        }
+        manager?.SpawnRecoverPopup(caster == null || caster.isPlayer, $"<color=#EAE6DC>净水 +{gain}</color>", false);
     }
 }
 
@@ -917,7 +1146,9 @@ public static class GlobalBattleRules
         OnHeartFireOverload = 10,
         OnOverheat = 11,
         OnBlazeSteam = 12,
-        OnWaterUsed = 13
+        OnWaterUsed = 13,
+        // --- P1-Batch1 追加时机 ---
+        OnHyperSense = 14
     }
 
     [Serializable]
@@ -1013,6 +1244,14 @@ public static class GlobalBattleRules
         public int recoverAmount = 2;
         public override int Execute(BattleEntity wearer, BattleEntity opponent, SectionLevel? hitLevel, BattleManager manager)
         {
+            if (wearer == null || recoverAmount <= 0) return 0;
+            var cfg = CombatMath.ActiveConfig;
+            if (wearer.isPlayer && cfg != null && cfg.useFixedTurnResetStamina)
+            {
+                wearer.pendingNextTurnBonusStamina += recoverAmount;
+                manager?.SpawnRecoverPopup(wearer.isPlayer, $"<color=#F2C14E>下回体力 +{recoverAmount}</color>", false);
+                return 0;
+            }
             wearer.currentStamina = Mathf.Min(wearer.currentStamina + recoverAmount, wearer.GetFinalMaxStamina());
             wearer.OnStaminaChanged?.Invoke();
             manager?.SpawnRecoverPopup(wearer.isPlayer, $"<color=#F2C14E>回体 +{recoverAmount}</color>", false);
@@ -1167,7 +1406,168 @@ public static class GlobalBattleRules
     [Serializable]
     public class ConsecutiveHitDamageEquipEffect : EquipEffect
     {
+        public int bonusPerHit = 1;
+        public int maxBonusCap = 0;
+        public bool halveOnMiss = false;
         public override int Execute(BattleEntity wearer, BattleEntity opponent, SectionLevel? hitLevel, BattleManager manager) => 0;
+    }
+
+    // ==========================================
+    // P1-Batch1 新增 9 个多态装备词条
+    // ==========================================
+
+    [Serializable]
+    public class BloodTemperFireEquipEffect : EquipEffect
+    {
+        public int selfHpLoss = 3;
+        public int heartFireGain = 25;
+        public SectionLevel extraSectionLevel = SectionLevel.Level4;
+        public float extraSectionWidth = 6f;
+
+        public override int Execute(BattleEntity wearer, BattleEntity opponent, SectionLevel? hitLevel, BattleManager manager)
+        {
+            if (wearer == null || !wearer.isPlayer) return 0;
+            int actualLoss = Mathf.Min(Mathf.Max(0, selfHpLoss), Mathf.Max(0, wearer.currentBasicLife - 1));
+            if (actualLoss > 0)
+            {
+                wearer.TakeDamage(actualLoss, ignoreShield: true, ignoreClone: true);
+            }
+            if (heartFireGain != 0) wearer.ModifyHeartFire(heartFireGain, manager);
+            wearer.bloodTemperActiveThisTurn = true;
+            wearer.bloodTemperSectionLevel = extraSectionLevel;
+            wearer.bloodTemperSectionWidth = extraSectionWidth > 0f ? extraSectionWidth : 6f;
+            manager?.SpawnGeneralPopup(true, $"<color=#D93829>以血淬火 -{actualLoss}HP · 心火+{heartFireGain}</color>");
+            return 0;
+        }
+    }
+
+    [Serializable]
+    public class EmergencyHealAndCleanseEquipEffect : EquipEffect
+    {
+        public float hpThresholdPercent = 50f;
+        public int healAmount = 12;
+        public override int Execute(BattleEntity wearer, BattleEntity opponent, SectionLevel? hitLevel, BattleManager manager) => 0;
+    }
+
+    [Serializable]
+    public class ArmorBreakPowerBoostEquipEffect : EquipEffect
+    {
+        public float damageBonusMultiplier = 0.40f;
+        public int perfectInterceptHeartFireBonus = 10;
+        public override int Execute(BattleEntity wearer, BattleEntity opponent, SectionLevel? hitLevel, BattleManager manager) => 0;
+    }
+
+    [Serializable]
+    public class ArmorBreakOnHitLevelEquipEffect : EquipEffect
+    {
+        public SectionLevel minLevel = SectionLevel.Level3;
+        public int extraArmorBreak = 4;
+
+        public override int Execute(BattleEntity wearer, BattleEntity opponent, SectionLevel? hitLevel, BattleManager manager)
+        {
+            if (!hitLevel.HasValue || hitLevel.Value < minLevel || opponent == null || opponent.currentExtraLife <= 0 || extraArmorBreak <= 0)
+                return 0;
+            int actual = Mathf.Min(opponent.currentExtraLife, extraArmorBreak);
+            opponent.DamageArmorOnly(actual, manager);
+            manager?.SpawnGeneralPopup(opponent.isPlayer, $"<color=#E88B2E>利锋碎甲 -{actual}</color>");
+            return 0;
+        }
+    }
+
+    [Serializable]
+    public class BonusDamageVsStatusEquipEffect : EquipEffect
+    {
+        public StatusType targetStatus = StatusType.Smoked;
+        public int bonusDamage = 4;
+        public bool alsoMatchObscured = true;
+
+        public override int Execute(BattleEntity wearer, BattleEntity opponent, SectionLevel? hitLevel, BattleManager manager)
+        {
+            if (opponent == null || bonusDamage == 0) return 0;
+            bool matched = opponent.activeStatuses.ContainsKey(targetStatus) ||
+                           (alsoMatchObscured && opponent.activeStatuses.ContainsKey(StatusType.Obscured));
+            return matched ? bonusDamage : 0;
+        }
+    }
+
+    [Serializable]
+    public class RecoverStaminaInstantEquipEffect : EquipEffect
+    {
+        public int recoverAmount = 1;
+        public int maxUsesPerBattle = 0;
+
+        public override int Execute(BattleEntity wearer, BattleEntity opponent, SectionLevel? hitLevel, BattleManager manager)
+        {
+            if (wearer == null || recoverAmount <= 0) return 0;
+            if (!wearer.TryConsumeEquipBattleUse(this, maxUsesPerBattle)) return 0;
+            wearer.currentStamina = Mathf.Min(wearer.currentStamina + recoverAmount, wearer.GetFinalMaxStamina());
+            wearer.OnStaminaChanged?.Invoke();
+            manager?.SpawnRecoverPopup(wearer.isPlayer, $"<color=#F2C14E>回体 +{recoverAmount}</color>", false);
+            return 0;
+        }
+    }
+
+    [Serializable]
+    public class OverheatBombEnemyEquipEffect : EquipEffect
+    {
+        public int directDamage = 18;
+        public int armorBreak = 12;
+        public StatusType burnStatus = StatusType.Burn;
+        public int burnTurns = 2;
+
+        public override int Execute(BattleEntity wearer, BattleEntity opponent, SectionLevel? hitLevel, BattleManager manager)
+        {
+            if (opponent == null) return 0;
+            if (directDamage > 0)
+            {
+                opponent.TakeDamage(directDamage, ignoreShield: true, ignoreClone: false);
+                manager?.SpawnDamagePopup(opponent.isPlayer, directDamage.ToString(), 2);
+            }
+            if (armorBreak > 0 && opponent.currentExtraLife > 0)
+            {
+                opponent.DamageArmorOnly(Mathf.Min(opponent.currentExtraLife, armorBreak), manager);
+            }
+            if (burnTurns > 0)
+            {
+                opponent.AddStatus(burnStatus, burnTurns, wearer);
+            }
+            manager?.SpawnHitEffect(opponent.transform, SectionLevel.Level4);
+            if (opponent.currentBasicLife <= 0) opponent.PlayDieAnim();
+            return 0;
+        }
+    }
+
+    [Serializable]
+    public class ExtraLootDraftEquipEffect : EquipEffect
+    {
+        public int extraDraftCount = 1;
+        public override int Execute(BattleEntity wearer, BattleEntity opponent, SectionLevel? hitLevel, BattleManager manager) => extraDraftCount;
+    }
+
+    [Serializable]
+    public class ArmorRepairEquipEffect : EquipEffect
+    {
+        public int repairAmount = 2;
+
+        public override int Execute(BattleEntity wearer, BattleEntity opponent, SectionLevel? hitLevel, BattleManager manager)
+        {
+            if (wearer == null || repairAmount <= 0) return 0;
+            int maxDur = wearer.GetArmorMaxDurability();
+            if (maxDur <= 0) return 0;
+
+            int cap = Mathf.FloorToInt(maxDur * 0.60f);
+            int quota = Mathf.Max(0, cap - wearer.battleArmorRepairedTotal);
+            int missing = Mathf.Max(0, maxDur - wearer.currentExtraLife);
+            int actual = Mathf.Min(repairAmount, Mathf.Min(quota, missing));
+            if (actual > 0)
+            {
+                wearer.currentExtraLife += actual;
+                wearer.battleArmorRepairedTotal += actual;
+                wearer.OnHpChanged?.Invoke();
+                manager?.SpawnGeneralPopup(wearer.isPlayer, $"<color=#F2C14E>回汽补甲 +{actual}</color>");
+            }
+            return 0;
+        }
     }
 
     [Serializable]

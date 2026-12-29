@@ -176,6 +176,18 @@ public class InquiryDialogueUI : MonoBehaviour
             btn.gameObject.SetActive(true);
             btn.interactable = unlocked;
 
+            // P1-Batch1：5 项以上（如满 5 招替换 6 选单 / 行商 5 选单）自动缩高按钮，防止溢出 ChoiceContainer 400px 高度
+            float targetBtnHeight = activeChoices.Count >= 5 ? 58f : 88f;
+            var btnRect = btn.GetComponent<RectTransform>();
+            if (btnRect != null)
+            {
+                var sd = btnRect.sizeDelta;
+                sd.y = targetBtnHeight;
+                btnRect.sizeDelta = sd;
+            }
+            var layoutEl = btn.GetComponent<LayoutElement>();
+            if (layoutEl != null) layoutEl.preferredHeight = targetBtnHeight;
+
             if (lbl != null)
             {
                 lbl.text = unlocked ? choice.choiceText : $"[线索未明] {choice.choiceText}";

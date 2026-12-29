@@ -21,7 +21,7 @@ MonoBehaviour:
   consumesBlazeSteam: 0
   enablesArmDiff: 1
   skillName: "\u91CD\u950B\u538B\u65A9"
-  description: "\u4EE5\u91CD\u94C1\u52BF\u80FD\u538B\u5200\u731B\u5288\uFF1A\u5F53\u81EA\u8EAB\u8D1F\u91CD\u8FBE\u523080%\u4EE5\u4E0A\u65F6\u989D\u5916\u63D0\u5347\u57FA\u7840\u4F24\u5BB3\u4E0E\u788E\u7532\u3002"
+  description: "\u4EE5\u91CD\u94C1\u52BF\u80FD\u538B\u5200\u731B\u5288\uFF1A\u5F53\u81EA\u8EAB\u8D1F\u91CD\u8FBE\u523070%\u4EE5\u4E0A\u65F6\u989D\u5916\u63D0\u5347\u57FA\u7840\u4F24\u5BB3\u4E0E\u788E\u7532\u3002"
   skillIcon: {fileID: 0}
   skillType: 0
   animationTriggerName: HeavyAttack
@@ -58,30 +58,30 @@ MonoBehaviour:
     actionTime: 0
     sections:
     - level: 1
-      axisPosition: 50
+      axisPosition: 72
       width: 38
     - level: 2
-      axisPosition: 50
+      axisPosition: 72
       width: 20
     - level: 3
-      axisPosition: 50
+      axisPosition: 72
       width: 10
     - level: 4
-      axisPosition: 50
+      axisPosition: 72
       width: 5
   castEffectPrefab: {fileID: 0}
   castSoundEffect: {fileID: 0}
   effects:
-  - rid: 4068133150220091439
-  - rid: 4068133150220091440
+  - rid: 4068133215315427385
+  - rid: 4068133215315427386
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091439
+    - rid: 4068133215315427385
       type: {class: HeavyLoadExtraDamageEffect, ns: , asm: Assembly-CSharp}
       data:
         heavyLoadDamages: 040000000600000008000000
-    - rid: 4068133150220091440
+    - rid: 4068133215315427386
       type: {class: AntiShieldDamageEffect, ns: , asm: Assembly-CSharp}
       data:
         extraShieldDamages: 050000000700000009000000

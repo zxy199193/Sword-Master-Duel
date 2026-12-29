@@ -16,11 +16,11 @@ MonoBehaviour:
   pathTag: 3
   enablesArmDiff: 0
   equipName: "\u7070\u94C1\u5939\u8884"
-  description: "\u5185\u7F1D\u8584\u94C1\u7247\u7684\u5747\u8861\u886C\u7532\uFF0C\u6BCF\u573A\u6218\u6597\u5F00\u59CB\u56DE\u590D4\u70B9\u57FA\u7840\u751F\u547D\u3002"
+  description: "\u5185\u7F1D\u8584\u94C1\u7247\u7684\u5747\u8861\u886C\u7532\uFF0C\u6BCF\u573A\u6218\u6597\u5F00\u59CB\u56DE\u590D6\u70B9\u57FA\u7840\u751F\u547D\u3002"
   icon: {fileID: 0}
   equipType: 1
   quality: 0
-  weight: 10
+  weight: 8
   price: 45
   bonusLife: 0
   bonusStamina: 0
@@ -34,12 +34,12 @@ MonoBehaviour:
   slowdownBonusMultiplier: 0
   qiToFurnaceBonus: 0
   equipEffects:
-  - rid: 4068133150220091428
+  - rid: 4068133215315427369
   references:
     version: 2
     RefIds:
-    - rid: 4068133150220091428
+    - rid: 4068133215315427369
       type: {class: GlobalBattleRules/RestoreHpOnBattleStartEquipEffect, ns: , asm: Assembly-CSharp}
       data:
         triggerTiming: 0
-        restoreAmount: 4
+        restoreAmount: 6
