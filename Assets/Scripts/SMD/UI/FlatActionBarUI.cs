@@ -71,6 +71,7 @@ public class FlatActionBarUI : MonoBehaviour
     {
         if (decisionPanelRoot != null) decisionPanelRoot.SetActive(false);
         if (detailTooltipRoot != null) detailTooltipRoot.SetActive(false);
+        SMDDetailTooltipPanel.HideActive();
         if (staminaDisplayUI != null) staminaDisplayUI.SetPendingStamina(0);
     }
 
@@ -113,7 +114,7 @@ public class FlatActionBarUI : MonoBehaviour
             }
             else
             {
-                skillSlots[i].Bind(null, 0, false, false, null, null, null);
+                skillSlots[i].Bind(null, 0, false, false, null, (System.Action<SkillSlot, RectTransform>)null, null);
             }
         }
 
@@ -164,19 +165,34 @@ public class FlatActionBarUI : MonoBehaviour
         battleManager?.ExecutePlayerSkillV2(slot);
     }
 
-    private void OnSlotLongPressStart(SkillSlot slot)
+    private void OnSlotLongPressStart(SkillSlot slot, RectTransform slotRect)
     {
-        if (slot == null || slot.skillData == null || detailTooltipRoot == null) return;
-        detailTooltipRoot.SetActive(true);
-        if (detailTitleText != null) detailTitleText.text = $"{slot.skillData.skillName} (Lv.{slot.level})";
-        if (detailBodyText != null) detailBodyText.text = slot.skillData.description;
+        if (slot == null || slot.skillData == null) return;
+        int cost = battleManager != null ? battleManager.GetActualSkillCost(battleManager.playerEntity, slot) : slot.skillData.GetStaminaCost(slot.level);
+        if (staminaDisplayUI != null)
+            staminaDisplayUI.SetPendingStamina(cost);
 
-        if (staminaDisplayUI != null && battleManager != null)
-            staminaDisplayUI.SetPendingStamina(battleManager.GetActualSkillCost(battleManager.playerEntity, slot));
+        SMDTooltipPayload payload = SMDTooltipFormatter.BuildSkillPayload(
+            slot.skillData, slot.level, cost, battleManager != null ? battleManager.statusDatabase : null);
+
+        var tooltip = SMDDetailTooltipPanel.EnsureOrGetInstance();
+        if (tooltip != null && payload != null)
+        {
+            if (detailTooltipRoot != null) detailTooltipRoot.SetActive(false);
+            tooltip.Show(payload, slotRect);
+            return;
+        }
+
+        // 旧版内嵌浮窗兼容回退
+        if (detailTooltipRoot == null) return;
+        detailTooltipRoot.SetActive(true);
+        if (detailTitleText != null) detailTitleText.text = payload != null ? payload.title : $"{slot.skillData.skillName} (Lv.{slot.level})";
+        if (detailBodyText != null) detailBodyText.text = payload != null ? payload.body : slot.skillData.description;
     }
 
     private void OnSlotLongPressEnd()
     {
+        SMDDetailTooltipPanel.HideActive();
         if (detailTooltipRoot != null) detailTooltipRoot.SetActive(false);
         if (staminaDisplayUI != null) staminaDisplayUI.SetPendingStamina(0);
     }

@@ -5,8 +5,11 @@ using System.Collections;
 public class DamagePopup : MonoBehaviour
 {
     [Header("Animation Settings")]
-    [SerializeField] private float moveSpeed = 80f;   // 向上飘的速度（UI像素/秒）
-    [SerializeField] private float destroyTime = 1.5f; // 存活/淡出时间（秒）
+    [SerializeField] private float moveSpeed = 75f;     // 向上飘的速度（UI像素/秒）
+    [SerializeField] private float destroyTime = 1.15f; // 总存活时间（秒）
+    [SerializeField] private float solidDuration = 0.70f; // 实显保持时间（秒），剩余时间线性淡出
+
+    public System.Action<RectTransform> onDestroyed;
 
     private Text popupText;
 
@@ -44,16 +47,22 @@ public class DamagePopup : MonoBehaviour
     // ==========================================
     private IEnumerator AnimatePopup()
     {
-        float timer = 0;
+        float timer = 0f;
         Color startColor = popupText.color;
+        float fadeSpan = Mathf.Max(0.05f, destroyTime - solidDuration);
+
+        // P2-A-Polish：首帧先让出一帧，确保同帧连出多条飘字严格保持 48px 推挤间距
+        yield return null;
 
         while (timer < destroyTime)
         {
             // 向上匀速移动
             transform.localPosition += Vector3.up * moveSpeed * Time.deltaTime;
 
-            // 透明度渐隐淡出
-            float alpha = Mathf.Lerp(1f, 0f, timer / destroyTime);
+            // 前 solidDuration 实显，剩余时段线性淡出
+            float alpha = timer < solidDuration
+                ? 1f
+                : Mathf.Lerp(1f, 0f, (timer - solidDuration) / fadeSpan);
             popupText.color = new Color(startColor.r, startColor.g, startColor.b, alpha);
 
             timer += Time.deltaTime;
@@ -61,5 +70,10 @@ public class DamagePopup : MonoBehaviour
         }
 
         Destroy(gameObject);
+    }
+
+    private void OnDestroy()
+    {
+        onDestroyed?.Invoke(transform as RectTransform);
     }
 }

@@ -96,7 +96,7 @@ namespace SMD.EditorTools
 
             // 2. 幂等挂载并绑定全部 9 个 Assets/Prefab/SMD_V2/ Prefab
             WirePrefabAsset(PrefabBattleStage, root => WireBattleStageHierarchy(root, report), report);
-            WirePrefabAsset(PrefabBattleHud, root => WireBattleHudHierarchy(root, null, report), report);
+            WirePrefabAsset(PrefabBattleHud, root => WireBattleHudHierarchy(root, null, null, report), report);
             WirePrefabAsset(PrefabEnemyIntent, root => WireEnemyIntentHierarchy(root, report), report);
             WirePrefabAsset(PrefabFlatActionBar, root => WireFlatActionBarHierarchy(root, null, report), report);
             WirePrefabAsset(PrefabHub, root => WireHubHierarchy(root, report), report);
@@ -277,8 +277,11 @@ namespace SMD.EditorTools
                 Transform canvasT = canvasRoot.transform;
                 Transform battleUiRoot = FindChild(canvasT, "BattleUI_Root", report);
 
-                Transform staminaContainerInScene = battleUiRoot != null
-                    ? FindChild(battleUiRoot, "UI_FlatActionBar_V2/StaminaCliffStrip/StaminaIconContainer", report)
+                Transform staminaStripInScene = battleUiRoot != null
+                    ? FindChildOptional(battleUiRoot, "UI_FlatActionBar_V2/StaminaCliffStrip")
+                    : null;
+                Transform staminaContainerInScene = staminaStripInScene != null
+                    ? FindChildOptional(staminaStripInScene, "StaminaIconContainer")
                     : null;
 
                 if (battleUiRoot != null)
@@ -286,7 +289,7 @@ namespace SMD.EditorTools
                     popupAnchorsRoot = FindChild(battleUiRoot, "BattlePopupAnchors", report);
 
                     Transform hudT = FindChild(battleUiRoot, "UI_BattleHUD_V2", report);
-                    if (hudT != null) battleHud = WireBattleHudHierarchy(hudT.gameObject, staminaContainerInScene, report);
+                    if (hudT != null) battleHud = WireBattleHudHierarchy(hudT.gameObject, staminaContainerInScene, staminaStripInScene, report);
 
                     Transform intentT = FindChild(battleUiRoot, "UI_EnemyIntent_V2", report);
                     if (intentT != null) enemyIntent = WireEnemyIntentHierarchy(intentT.gameObject, report);
@@ -312,10 +315,33 @@ namespace SMD.EditorTools
 
                 Transform dlgT = FindChild(canvasT, "UI_InquiryDialogue_V2", report);
                 if (dlgT != null) inquiryUi = WireInquiryDialogueHierarchy(dlgT.gameObject, report);
+
+                // P2-A 可选新面板：若 T3 已落盘挂载则自动确保组件存在并引用
+                Transform tooltipT = FindChildOptional(canvasT, "UI_DetailTooltipPanel");
+                if (tooltipT != null) EnsureComponent<SMDDetailTooltipPanel>(tooltipT.gameObject, report);
             }
             else
             {
                 report.Warn("场景中未找到 Canvas_1080x1920 根节点。");
+            }
+
+            CharacterLoadoutPanelUI loadoutUi = null;
+            LootRevealCardUI lootRevealUi = null;
+            if (canvasRoot != null)
+            {
+                Transform loadoutT = FindChildOptional(canvasRoot.transform, "UI_CharacterLoadoutPanel");
+                if (loadoutT != null)
+                {
+                    loadoutUi = EnsureComponent<CharacterLoadoutPanelUI>(loadoutT.gameObject, report);
+                    EditorUtility.SetDirty(loadoutUi);
+                }
+
+                Transform lootT = FindChildOptional(canvasRoot.transform, "UI_LootRevealCard");
+                if (lootT != null)
+                {
+                    lootRevealUi = EnsureComponent<LootRevealCardUI>(lootT.gameObject, report);
+                    EditorUtility.SetDirty(lootRevealUi);
+                }
             }
 
             // 3.4 BattleManager 引用全绑定
@@ -385,6 +411,13 @@ namespace SMD.EditorTools
                 Bind(ref gm.stageRouteUIManager, stageRouteUi, report);
                 Bind(ref gm.campfireUIManager, campfireUi, report);
                 Bind(ref gm.inquiryDialogueUI, inquiryUi, report);
+                if (loadoutUi != null) Bind(ref gm.characterLoadoutPanelUI, loadoutUi, report);
+                if (lootRevealUi != null) Bind(ref gm.lootRevealCardUI, lootRevealUi, report);
+                if (stageRoot != null)
+                {
+                    Transform npcLayerT = FindChildOptional(stageRoot.transform, "InRun_NPC_StageLayer");
+                    if (npcLayerT != null) Bind(ref gm.inRunNpcStageLayer, npcLayerT, report);
+                }
 
                 // B-04: 精准查找 Assets/Data/M1/Config/ 下的 CombatMathConfig 与 SMDContentRegistry
                 CombatMathConfig mathCfg = FindFirstAsset<CombatMathConfig>(M1CombatMathConfigPath);
@@ -540,7 +573,7 @@ namespace SMD.EditorTools
             }
         }
 
-        private static BattleHUDV2 WireBattleHudHierarchy(GameObject hudRoot, Transform externalStaminaContainer, WiringReport report)
+        private static BattleHUDV2 WireBattleHudHierarchy(GameObject hudRoot, Transform externalStaminaContainer, Transform externalStaminaStrip, WiringReport report)
         {
             Transform rootT = hudRoot.transform;
             BattleHUDV2 hud = EnsureComponent<BattleHUDV2>(hudRoot, report);
@@ -558,6 +591,18 @@ namespace SMD.EditorTools
             if (playerInfo != null)
             {
                 WireRoleInfoBlock(playerInfo, pBlock, reverseOrder: false, externalStaminaContainer, staminaPrefab, statusPrefab, statusDb, isM1StatusDb, report);
+
+                // P2-A 兼容：若底部 StaminaCliffStrip 已放置 NumericStaminaBadge，自动切至数字体力模式（#14）
+                Transform numericBadgeT = externalStaminaStrip != null ? FindChildOptional(externalStaminaStrip, "NumericStaminaBadge") : null;
+                if (numericBadgeT != null)
+                {
+                    Text numText = numericBadgeT.GetComponent<Text>() ?? numericBadgeT.GetComponentInChildren<Text>(true);
+                    Image numBg = numericBadgeT.GetComponent<Image>();
+                    Bind(ref playerInfo.numericStaminaText, numText, report);
+                    if (numBg != null) Bind(ref playerInfo.numericStaminaBg, numBg, report);
+                    playerInfo.useNumericStaminaBadge = (numText != null);
+                    EditorUtility.SetDirty(playerInfo);
+                }
             }
             if (enemyInfo != null)
             {
@@ -567,17 +612,47 @@ namespace SMD.EditorTools
             Bind(ref hud.playerInfoUI, playerInfo, report);
             Bind(ref hud.enemyInfoUI, enemyInfo, report);
 
-            if (pBlock != null)
+            // P2-A 兼容：优先从底部 StaminaCliffStrip 查找心火/炉压/炽汽徽标，未迁移时回退旧 pBlock
+            Slider hfSlider = FindComponentOptional<Slider>(externalStaminaStrip, "HeartFireSlider")
+                              ?? FindComponentOptional<Slider>(pBlock, "HeartFireSlider");
+            Image hfFill = FindComponentOptional<Image>(externalStaminaStrip, "HeartFireSlider/Fill Area/Fill")
+                           ?? FindComponentOptional<Image>(pBlock, "HeartFireSlider/Fill Area/Fill");
+            Text hfText = FindComponentOptional<Text>(externalStaminaStrip, "HeartFireSlider/ValueText")
+                          ?? FindComponentOptional<Text>(pBlock, "HeartFireSlider/ValueText");
+
+            Slider fpSlider = FindComponentOptional<Slider>(externalStaminaStrip, "FurnacePressureSlider")
+                              ?? FindComponentOptional<Slider>(pBlock, "FurnacePressureSlider");
+            Image fpFill = FindComponentOptional<Image>(externalStaminaStrip, "FurnacePressureSlider/Fill Area/Fill")
+                           ?? FindComponentOptional<Image>(pBlock, "FurnacePressureSlider/Fill Area/Fill");
+            Text fpText = FindComponentOptional<Text>(externalStaminaStrip, "FurnacePressureSlider/ValueText")
+                          ?? FindComponentOptional<Text>(pBlock, "FurnacePressureSlider/ValueText");
+
+            Transform blazeT = FindChildOptional(externalStaminaStrip, "BlazeSteamBadge")
+                               ?? FindChildOptional(pBlock, "BlazeSteamBadge");
+
+            Bind(ref hud.heartFireSlider, hfSlider, report);
+            Bind(ref hud.heartFireFillImage, hfFill, report);
+            Bind(ref hud.heartFireText, hfText, report);
+            Bind(ref hud.furnacePressureSlider, fpSlider, report);
+            Bind(ref hud.furnacePressureFillImage, fpFill, report);
+            Bind(ref hud.furnacePressureText, fpText, report);
+            Bind(ref hud.blazeSteamBadge, blazeT != null ? blazeT.gameObject : null, report);
+
+            // P2-A 2A 双入口行囊按钮（均可选，缺失不报错）
+            Button topBagBtn = FindComponentOptional<Button>(eBlock, "RunHeaderRow/OpenLoadoutBtn")
+                               ?? FindComponentOptional<Button>(eBlock, "OpenLoadoutBtn")
+                               ?? FindComponentOptional<Button>(rootT, "OpenLoadoutBtn");
+            if (topBagBtn != null) Bind(ref hud.openLoadoutBtn, topBagBtn, report);
+
+            if (externalStaminaStrip != null)
             {
-                Bind(ref hud.heartFireSlider, FindComponent<Slider>(pBlock, "HeartFireSlider", report), report);
-                Bind(ref hud.heartFireFillImage, FindComponent<Image>(pBlock, "HeartFireSlider/Fill Area/Fill", report), report);
-                Bind(ref hud.heartFireText, FindComponent<Text>(pBlock, "HeartFireSlider/ValueText", report), report);
-
-                Bind(ref hud.furnacePressureSlider, FindComponent<Slider>(pBlock, "FurnacePressureSlider", report), report);
-                Bind(ref hud.furnacePressureFillImage, FindComponent<Image>(pBlock, "FurnacePressureSlider/Fill Area/Fill", report), report);
-                Bind(ref hud.furnacePressureText, FindComponent<Text>(pBlock, "FurnacePressureSlider/ValueText", report), report);
-
-                Bind(ref hud.blazeSteamBadge, FindGameObject(pBlock, "BlazeSteamBadge", report), report);
+                Transform relicBagT = FindChildOptional(externalStaminaStrip, "RelicCountBagBtn");
+                if (relicBagT != null)
+                {
+                    Bind(ref hud.bottomRelicBagBtn, relicBagT.GetComponent<Button>(), report);
+                    Text relicTxt = FindComponentOptional<Text>(relicBagT, "Text") ?? relicBagT.GetComponentInChildren<Text>(true);
+                    if (relicTxt != null) Bind(ref hud.bottomRelicCountText, relicTxt, report);
+                }
             }
 
             if (eBlock != null)
@@ -818,6 +893,51 @@ namespace SMD.EditorTools
             Bind(ref hub.upgradeItemPrefab, LoadAsset<GameObject>(PrefabHubUpgradeItem), report);
             Bind(ref hub.npcLineText, FindComponent<Text>(t, "NpcLinePanel/NpcLineText", report), report);
 
+            Button hubBagBtn = FindComponentOptional<Button>(t, "HubHeader/OpenLoadoutBtn")
+                               ?? FindComponentOptional<Button>(t, "OpenLoadoutBtn");
+            if (hubBagBtn != null) Bind(ref hub.openLoadoutBtn, hubBagBtn, report);
+
+            // P2-B 可选实景双态层与模块化升级弹窗
+            Transform anvilFg = FindChildOptional(t, "HubNpcArea/HubAnvilCornerFg") ?? FindChildOptional(t, "HubAnvilCornerFg");
+            if (anvilFg != null) Bind(ref hub.hubAnvilCornerFg, anvilFg.gameObject, report);
+            Transform anvilRelic = FindChildOptional(t, "HubNpcArea/HubAnvilRelicDiff") ?? FindChildOptional(t, "HubAnvilRelicDiff");
+            if (anvilRelic != null) Bind(ref hub.hubAnvilRelicDiff, anvilRelic.gameObject, report);
+            Transform atanBack = FindChildOptional(t, "HubNpcArea/AtanNpcBackRoot") ?? FindChildOptional(t, "AtanNpcBackRoot");
+            if (atanBack != null) Bind(ref hub.atanNpcBackRoot, atanBack.gameObject, report);
+            Transform atanFront = FindChildOptional(t, "HubNpcArea/AtanNpcFrontRoot") ?? FindChildOptional(t, "AtanNpcFrontRoot");
+            if (atanFront != null) Bind(ref hub.atanNpcFrontRoot, atanFront.gameObject, report);
+            Transform jpRoot = FindChildOptional(t, "HubNpcArea/JiangPoNpcRoot") ?? FindChildOptional(t, "JiangPoNpcRoot");
+            if (jpRoot != null) Bind(ref hub.jiangPoNpcRoot, jpRoot.gameObject, report);
+            Transform jpBubble = FindChildOptional(t, "HubNpcArea/JiangPoNpcRoot/JiangPoHintBubble") ?? FindChildOptional(t, "JiangPoHintBubble");
+            if (jpBubble != null) Bind(ref hub.jiangPoHintBubble, jpBubble.gameObject, report);
+
+            Button bsHotspot = FindComponentOptional<Button>(t, "BlacksmithHotspotBtn") ?? FindComponentOptional<Button>(t, "HubNpcArea/BlacksmithHotspotBtn");
+            if (bsHotspot != null) Bind(ref hub.blacksmithHotspotBtn, bsHotspot, report);
+            Button atanHotspot = FindComponentOptional<Button>(t, "AtanHotspotBtn") ?? FindComponentOptional<Button>(t, "HubNpcArea/AtanHotspotBtn");
+            if (atanHotspot != null) Bind(ref hub.atanHotspotBtn, atanHotspot, report);
+            Button jpHotspot = FindComponentOptional<Button>(t, "JiangPoHotspotBtn") ?? FindComponentOptional<Button>(t, "HubNpcArea/JiangPoHotspotBtn");
+            if (jpHotspot != null) Bind(ref hub.jiangPoHotspotBtn, jpHotspot, report);
+
+            Transform modalT = FindChildOptional(t, "UI_HubUpgradeModal");
+            if (modalT != null)
+            {
+                Bind(ref hub.upgradeModalRoot, modalT.gameObject, report);
+                Text mName = FindComponentOptional<Text>(modalT, "ModalNpcNameText");
+                if (mName != null) Bind(ref hub.modalNpcNameText, mName, report);
+                Text mLine = FindComponentOptional<Text>(modalT, "ModalNpcLineText");
+                if (mLine != null) Bind(ref hub.modalNpcLineText, mLine, report);
+                Text mCur = FindComponentOptional<Text>(modalT, "ModalCurrencyText");
+                if (mCur != null) Bind(ref hub.modalCurrencyText, mCur, report);
+                Text mCost = FindComponentOptional<Text>(modalT, "ModalPreviewCostText");
+                if (mCost != null) Bind(ref hub.modalPreviewCostText, mCost, report);
+                Button mConfirm = FindComponentOptional<Button>(modalT, "ModalConfirmBtn");
+                if (mConfirm != null) Bind(ref hub.modalConfirmBtn, mConfirm, report);
+                Button mReset = FindComponentOptional<Button>(modalT, "ModalResetBtn");
+                if (mReset != null) Bind(ref hub.modalResetBtn, mReset, report);
+                Button mClose = FindComponentOptional<Button>(modalT, "ModalCloseBtn");
+                if (mClose != null) Bind(ref hub.modalCloseBtn, mClose, report);
+            }
+
             EditorUtility.SetDirty(hub);
             return hub;
         }
@@ -868,6 +988,10 @@ namespace SMD.EditorTools
             Bind(ref ui.enterSwordGateBtn, FindComponent<Button>(t, "SwordGateChoicePanel/GateDialogBox/EnterSwordGateBtn", report), report);
             Bind(ref ui.stopAndClearBtn, FindComponent<Button>(t, "SwordGateChoicePanel/GateDialogBox/StopAndClearBtn", report), report);
 
+            Button routeBagBtn = FindComponentOptional<Button>(t, "RouteHeader/OpenLoadoutBtn")
+                                 ?? FindComponentOptional<Button>(t, "OpenLoadoutBtn");
+            if (routeBagBtn != null) Bind(ref ui.openLoadoutBtn, routeBagBtn, report);
+
             EditorUtility.SetDirty(ui);
             return ui;
         }
@@ -892,6 +1016,16 @@ namespace SMD.EditorTools
             Bind(ref ui.stoveUnlitVisual, FindGameObject(t, "CampVisualArea/StoveUnlitVisual", report), report);
             Bind(ref ui.campNpcLineText, FindComponent<Text>(t, "CampLineBox/CampNpcLineText", report), report);
             Bind(ref ui.leaveCampBtn, FindComponent<Button>(t, "LeaveCampBtn", report), report);
+
+            // P2-B 可选常驻顶栏、快速离开与旧遮罩收起引用
+            Transform campTopBarT = FindChildOptional(t, "InRunTopBar");
+            if (campTopBarT != null) Bind(ref ui.inRunTopBar, WireInRunTopBar(campTopBarT, report), report);
+            Button quickLeave = FindComponentOptional<Button>(t, "QuickLeaveBtn");
+            if (quickLeave != null) Bind(ref ui.quickLeaveBtn, quickLeave, report);
+            Transform oldBackdrop = FindChildOptional(t, "Backdrop_DimSTG01");
+            if (oldBackdrop != null) Bind(ref ui.legacyBackdropToHide, oldBackdrop.gameObject, report);
+            Transform oldVisual = FindChildOptional(t, "CampVisualArea");
+            if (oldVisual != null) Bind(ref ui.legacyVisualAreaToHide, oldVisual.gameObject, report);
 
             EditorUtility.SetDirty(ui);
             return ui;
@@ -928,8 +1062,31 @@ namespace SMD.EditorTools
                 }
             }
 
+            // P2-B 可选常驻顶栏与上半屏暗幕分离节点
+            Transform dlgTopBarT = FindChildOptional(t, "InRunTopBar");
+            if (dlgTopBarT != null) Bind(ref ui.inRunTopBar, WireInRunTopBar(dlgTopBarT, report), report);
+            Transform upperDimT = FindChildOptional(t, "UpperSceneDimOverlay");
+            if (upperDimT != null) Bind(ref ui.upperSceneDimOverlay, upperDimT.gameObject, report);
+
             EditorUtility.SetDirty(ui);
             return ui;
+        }
+
+        private static InRunTopBarUI WireInRunTopBar(Transform barT, WiringReport report)
+        {
+            InRunTopBarUI bar = EnsureComponent<InRunTopBarUI>(barT.gameObject, report);
+            Text hp = FindComponentOptional<Text>(barT, "HpText");
+            if (hp != null) Bind(ref bar.hpText, hp, report);
+            Text armor = FindComponentOptional<Text>(barT, "ArmorText");
+            if (armor != null) Bind(ref bar.armorText, armor, report);
+            Text coal = FindComponentOptional<Text>(barT, "CoalText");
+            if (coal != null) Bind(ref bar.coalText, coal, report);
+            Text water = FindComponentOptional<Text>(barT, "WaterText");
+            if (water != null) Bind(ref bar.waterText, water, report);
+            Button bag = FindComponentOptional<Button>(barT, "OpenLoadoutBtn");
+            if (bag != null) Bind(ref bar.openLoadoutBtn, bag, report);
+            EditorUtility.SetDirty(bar);
+            return bar;
         }
 
         // ==========================================
@@ -955,6 +1112,18 @@ namespace SMD.EditorTools
                 if (roots[i] != null && roots[i].name == rootName) return roots[i];
             }
             return null;
+        }
+
+        private static Transform FindChildOptional(Transform parent, string relativePath)
+        {
+            if (parent == null || string.IsNullOrEmpty(relativePath)) return null;
+            return parent.Find(relativePath);
+        }
+
+        private static T FindComponentOptional<T>(Transform parent, string relativePath) where T : Component
+        {
+            Transform found = FindChildOptional(parent, relativePath);
+            return found != null ? found.GetComponent<T>() : null;
         }
 
         private static Transform FindChild(Transform parent, string relativePath, WiringReport report)

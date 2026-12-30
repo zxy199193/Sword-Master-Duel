@@ -70,6 +70,7 @@ public class BattleInitState : BattleState
         if (battleManager.battleHUDV2 != null) battleManager.battleHUDV2.BindBattle(battleManager);
         if (battleManager.playerVisualController != null) battleManager.playerVisualController.BindEntity(battleManager.playerEntity);
         if (battleManager.bossVfxController != null) battleManager.bossVfxController.ConfigureForRole(battleManager.enemyEntity.roleData);
+        if (battleManager.enemyIntentUI != null) battleManager.enemyIntentUI.BindEnemyVisual(battleManager.enemyEntity);
 
         // 7. 依据模式进入方向 B+2A 新回合循环 或 兼容旧模式
         if (battleManager.useFusionModeV2)

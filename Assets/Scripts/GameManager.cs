@@ -342,8 +342,29 @@ public class GameManager : MonoBehaviour
     [Header("M1 1A 流程 UI 控制器绑定 (详见 UI_Contract_M1.md)")]
     public HubUIManager hubUIManager;
     public StageRouteUIManager stageRouteUIManager;
+    public enum StageVisualMode
+    {
+        Hidden = 0,
+        Battle = 1,
+        PreBossDialogue = 2,
+        EventJiarui = 3,
+        EventProp = 4,
+        MerchantXiaoyu = 5,
+        CampfireLaomei = 6
+    }
+
     public CampfireUIManager campfireUIManager;
     public InquiryDialogueUI inquiryDialogueUI;
+    public CharacterLoadoutPanelUI characterLoadoutPanelUI;
+    public LootRevealCardUI lootRevealCardUI;
+    public Transform inRunNpcStageLayer;
+
+    private Transform cachedStageRoot;
+    private Transform cachedPlayerHang;
+    private Transform cachedEnemyHang;
+    private Transform cachedShadowPlayer;
+    private Transform cachedShadowEnemy;
+    private Transform cachedShadowBoss;
 
     public MetaSaveData MetaSave { get; set; }
     public RunSaveData RunSave { get; set; }
@@ -1321,7 +1342,225 @@ public class GameManager : MonoBehaviour
     // M1 1A 流程桥接、歇炭栈与双层存档接口
     // ==========================================
 
-    public void NotifyRunCurrencyOrProgressChanged() => OnRunCurrencyOrProgressChanged?.Invoke();
+    public void NotifyRunCurrencyOrProgressChanged()
+    {
+        OnRunCurrencyOrProgressChanged?.Invoke();
+        InRunTopBarUI.RefreshAllActive();
+    }
+
+    private void ResolveStageReferences()
+    {
+        if (cachedStageRoot == null)
+        {
+            if (battleManager != null && battleManager.playerEntity != null && battleManager.playerEntity.transform.parent != null)
+                cachedStageRoot = battleManager.playerEntity.transform.parent;
+            else
+            {
+                GameObject stageGo = GameObject.Find("STG-01_BattleStage");
+                if (stageGo != null) cachedStageRoot = stageGo.transform;
+            }
+        }
+
+        if (cachedStageRoot != null)
+        {
+            if (cachedPlayerHang == null) cachedPlayerHang = cachedStageRoot.Find("Player HangPoint");
+            if (cachedEnemyHang == null) cachedEnemyHang = cachedStageRoot.Find("Enemy HangPoint");
+            if (cachedShadowPlayer == null) cachedShadowPlayer = cachedStageRoot.Find("Readability_Layer/ContactShadow_Player");
+            if (cachedShadowEnemy == null) cachedShadowEnemy = cachedStageRoot.Find("Readability_Layer/ContactShadow_Enemy");
+            if (cachedShadowBoss == null) cachedShadowBoss = cachedStageRoot.Find("Readability_Layer/ContactShadow_Boss");
+            if (inRunNpcStageLayer == null) inRunNpcStageLayer = cachedStageRoot.Find("InRun_NPC_StageLayer");
+        }
+    }
+
+    private void HideAllInRunNpcStageChildren()
+    {
+        if (inRunNpcStageLayer == null) return;
+        for (int i = 0; i < inRunNpcStageLayer.childCount; i++)
+        {
+            Transform child = inRunNpcStageLayer.GetChild(i);
+            if (child != null) child.gameObject.SetActive(false);
+        }
+    }
+
+    private void SetBattleCanvasUiActive(bool active)
+    {
+        if (battleManager == null) return;
+
+        void ToggleSafe(Component comp)
+        {
+            if (comp == null) return;
+            GameObject go = comp.gameObject;
+            if (go == gameObject || go == battleManager.gameObject || go.GetComponent<Canvas>() != null) return;
+            go.SetActive(active);
+        }
+
+        ToggleSafe(battleManager.battleHUDV2);
+        ToggleSafe(battleManager.flatActionBarUI);
+        ToggleSafe(battleManager.enemyIntentUI);
+
+        if (!active)
+        {
+            battleManager.HideBroadcast();
+            battleManager.ClearAllPopups();
+        }
+    }
+
+    private bool HasPlayerSteamArmDiffInProfile()
+    {
+        if (playerProfile == null) return false;
+        if (playerProfile.equippedValve != null) return true;
+        if (playerProfile.equippedWeapon != null && playerProfile.equippedWeapon.TriggersSteamArmDiff()) return true;
+        if (playerProfile.equippedAccessories != null)
+        {
+            for (int i = 0; i < playerProfile.equippedAccessories.Count; i++)
+            {
+                if (playerProfile.equippedAccessories[i] != null && playerProfile.equippedAccessories[i].TriggersSteamArmDiff())
+                    return true;
+            }
+        }
+        var deck = playerProfile.GetEffectiveDeckSkills();
+        if (deck != null)
+        {
+            for (int i = 0; i < deck.Count; i++)
+            {
+                if (deck[i] != null && deck[i].skillData != null && deck[i].skillData.TriggersSteamArmDiff())
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    private void SyncPlayerNonCombatVisual()
+    {
+        if (cachedPlayerHang != null) cachedPlayerHang.gameObject.SetActive(true);
+        if (cachedShadowPlayer != null) cachedShadowPlayer.gameObject.SetActive(true);
+
+        ArmDiffVisualController pVis = battleManager != null ? battleManager.playerVisualController : null;
+        if (pVis != null)
+        {
+            if (MetaSave != null) pVis.SetGenderSprite(MetaSave.selectedGenderFemale);
+            pVis.SetArmDiffVisible(HasPlayerSteamArmDiffInProfile());
+            if (pVis.heartFireOverloadVfx != null) pVis.heartFireOverloadVfx.SetActive(false);
+            if (pVis.steamOverheatVfx != null) pVis.steamOverheatVfx.SetActive(false);
+            if (pVis.blazeSteamAuraVfx != null) pVis.blazeSteamAuraVfx.SetActive(false);
+        }
+    }
+
+    /// <summary>
+    /// P2-B #18：统一控制 STG-01_BattleStage 与战斗 HUD 显隐，杜绝非战斗节点穿帮敌尸或糊屏黑幕。
+    /// 绝不关闭 STG-01_BattleStage、GameManager 或 BattleManager 本体。
+    /// </summary>
+    public void SetStageVisualMode(StageVisualMode mode, RoleData preBossRole = null, bool campfireLit = false, string eventId = null)
+    {
+        ResolveStageReferences();
+
+        switch (mode)
+        {
+            case StageVisualMode.Battle:
+                HideAllInRunNpcStageChildren();
+                if (cachedPlayerHang != null) cachedPlayerHang.gameObject.SetActive(true);
+                if (cachedEnemyHang != null) cachedEnemyHang.gameObject.SetActive(true);
+                if (cachedShadowPlayer != null) cachedShadowPlayer.gameObject.SetActive(true);
+                SetBattleCanvasUiActive(true);
+                break;
+
+            case StageVisualMode.PreBossDialogue:
+                HideAllInRunNpcStageChildren();
+                SetBattleCanvasUiActive(false);
+                SyncPlayerNonCombatVisual();
+                if (cachedEnemyHang != null)
+                {
+                    cachedEnemyHang.gameObject.SetActive(true);
+                    Transform bsRoot = cachedEnemyHang.Find("BS01A_Placeholder_Root");
+                    Transform roleNode = cachedEnemyHang.Find("Role");
+                    bool useBs01ARoot = preBossRole != null &&
+                                        preBossRole.GetStableId() == SMDL1Registry.BS_01A &&
+                                        bsRoot != null;
+
+                    if (useBs01ARoot)
+                    {
+                        bsRoot.gameObject.SetActive(true);
+                        if (roleNode != null) roleNode.gameObject.SetActive(false);
+                        if (battleManager != null && battleManager.bossVfxController != null)
+                            battleManager.bossVfxController.ConfigureForRole(preBossRole);
+                    }
+                    else
+                    {
+                        if (bsRoot != null) bsRoot.gameObject.SetActive(false);
+                        if (roleNode != null)
+                        {
+                            roleNode.gameObject.SetActive(true);
+                            SpriteRenderer sr = roleNode.GetComponent<SpriteRenderer>();
+                            if (sr != null && preBossRole != null && preBossRole.roleModel != null)
+                                sr.sprite = preBossRole.roleModel;
+                        }
+                    }
+                }
+                if (cachedShadowBoss != null) cachedShadowBoss.gameObject.SetActive(true);
+                if (cachedShadowEnemy != null) cachedShadowEnemy.gameObject.SetActive(false);
+                break;
+
+            case StageVisualMode.EventJiarui:
+            case StageVisualMode.EventProp:
+            case StageVisualMode.MerchantXiaoyu:
+            case StageVisualMode.CampfireLaomei:
+                SetBattleCanvasUiActive(false);
+                SyncPlayerNonCombatVisual();
+                if (cachedEnemyHang != null) cachedEnemyHang.gameObject.SetActive(false);
+                if (cachedShadowEnemy != null) cachedShadowEnemy.gameObject.SetActive(false);
+                if (cachedShadowBoss != null) cachedShadowBoss.gameObject.SetActive(false);
+                HideAllInRunNpcStageChildren();
+
+                if (inRunNpcStageLayer != null)
+                {
+                    if (mode == StageVisualMode.EventJiarui)
+                    {
+                        Transform t = inRunNpcStageLayer.Find("NPC06_Jiarui_EventRoot");
+                        if (t != null) t.gameObject.SetActive(true);
+                    }
+                    else if (mode == StageVisualMode.EventProp)
+                    {
+                        Transform propRoot = inRunNpcStageLayer.Find("EventProp_Root");
+                        if (propRoot != null)
+                        {
+                            propRoot.gameObject.SetActive(true);
+                            Transform kiln = propRoot.Find("Prop_Evt_Kiln");
+                            Transform cascade = propRoot.Find("Prop_Evt_Cascade");
+                            Transform chest = propRoot.Find("Prop_Evt_Chest");
+                            bool isCascade = eventId == "EVT-STG01-02";
+                            bool isChest = eventId == "EVT-STG01-03";
+                            bool isKiln = !isCascade && !isChest;
+                            if (kiln != null) kiln.gameObject.SetActive(isKiln);
+                            if (cascade != null) cascade.gameObject.SetActive(isCascade);
+                            if (chest != null) chest.gameObject.SetActive(isChest);
+                        }
+                    }
+                    else if (mode == StageVisualMode.MerchantXiaoyu)
+                    {
+                        Transform t = inRunNpcStageLayer.Find("NPC04_Xiaoyu_MerchantRoot");
+                        if (t != null) t.gameObject.SetActive(true);
+                    }
+                    else if (mode == StageVisualMode.CampfireLaomei)
+                    {
+                        Transform campRoot = inRunNpcStageLayer.Find("NPC05_Laomei_CampfireRoot");
+                        if (campRoot != null)
+                        {
+                            campRoot.gameObject.SetActive(true);
+                            Transform unlit = campRoot.Find("Prop_CoalStove_Unlit");
+                            Transform lit = campRoot.Find("Prop_CoalStove_Lit");
+                            if (unlit != null) unlit.gameObject.SetActive(!campfireLit);
+                            if (lit != null) lit.gameObject.SetActive(campfireLit);
+                        }
+                    }
+                }
+                break;
+
+            default:
+                HideAllInRunNpcStageChildren();
+                SetBattleCanvasUiActive(false);
+                break;
+        }
+    }
 
     public int GetHubBonusHyperSense() => RunFlow != null ? Mathf.RoundToInt(RunFlow.SumHubUpgradeEffect(HubUpgradeEffectType.BonusHyperSense)) : 0;
     public int GetHubBonusWaterHeal() => RunFlow != null ? Mathf.RoundToInt(RunFlow.SumHubUpgradeEffect(HubUpgradeEffectType.BonusWaterHeal)) : 0;
@@ -1350,6 +1589,7 @@ public class GameManager : MonoBehaviour
 
     public void EnterHubSceneUI()
     {
+        SetStageVisualMode(StageVisualMode.Hidden);
         if (battleManager != null) battleManager.gameObject.SetActive(false);
         HideAllRunOverlays();
         RunFlow?.RefreshBlacksmithPresenceForHub();
@@ -1359,6 +1599,7 @@ public class GameManager : MonoBehaviour
 
     public void ShowStageRouteUI()
     {
+        SetStageVisualMode(StageVisualMode.Hidden);
         if (battleManager != null) battleManager.gameObject.SetActive(false);
         HideAllRunOverlays();
         if (stageRouteUIManager != null) stageRouteUIManager.ShowRoute();
@@ -1376,6 +1617,7 @@ public class GameManager : MonoBehaviour
                 ? Mathf.Clamp(cfg.fixedTurnResetBaseStamina, 1, Mathf.Max(1, cfg.fixedTurnResetMaxOverflowStamina))
                 : playerProfile.GetFinalMaxStamina();
         }
+        SetStageVisualMode(StageVisualMode.Battle);
         battleManager.gameObject.SetActive(true);
         battleManager.SetupNewBattle(playerProfile.playerRoleAsset, enemyData, inquiryWeakened, stageOrder, enableStageMist, isEliteCombat);
 

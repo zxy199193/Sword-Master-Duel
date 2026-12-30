@@ -27,6 +27,26 @@ public class RunFlowManager
         gm = gameManager;
     }
 
+    private StatusDatabase GetStatusDatabase()
+    {
+        return gm != null && gm.battleManager != null ? gm.battleManager.statusDatabase : null;
+    }
+
+    public StatusDatabase GetStatusDatabasePublic() => GetStatusDatabase();
+
+    public void ShowLootReveal(LootRevealPayload payload, Action onContinue)
+    {
+        LootRevealCardUI card = gm != null && gm.lootRevealCardUI != null
+            ? gm.lootRevealCardUI
+            : LootRevealCardUI.EnsureOrGetInstance();
+        if (card == null || payload == null)
+        {
+            onContinue?.Invoke();
+            return;
+        }
+        card.Show(payload, onContinue);
+    }
+
     // ==========================================
     // HUB-01 歇炭栈：周铁头 / 阿炭 零穿帮状态机 & 有限成长树
     // ==========================================
@@ -520,6 +540,7 @@ public class RunFlowManager
             var inquirySeq = gm.contentRegistry.FindPreBossInquiryDialogue(boss.GetStableId());
             if (inquirySeq != null)
             {
+                gm.SetStageVisualMode(GameManager.StageVisualMode.PreBossDialogue, preBossRole: boss);
                 gm.inquiryDialogueUI.ShowDialogue(inquirySeq, gm.MetaSave, (choice) =>
                 {
                     bool success = choice != null && choice.isInquirySuccess;
@@ -528,7 +549,7 @@ public class RunFlowManager
                         gm.MetaSave.UnlockClue(choice.grantClueId);
                     SaveSystem.SaveMeta(gm.MetaSave);
                     gm.LaunchSingleBattleV2(boss, inquiryWeakened: success, stageOrder: stageOrder, enableStageMist: enableMist);
-                });
+                }, transparentUpperScene: true);
                 return;
             }
         }
@@ -539,18 +560,23 @@ public class RunFlowManager
             var introSeq = gm.contentRegistry.GetDialogue("DLG-BS01A-INTRO");
             if (introSeq != null && introSeq.lines != null && introSeq.lines.Count > 0)
             {
+                gm.SetStageVisualMode(GameManager.StageVisualMode.PreBossDialogue, preBossRole: boss);
                 var runtimeIntro = ScriptableObject.CreateInstance<DialogueSequenceData>();
                 runtimeIntro.id = introSeq.id;
                 runtimeIntro.speakerNpcOrRoleId = introSeq.speakerNpcOrRoleId;
                 runtimeIntro.triggerContext = DialogueTriggerContext.EventEncounter;
                 runtimeIntro.defaultPortrait = introSeq.defaultPortrait;
                 runtimeIntro.lines.AddRange(introSeq.lines);
-                runtimeIntro.choices.Add(new DialogueChoiceEntry { choiceText = "拔刀迎战" });
+                runtimeIntro.choices.Add(new DialogueChoiceEntry
+                {
+                    choiceText = "拔刀迎战",
+                    runtimeVisualState = SMDButtonVisualState.Primary
+                });
                 gm.inquiryDialogueUI.ShowDialogue(runtimeIntro, gm.MetaSave, (_) =>
                 {
                     UnityEngine.Object.Destroy(runtimeIntro);
                     gm.LaunchSingleBattleV2(boss, inquiryWeakened: false, stageOrder: stageOrder, enableStageMist: enableMist);
-                });
+                }, transparentUpperScene: true);
                 return;
             }
         }
@@ -652,11 +678,16 @@ public class RunFlowManager
         });
         if (evt.choices != null) seq.choices.AddRange(evt.choices);
 
+        if (evt.id == "EVT-STG01-JIARUI")
+            gm.SetStageVisualMode(GameManager.StageVisualMode.EventJiarui);
+        else
+            gm.SetStageVisualMode(GameManager.StageVisualMode.EventProp, eventId: evt.id);
+
         gm.inquiryDialogueUI.ShowDialogue(seq, gm.MetaSave, (choice) =>
         {
             UnityEngine.Object.Destroy(seq);
             HandleEncounterChoice(evt, choice);
-        });
+        }, transparentUpperScene: true);
     }
 
     private void HandleEncounterChoice(EncounterEventData evt, DialogueChoiceEntry choice)
@@ -692,30 +723,46 @@ public class RunFlowManager
             }
         }
 
+        var deltaParts = new List<string>();
         if (useFallbackWater)
         {
             profile.ConsumeCleanWater(choice.fallbackWaterCost);
+            deltaParts.Add($"净水 -{choice.fallbackWaterCost}");
         }
         else if (choice.coalDelta != 0)
         {
             profile.totalGold = Mathf.Max(0, profile.totalGold + choice.coalDelta);
+            deltaParts.Add($"黑炭 {(choice.coalDelta > 0 ? "+" : "")}{choice.coalDelta}");
         }
 
         if (choice.waterDelta != 0)
         {
             profile.cleanWater = Mathf.Max(0, profile.cleanWater + choice.waterDelta);
             if (choice.waterDelta > 0 && gm.RunSave != null) gm.RunSave.runCleanWaterEarned += choice.waterDelta;
+            deltaParts.Add($"净水 {(choice.waterDelta > 0 ? "+" : "")}{choice.waterDelta}");
         }
         if (choice.hpDelta != 0)
+        {
             profile.currentHp = Mathf.Clamp(profile.currentHp + choice.hpDelta, 1, profile.GetFinalMaxLife());
+            deltaParts.Add($"生命 {(choice.hpDelta > 0 ? "+" : "")}{choice.hpDelta}");
+        }
         if (choice.mentalityDelta != 0)
+        {
             profile.runBonusMentality += choice.mentalityDelta;
+            deltaParts.Add($"心神 {(choice.mentalityDelta > 0 ? "+" : "")}{choice.mentalityDelta}");
+        }
         if (choice.grantNextBattleFocus)
+        {
             profile.hasCampfireFocusBuff = true;
+            deltaParts.Add("下战获得【集中】");
+        }
         if (!string.IsNullOrEmpty(choice.grantClueId))
             gm.MetaSave.UnlockClue(choice.grantClueId);
 
-        // P1-Batch2：根治奇遇奖励只进 storageEquipments 不自动装配的 Bug，并支持已装气阀时改抽精良遗物
+        LootRevealPayload revealPayload = null;
+        string deltaSummary = deltaParts.Count > 0 ? string.Join(" · ", deltaParts) : "未发生物资折损，稳妥前行。";
+
+        // P1-Batch2 + P2-B 4A：奇遇奖励全部接入获得物展示卡，完整传递 choice.resultLine
         if (choice.fallbackRareRelicIfValveEquipped && profile.equippedValve != null)
         {
             EquipmentData rareRelic = PickUnownedRareRelicFromCurrentStage(profile);
@@ -723,11 +770,16 @@ public class RunFlowManager
             {
                 string eqMsg = AcquireAndAutoEquipEquipment(profile, rareRelic, allowReplaceOccupied: false);
                 Debug.Log($"<color=#F2C14E>[2B 奇遇·改奖精良遗物] {eqMsg}</color>");
+                revealPayload = LootRevealPayload.FromEquipment(rareRelic, profile, "废土奇遇", eqMsg, GetStatusDatabase(), choice.resultLine);
             }
             else
             {
                 profile.totalGold += 35;
+                deltaParts.Add("黑炭 +35");
+                deltaSummary = string.Join(" · ", deltaParts);
                 Debug.Log("<color=#F2C14E>[2B 奇遇·改奖黑炭] 无未拥有精良遗物可用，改奖黑炭 +35。</color>");
+                revealPayload = LootRevealPayload.FromEventSummary(
+                    evt != null ? evt.eventTitle : "废土奇遇", "废土奇遇", "物资变动", deltaSummary, choice.resultLine);
             }
         }
         else if (!string.IsNullOrEmpty(choice.rewardAssetId) && gm.contentRegistry != null)
@@ -737,6 +789,7 @@ public class RunFlowManager
             {
                 string eqMsg = AcquireAndAutoEquipEquipment(profile, eq, allowReplaceOccupied: false);
                 Debug.Log($"<color=#F2C14E>[2B 奇遇奖励] {eqMsg}</color>");
+                revealPayload = LootRevealPayload.FromEquipment(eq, profile, "废土奇遇", eqMsg, GetStatusDatabase(), choice.resultLine);
             }
             else
             {
@@ -748,16 +801,26 @@ public class RunFlowManager
                         Debug.Log($"<color=#F2C14E>[2B 奇遇奖励] {skMsg}</color>");
                         SaveSystem.SaveMeta(gm.MetaSave);
                         gm.NotifyRunCurrencyOrProgressChanged();
-                        AdvanceStepAfterNonCombatNode();
+                        var owned = profile.flatDeckSkills != null ? profile.flatDeckSkills.Find(s => s != null && s.skillData == sk) : null;
+                        int skLv = owned != null ? owned.level : 1;
+                        var skPayload = LootRevealPayload.FromSkill(sk, skLv, "废土奇遇", skMsg, GetStatusDatabase(), choice.resultLine);
+                        ShowLootReveal(skPayload, AdvanceStepAfterNonCombatNode);
                     });
                     return;
                 }
             }
         }
 
+        if (revealPayload == null)
+        {
+            string destBadge = choice.grantNextBattleFocus || choice.mentalityDelta != 0 ? "状态 / 属性提升" : "奇遇结算";
+            revealPayload = LootRevealPayload.FromEventSummary(
+                evt != null ? evt.eventTitle : "废土奇遇", "废土奇遇", destBadge, deltaSummary, choice.resultLine);
+        }
+
         SaveSystem.SaveMeta(gm.MetaSave);
         gm.NotifyRunCurrencyOrProgressChanged();
-        AdvanceStepAfterNonCombatNode();
+        ShowLootReveal(revealPayload, AdvanceStepAfterNonCombatNode);
     }
 
     private EquipmentData PickUnownedRareRelicFromCurrentStage(PlayerProfile profile)
@@ -801,16 +864,21 @@ public class RunFlowManager
     /// </summary>
     public void PresentSkillUpgradePicker(int coalCost, Action<bool, string> onComplete)
     {
+        PresentSkillUpgradePicker(coalCost, (ok, msg, _) => onComplete?.Invoke(ok, msg));
+    }
+
+    public void PresentSkillUpgradePicker(int coalCost, Action<bool, string, SkillSlot> onComplete)
+    {
         var profile = gm.playerProfile;
         if (profile == null || gm.inquiryDialogueUI == null)
         {
-            onComplete?.Invoke(false, "当前无法进行淬招。");
+            onComplete?.Invoke(false, "当前无法进行淬招。", null);
             return;
         }
 
         if (profile.totalGold < coalCost)
         {
-            onComplete?.Invoke(false, $"黑炭不够，还差 {coalCost - profile.totalGold}。");
+            onComplete?.Invoke(false, $"黑炭不够，还差 {coalCost - profile.totalGold}。", null);
             return;
         }
 
@@ -825,7 +893,7 @@ public class RunFlowManager
 
         if (upgradeableIndices.Count == 0)
         {
-            onComplete?.Invoke(false, "当前没有可升阶的招式。");
+            onComplete?.Invoke(false, "当前没有可升阶的招式。", null);
             return;
         }
 
@@ -842,17 +910,23 @@ public class RunFlowManager
         {
             int idx = upgradeableIndices[k];
             var slot = profile.flatDeckSkills[idx];
+            int nextLv = Mathf.Min(3, slot.level + 1);
+            int nextCost = slot.skillData.GetStaminaCost(nextLv);
             seq.choices.Add(new DialogueChoiceEntry
             {
-                choiceText = $"槽{idx + 1}：{slot.skillData.skillName}（Lv.{slot.level} → Lv.{slot.level + 1}）",
-                rewardAssetId = $"UPGRADE_SLOT:{idx}"
+                choiceText = $"槽{idx + 1}：{slot.skillData.skillName}（Lv.{slot.level} → Lv.{nextLv}）",
+                rewardAssetId = $"UPGRADE_SLOT:{idx}",
+                runtimeTooltipPayload = SMDTooltipFormatter.BuildSkillPayload(
+                    slot.skillData, nextLv, nextCost, GetStatusDatabase(),
+                    $"升阶预览 Lv.{slot.level} → Lv.{nextLv}")
             });
         }
 
         seq.choices.Add(new DialogueChoiceEntry
         {
             choiceText = "暂不升级（返回）",
-            rewardAssetId = "UPGRADE_CANCEL"
+            rewardAssetId = "UPGRADE_CANCEL",
+            runtimeVisualState = SMDButtonVisualState.Available
         });
 
         gm.inquiryDialogueUI.ShowDialogue(seq, gm.MetaSave, (chosen) =>
@@ -868,19 +942,19 @@ public class RunFlowManager
                 {
                     if (!profile.ConsumeGold(coalCost))
                     {
-                        onComplete?.Invoke(false, $"黑炭不够，还差 {coalCost - profile.totalGold}。");
+                        onComplete?.Invoke(false, $"黑炭不够，还差 {coalCost - profile.totalGold}。", null);
                         return;
                     }
                     target.level = Mathf.Min(3, target.level + 1);
                     gm.NotifyRunCurrencyOrProgressChanged();
                     Debug.Log($"<color=#F2C14E>[黑炭淬招] 《{target.skillData.skillName}》升至 Lv.{target.level}（消耗 {coalCost} 黑炭）。</color>");
-                    onComplete?.Invoke(true, $"《{target.skillData.skillName}》已升至 Lv.{target.level}！");
+                    onComplete?.Invoke(true, $"《{target.skillData.skillName}》已升至 Lv.{target.level}！", target);
                     return;
                 }
             }
 
-            onComplete?.Invoke(false, "未进行淬招。");
-        });
+            onComplete?.Invoke(false, "未进行淬招。", null);
+        }, transparentUpperScene: true);
     }
 
     private void OpenStageMerchant(StageNodeMapData stage)
@@ -1111,6 +1185,8 @@ public class RunFlowManager
 
     private void PresentSliceMerchantShelf(StageNodeMapData stage, List<MerchantShelfOffer> offers, string npcLine)
     {
+        gm.SetStageVisualMode(GameManager.StageVisualMode.MerchantXiaoyu);
+
         var profile = gm.playerProfile;
         var seq = ScriptableObject.CreateInstance<DialogueSequenceData>();
         seq.id = "DLG-MERCHANT-XIAOYU-SLICE";
@@ -1128,42 +1204,99 @@ public class RunFlowManager
         for (int i = 0; i < offers.Count; i++)
         {
             var offer = offers[i];
-            if (offer.sold) continue;
-            if (offer.isSkillUpgrade && !HasUpgradeableDeckSkill(profile)) continue;
+            string baseLabel;
+            SMDTooltipPayload tooltipPayload = null;
+            StatusDatabase statusDb = GetStatusDatabase();
 
-            string label;
             if (offer.isSkillUpgrade)
             {
-                label = $"黑炭淬招：自选1招升阶（{offer.price}炭）";
+                baseLabel = $"黑炭淬招：自选1招升阶（{offer.price}炭）";
+                tooltipPayload = new SMDTooltipPayload
+                {
+                    title = "黑炭淬招",
+                    subtitle = $"服务 · {offer.price}炭",
+                    body = "消耗 35 黑炭，从出战招式中任选 1 招升阶（取消不扣炭）。",
+                    titleColor = SMDTooltipFormatter.ColorGold
+                };
             }
             else if (offer.isArmorRepair)
             {
-                label = $"炭炉修甲：护甲回满（{offer.price}炭 | 现{profile.currentExtraLife}/{maxArmor}）";
+                baseLabel = $"炭炉修甲：护甲回满（{offer.price}炭 | 现{profile.currentExtraLife}/{maxArmor}）";
+                tooltipPayload = new SMDTooltipPayload
+                {
+                    title = "炭炉修甲",
+                    subtitle = $"服务 · {offer.price}炭",
+                    body = $"消耗 {offer.price} 黑炭，将当前护甲耐久修补至上限（{profile.currentExtraLife} → {maxArmor}）。",
+                    titleColor = SMDTooltipFormatter.ColorAmber
+                };
             }
             else if (offer.skill != null)
             {
-                label = $"买招：{offer.skill.skillName}（{offer.price}炭）";
+                baseLabel = $"买招：{offer.skill.skillName}（{offer.price}炭）";
+                var owned = profile.flatDeckSkills != null ? profile.flatDeckSkills.Find(s => s != null && s.skillData == offer.skill) : null;
+                int previewLv = owned != null ? Mathf.Min(3, owned.level + 1) : 1;
+                string note = owned != null ? $"已持有·购后升Lv.{previewLv} · {offer.price}炭" : $"售价 {offer.price}炭";
+                tooltipPayload = SMDTooltipFormatter.BuildSkillPayload(
+                    offer.skill, previewLv, offer.skill.GetStaminaCost(previewLv), statusDb, note);
             }
             else if (offer.consumableItem != null)
             {
-                label = $"买物：{offer.consumableItem.skillName}（{offer.price}炭）";
+                baseLabel = $"买物：{offer.consumableItem.skillName}（{offer.price}炭）";
+                tooltipPayload = SMDTooltipFormatter.BuildSkillPayload(
+                    offer.consumableItem, 1, offer.consumableItem.GetStaminaCost(1), statusDb, $"消耗品 · 售价 {offer.price}炭");
             }
             else
             {
-                label = $"买器：{offer.equip.equipName}（{offer.price}炭）";
+                baseLabel = $"买器：{offer.equip.equipName}（{offer.price}炭）";
+                tooltipPayload = SMDTooltipFormatter.BuildEquipmentPayload(
+                    offer.equip, profile, includeLoadPreview: true, statusDb);
+            }
+
+            // P2-B 3同意：已售罄留位标 Completed，缺额/满甲/满阶标 Unavailable + 红字，全程保留长按浮窗
+            SMDButtonVisualState visualState = SMDButtonVisualState.Available;
+            bool forceDisabled = false;
+            string label = baseLabel;
+
+            if (offer.sold)
+            {
+                visualState = SMDButtonVisualState.Completed;
+                forceDisabled = true;
+                label = $"✓ 已售罄 · {baseLabel}";
+            }
+            else if (offer.isSkillUpgrade && !HasUpgradeableDeckSkill(profile))
+            {
+                visualState = SMDButtonVisualState.Unavailable;
+                forceDisabled = true;
+                label = $"{baseLabel} <color=#D93829>招式已满阶</color>";
+            }
+            else if (offer.isArmorRepair && (maxArmor <= 0 || profile.currentExtraLife >= maxArmor))
+            {
+                visualState = SMDButtonVisualState.Unavailable;
+                forceDisabled = true;
+                label = $"{baseLabel} <color=#D93829>甲已满</color>";
+            }
+            else if (profile.totalGold < offer.price)
+            {
+                visualState = SMDButtonVisualState.Unavailable;
+                forceDisabled = true;
+                label = $"{baseLabel} <color=#D93829>差 {offer.price - profile.totalGold} 炭</color>";
             }
 
             seq.choices.Add(new DialogueChoiceEntry
             {
                 choiceText = label,
-                rewardAssetId = $"MERCHANT_OFFER:{i}"
+                rewardAssetId = $"MERCHANT_OFFER:{i}",
+                runtimeTooltipPayload = tooltipPayload,
+                runtimeVisualState = visualState,
+                runtimeForceNonInteractable = forceDisabled
             });
         }
 
         seq.choices.Add(new DialogueChoiceEntry
         {
             choiceText = $"告别离去（持有 {profile.totalGold} 黑炭）",
-            rewardAssetId = "MERCHANT_LEAVE"
+            rewardAssetId = "MERCHANT_LEAVE",
+            runtimeVisualState = SMDButtonVisualState.Primary
         });
 
         gm.inquiryDialogueUI.ShowDialogue(seq, gm.MetaSave, (chosen) =>
@@ -1189,7 +1322,7 @@ public class RunFlowManager
             }
 
             AdvanceStepAfterNonCombatNode();
-        });
+        }, transparentUpperScene: true);
     }
 
     private void TryPurchaseSliceMerchantOfferInteractive(MerchantShelfOffer offer, int maxArmor, Action<string> onComplete)
@@ -1201,9 +1334,20 @@ public class RunFlowManager
         {
             if (!HasUpgradeableDeckSkill(profile)) { onComplete?.Invoke("招式都到顶啦。"); return; }
             if (profile.totalGold < offer.price) { onComplete?.Invoke($"黑炭不够，还差 {offer.price - profile.totalGold}。"); return; }
-            PresentSkillUpgradePicker(offer.price, (upgraded, msg) =>
+            PresentSkillUpgradePicker(offer.price, (upgraded, msg, upgradedSlot) =>
             {
-                if (upgraded) offer.sold = true;
+                if (upgraded)
+                {
+                    offer.sold = true;
+                    if (upgradedSlot != null && upgradedSlot.skillData != null)
+                    {
+                        var payload = LootRevealPayload.FromSkill(
+                            upgradedSlot.skillData, upgradedSlot.level, "黑炭淬招",
+                            $"已升至 Lv.{upgradedSlot.level}", GetStatusDatabase());
+                        ShowLootReveal(payload, () => onComplete?.Invoke($"{msg}余 {profile.totalGold} 黑炭。"));
+                        return;
+                    }
+                }
                 onComplete?.Invoke($"{msg}余 {profile.totalGold} 黑炭。");
             });
             return;
@@ -1234,7 +1378,10 @@ public class RunFlowManager
             {
                 gm.NotifyRunCurrencyOrProgressChanged();
                 Debug.Log($"<color=#F2C14E>[4B 笑语行商] 购入招式《{offer.skill.skillName}》→ {equipMsg}（剩余黑炭 {profile.totalGold}）。</color>");
-                onComplete?.Invoke($"{equipMsg}，余 {profile.totalGold} 黑炭。");
+                var owned = profile.flatDeckSkills != null ? profile.flatDeckSkills.Find(s => s != null && s.skillData == offer.skill) : null;
+                int skLv = owned != null ? owned.level : 1;
+                var payload = LootRevealPayload.FromSkill(offer.skill, skLv, "行商购入", equipMsg, GetStatusDatabase());
+                ShowLootReveal(payload, () => onComplete?.Invoke($"{equipMsg}，余 {profile.totalGold} 黑炭。"));
             });
             return;
         }
@@ -1243,12 +1390,21 @@ public class RunFlowManager
         {
             if (profile.equippedItems == null) profile.equippedItems = new List<SkillSlot>();
             var existingItem = profile.equippedItems.Find(s => s != null && s.skillData == offer.consumableItem);
-            if (existingItem != null) existingItem.quantity += 1;
-            else profile.equippedItems.Add(new SkillSlot { skillData = offer.consumableItem, level = 1, quantity = 1 });
+            int newQty = 1;
+            if (existingItem != null)
+            {
+                existingItem.quantity += 1;
+                newQty = existingItem.quantity;
+            }
+            else
+            {
+                profile.equippedItems.Add(new SkillSlot { skillData = offer.consumableItem, level = 1, quantity = 1 });
+            }
             offer.sold = true;
             gm.NotifyRunCurrencyOrProgressChanged();
             Debug.Log($"<color=#F2C14E>[4B 笑语行商] 购入消耗品《{offer.consumableItem.skillName}》+1（剩余黑炭 {profile.totalGold}）。</color>");
-            onComplete?.Invoke($"收下《{offer.consumableItem.skillName}》+1，余 {profile.totalGold} 黑炭。");
+            var payload = LootRevealPayload.FromSkill(offer.consumableItem, 1, "行商购入", $"已入行囊（×{newQty}）", GetStatusDatabase());
+            ShowLootReveal(payload, () => onComplete?.Invoke($"收下《{offer.consumableItem.skillName}》+1，余 {profile.totalGold} 黑炭。"));
             return;
         }
 
@@ -1258,7 +1414,8 @@ public class RunFlowManager
             offer.sold = true;
             gm.NotifyRunCurrencyOrProgressChanged();
             Debug.Log($"<color=#F2C14E>[4B 笑语行商] 购入《{offer.equip.equipName}》→ {equipMsg}（剩余黑炭 {profile.totalGold}）。</color>");
-            onComplete?.Invoke($"{equipMsg}，余 {profile.totalGold} 黑炭。");
+            var payload = LootRevealPayload.FromEquipment(offer.equip, profile, "行商购入", equipMsg, GetStatusDatabase());
+            ShowLootReveal(payload, () => onComplete?.Invoke($"{equipMsg}，余 {profile.totalGold} 黑炭。"));
             return;
         }
 
@@ -1329,15 +1486,22 @@ public class RunFlowManager
         });
 
         int slotCount = Mathf.Min(5, profile.flatDeckSkills.Count);
+        StatusDatabase swapStatusDb = GetStatusDatabase();
         for (int i = 0; i < slotCount; i++)
         {
             var oldSlot = profile.flatDeckSkills[i];
             string oldName = oldSlot != null && oldSlot.skillData != null ? oldSlot.skillData.skillName : "空槽";
             int oldLvl = oldSlot != null ? oldSlot.level : 1;
+            SMDTooltipPayload swapTip = (oldSlot != null && oldSlot.skillData != null)
+                ? SMDTooltipFormatter.BuildSkillPayload(
+                    oldSlot.skillData, oldLvl, oldSlot.skillData.GetStaminaCost(oldLvl), swapStatusDb,
+                    $"将被替换为《{skill.skillName}》")
+                : null;
             seq.choices.Add(new DialogueChoiceEntry
             {
                 choiceText = $"替换槽{i + 1}：{oldName} Lv.{oldLvl}",
-                rewardAssetId = $"SWAP_SLOT:{i}"
+                rewardAssetId = $"SWAP_SLOT:{i}",
+                runtimeTooltipPayload = swapTip
             });
         }
 
@@ -1365,7 +1529,7 @@ public class RunFlowManager
 
             profile.storageSkillsAndItems.Add(new SkillSlot { skillData = skill, level = 1, quantity = 1 });
             onComplete?.Invoke($"已将《{skill.skillName}》收入行囊");
-        });
+        }, transparentUpperScene: true);
     }
 
     public string AcquireAndAutoEquipEquipment(PlayerProfile profile, EquipmentData eq, bool allowReplaceOccupied)
@@ -1615,12 +1779,32 @@ public class RunFlowManager
             text = lineText
         });
 
+        StatusDatabase draftStatusDb = GetStatusDatabase();
         for (int i = 0; i < options.Count; i++)
         {
+            var opt = options[i];
+            SMDTooltipPayload optTooltip = null;
+            if (opt.skill != null)
+            {
+                var owned = gm.playerProfile != null && gm.playerProfile.flatDeckSkills != null
+                    ? gm.playerProfile.flatDeckSkills.Find(s => s != null && s.skillData == opt.skill)
+                    : null;
+                int previewLv = owned != null ? Mathf.Min(3, owned.level + 1) : 1;
+                string note = owned != null ? $"已持有·选后升Lv.{previewLv}" : null;
+                optTooltip = SMDTooltipFormatter.BuildSkillPayload(
+                    opt.skill, previewLv, opt.skill.GetStaminaCost(previewLv), draftStatusDb, note);
+            }
+            else if (opt.equip != null)
+            {
+                optTooltip = SMDTooltipFormatter.BuildEquipmentPayload(
+                    opt.equip, gm.playerProfile, includeLoadPreview: true, draftStatusDb);
+            }
+
             seq.choices.Add(new DialogueChoiceEntry
             {
-                choiceText = FormatRewardOptionLabel(options[i]),
-                rewardAssetId = $"BATTLE_REWARD:{i}"
+                choiceText = FormatRewardOptionLabel(opt),
+                rewardAssetId = $"BATTLE_REWARD:{i}",
+                runtimeTooltipPayload = optTooltip
             });
         }
 
@@ -1654,13 +1838,19 @@ public class RunFlowManager
                         AcquireSkillInteractive(gm.playerProfile, picked.skill, (resultMsg) =>
                         {
                             Debug.Log($"<color=#F2C14E>[#5-A 战后三选一·第{currentRound}轮] {resultMsg}</color>");
-                            advanceNext();
+                            var owned = gm.playerProfile != null && gm.playerProfile.flatDeckSkills != null
+                                ? gm.playerProfile.flatDeckSkills.Find(s => s != null && s.skillData == picked.skill)
+                                : null;
+                            int skLv = owned != null ? owned.level : 1;
+                            var payload = LootRevealPayload.FromSkill(picked.skill, skLv, "战后战利", resultMsg, draftStatusDb);
+                            ShowLootReveal(payload, advanceNext);
                         });
                         return;
                     }
                     string equipMsg = AcquireAndAutoEquipEquipment(gm.playerProfile, picked.equip, allowReplaceOccupied: false);
                     Debug.Log($"<color=#F2C14E>[#5-A 战后三选一·第{currentRound}轮] {equipMsg}</color>");
-                    advanceNext();
+                    var eqPayload = LootRevealPayload.FromEquipment(picked.equip, gm.playerProfile, "战后战利", equipMsg, draftStatusDb);
+                    ShowLootReveal(eqPayload, advanceNext);
                     return;
                 }
             }
@@ -1786,19 +1976,24 @@ public class RunFlowManager
 
         if (relicIndices.Count > 0)
         {
+            StatusDatabase k1StatusDb = GetStatusDatabase();
             seq.lines.Add(new DialogueLineEntry { speakerName = "弃器投炉", text = "择一件已戴遗物投入旧炉：" });
             for (int k = 0; k < relicIndices.Count; k++)
             {
                 int idx = relicIndices[k];
+                var relic = profile.equippedAccessories[idx];
                 seq.choices.Add(new DialogueChoiceEntry
                 {
-                    choiceText = $"投入遗物：{profile.equippedAccessories[idx].equipName}",
-                    rewardAssetId = $"K1_RELIC:{idx}"
+                    choiceText = $"投入遗物：{relic.equipName}",
+                    rewardAssetId = $"K1_RELIC:{idx}",
+                    runtimeTooltipPayload = SMDTooltipFormatter.BuildEquipmentPayload(
+                        relic, profile, includeLoadPreview: false, k1StatusDb)
                 });
             }
         }
         else if (highSkillRefs.Count > 0)
         {
+            StatusDatabase k1StatusDb = GetStatusDatabase();
             seq.lines.Add(new DialogueLineEntry { speakerName = "弃器投炉", text = "无遗物可弃，择一门招式降阶：" });
             for (int k = 0; k < highSkillRefs.Count; k++)
             {
@@ -1806,7 +2001,10 @@ public class RunFlowManager
                 seq.choices.Add(new DialogueChoiceEntry
                 {
                     choiceText = $"降级招式：{sl.skillData.skillName} Lv.{sl.level}→Lv.{sl.level - 1}",
-                    rewardAssetId = $"K1_SKILL:{k}"
+                    rewardAssetId = $"K1_SKILL:{k}",
+                    runtimeTooltipPayload = SMDTooltipFormatter.BuildSkillPayload(
+                        sl.skillData, sl.level, sl.skillData.GetStaminaCost(sl.level), k1StatusDb,
+                        $"投炉后降为 Lv.{sl.level - 1}")
                 });
             }
         }
@@ -1860,7 +2058,7 @@ public class RunFlowManager
 
             CompleteK1EmberSeedLighting();
             onResolved?.Invoke(true, "余烬种燃起，镇岁剑发出低沉一鸣。");
-        });
+        }, transparentUpperScene: true);
     }
 
     public void ExecuteK1EmberSacrifice(K1SacrificeOption option)

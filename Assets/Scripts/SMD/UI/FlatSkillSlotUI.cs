@@ -5,9 +5,9 @@ using UnityEngine.UI;
 
 /// <summary>
 /// B-UI-1 底部扁平招式单槽（对应 UI_Contract_M1 第 3.2 节）：
-/// 短按直接出招，长按（>= 0.35s）浮出半透明详情贴士，零二级弹窗。
+/// 短按直接出招，长按（>= 0.30s · 3A 统一）浮出全局详情贴士并拦截松手点击，零二级弹窗。
 /// </summary>
-public class FlatSkillSlotUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
+public class FlatSkillSlotUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler, IDragHandler
 {
     [Header("UI Elements")]
     public Button slotButton;
@@ -19,17 +19,21 @@ public class FlatSkillSlotUI : MonoBehaviour, IPointerDownHandler, IPointerUpHan
     public GameObject unavailableOverlay;
     public GameObject stanceActiveHighlight;
 
-    [Header("长按阈值 (秒)")]
-    public float longPressThreshold = 0.35f;
+    [Header("长按阈值 (秒 · 3A 统一 0.30s)")]
+    public float longPressThreshold = 0.30f;
+    public float dragCancelDistance = 18f;
 
     private SkillSlot boundSlot;
     private bool isUsable;
     private bool isPointerDown;
     private bool longPressTriggered;
     private float pointerDownTimer;
+    private Vector2 pressStartPos;
+    private PointerEventData activePointerEvent;
 
     private Action<SkillSlot> onTapCast;
-    private Action<SkillSlot> onLongPressStart;
+    private Action<SkillSlot> onLongPressStartLegacy;
+    private Action<SkillSlot, RectTransform> onLongPressStartWithAnchor;
     private Action onLongPressEnd;
 
     private static readonly Color BasicFrameColor = new Color(0.45f, 0.43f, 0.41f);
@@ -40,10 +44,25 @@ public class FlatSkillSlotUI : MonoBehaviour, IPointerDownHandler, IPointerUpHan
     public void Bind(SkillSlot slot, int actualStaminaCost, bool usable, bool isActiveStance,
                      Action<SkillSlot> tapCallback, Action<SkillSlot> holdStartCallback, Action holdEndCallback)
     {
+        onLongPressStartLegacy = holdStartCallback;
+        onLongPressStartWithAnchor = null;
+        BindInternal(slot, actualStaminaCost, usable, isActiveStance, tapCallback, holdEndCallback);
+    }
+
+    public void Bind(SkillSlot slot, int actualStaminaCost, bool usable, bool isActiveStance,
+                     Action<SkillSlot> tapCallback, Action<SkillSlot, RectTransform> holdStartCallback, Action holdEndCallback)
+    {
+        onLongPressStartLegacy = null;
+        onLongPressStartWithAnchor = holdStartCallback;
+        BindInternal(slot, actualStaminaCost, usable, isActiveStance, tapCallback, holdEndCallback);
+    }
+
+    private void BindInternal(SkillSlot slot, int actualStaminaCost, bool usable, bool isActiveStance,
+                              Action<SkillSlot> tapCallback, Action holdEndCallback)
+    {
         boundSlot = slot;
         isUsable = usable;
         onTapCast = tapCallback;
-        onLongPressStart = holdStartCallback;
         onLongPressEnd = holdEndCallback;
 
         if (slot == null || slot.skillData == null)
@@ -94,16 +113,38 @@ public class FlatSkillSlotUI : MonoBehaviour, IPointerDownHandler, IPointerUpHan
         if (pointerDownTimer >= longPressThreshold)
         {
             longPressTriggered = true;
-            onLongPressStart?.Invoke(boundSlot);
+            if (activePointerEvent != null)
+            {
+                activePointerEvent.eligibleForClick = false;
+                activePointerEvent.pointerPress = null;
+            }
+            if (onLongPressStartWithAnchor != null)
+                onLongPressStartWithAnchor.Invoke(boundSlot, transform as RectTransform);
+            else
+                onLongPressStartLegacy?.Invoke(boundSlot);
         }
     }
 
     public void OnPointerDown(PointerEventData eventData)
     {
         if (boundSlot == null) return;
+        activePointerEvent = eventData;
+        pressStartPos = eventData.position;
         isPointerDown = true;
         longPressTriggered = false;
         pointerDownTimer = 0f;
+    }
+
+    public void OnDrag(PointerEventData eventData)
+    {
+        if (!isPointerDown) return;
+        if (Vector2.Distance(eventData.position, pressStartPos) > dragCancelDistance)
+        {
+            isPointerDown = false;
+            if (longPressTriggered) onLongPressEnd?.Invoke();
+            longPressTriggered = false;
+            activePointerEvent = null;
+        }
     }
 
     public void OnPointerUp(PointerEventData eventData)
@@ -112,6 +153,11 @@ public class FlatSkillSlotUI : MonoBehaviour, IPointerDownHandler, IPointerUpHan
         isPointerDown = false;
         if (longPressTriggered)
         {
+            if (eventData != null)
+            {
+                eventData.eligibleForClick = false;
+                eventData.pointerPress = null;
+            }
             onLongPressEnd?.Invoke();
         }
         else if (isUsable)
@@ -119,6 +165,7 @@ public class FlatSkillSlotUI : MonoBehaviour, IPointerDownHandler, IPointerUpHan
             onTapCast?.Invoke(boundSlot);
         }
         longPressTriggered = false;
+        activePointerEvent = null;
     }
 
     public void OnPointerExit(PointerEventData eventData)
@@ -128,6 +175,15 @@ public class FlatSkillSlotUI : MonoBehaviour, IPointerDownHandler, IPointerUpHan
             isPointerDown = false;
             if (longPressTriggered) onLongPressEnd?.Invoke();
             longPressTriggered = false;
+            activePointerEvent = null;
         }
+    }
+
+    private void OnDisable()
+    {
+        if (longPressTriggered) onLongPressEnd?.Invoke();
+        isPointerDown = false;
+        longPressTriggered = false;
+        activePointerEvent = null;
     }
 }

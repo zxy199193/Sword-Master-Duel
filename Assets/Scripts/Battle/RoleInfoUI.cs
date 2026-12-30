@@ -29,6 +29,16 @@ public class RoleInfoUI : MonoBehaviour
     [Tooltip("敌方体力条从右到左排列（勾选）；玩家从左到右（不勾）")]
     public bool reverseOrder = false;
 
+    [Header("P2-A 数字体力模式")]
+    public bool useNumericStaminaBadge = false;
+    public Text numericStaminaText;
+    public Image numericStaminaBg;
+
+    private static readonly Color StaminaColorNormal = new Color(0.918f, 0.902f, 0.863f, 1f);       // #EAE6DC
+    private static readonly Color StaminaColorOverflow = new Color(0.949f, 0.757f, 0.306f, 1f);     // #F2C14E
+    private static readonly Color StaminaColorPreviewOk = new Color(0.910f, 0.545f, 0.180f, 1f);    // #E88B2E
+    private static readonly Color StaminaColorPreviewShort = new Color(0.851f, 0.220f, 0.161f, 1f); // #D93829
+
     [Header("Layout Settings")]
     [Tooltip("1点生命值对应的像素长度。比如填1，则100HP对应100宽（仅在 autoResizeHpBars=true 且非横向 Stretch 锚点时生效）")]
     public float hpToWidthMultiplier = 1f;
@@ -154,15 +164,45 @@ public class RoleInfoUI : MonoBehaviour
 
     private void UpdateStaminaUI()
     {
-        if (staminaIconContainer == null || staminaIconPrefab == null || targetEntity == null) return;
+        if (targetEntity == null) return;
+
+        if (useNumericStaminaBadge)
+        {
+            if (staminaIconContainer != null && staminaIconContainer.gameObject.activeSelf)
+                staminaIconContainer.gameObject.SetActive(false);
+
+            var cfg = CombatMath.ActiveConfig;
+            int baseStam = (cfg != null && cfg.useFixedTurnResetStamina && targetEntity.isPlayer)
+                ? Mathf.Max(1, cfg.fixedTurnResetBaseStamina)
+                : targetEntity.GetFinalMaxStamina();
+            int current = targetEntity.currentStamina;
+
+            if (numericStaminaText != null)
+            {
+                if (pendingStaminaCost > 0)
+                {
+                    int after = current - pendingStaminaCost;
+                    numericStaminaText.text = $"体 {current}→{after}";
+                    numericStaminaText.color = current >= pendingStaminaCost ? StaminaColorPreviewOk : StaminaColorPreviewShort;
+                }
+                else
+                {
+                    numericStaminaText.text = $"体 {current}/{baseStam}";
+                    numericStaminaText.color = current > baseStam ? StaminaColorOverflow : StaminaColorNormal;
+                }
+            }
+            return;
+        }
+
+        if (staminaIconContainer == null || staminaIconPrefab == null) return;
 
         int maxStamina     = targetEntity.GetFinalMaxStamina();
-        int current        = targetEntity.currentStamina;
+        int currentLegacy  = targetEntity.currentStamina;
 
         // 待用体力最多只能抵扣当前剩余体力（不会显示负数）
-        int actualPending  = Mathf.Min(pendingStaminaCost, current);
-        int actualAvailable = current - actualPending;     // 扣除待用后剩余的可用
-        int actualEmpty    = maxStamina - current;         // 真实空槽（当前体力外的空位）
+        int actualPending   = Mathf.Min(pendingStaminaCost, currentLegacy);
+        int actualAvailable = currentLegacy - actualPending;     // 扣除待用后剩余的可用
+        int actualEmpty     = maxStamina - currentLegacy;        // 真实空槽（当前体力外的空位）
 
         // 确保图标池数量与 maxStamina 相符
         EnsureIconPool(maxStamina);

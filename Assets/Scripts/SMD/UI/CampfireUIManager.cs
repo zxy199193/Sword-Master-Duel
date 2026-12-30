@@ -25,20 +25,35 @@ public class CampfireUIManager : MonoBehaviour
     public Text campNpcLineText;
     public Button leaveCampBtn;
 
+    [Header("P2-B 场景化顶栏与旧底板收起")]
+    public InRunTopBarUI inRunTopBar;
+    public Button quickLeaveBtn;
+    public GameObject legacyBackdropToHide;
+    public GameObject legacyVisualAreaToHide;
+
     private StageNodeMapData currentStage;
     private RunFlowManager runFlow;
     private bool actionTaken = false;
     private bool currentCanShowK1 = false;
+    private string completedActionKey = "";
 
     public void ShowCampfire(StageNodeMapData stage, bool canShowK1, RunFlowManager flow)
     {
         currentStage = stage;
         runFlow = flow;
         actionTaken = false;
+        completedActionKey = "";
         currentCanShowK1 = canShowK1;
 
         gameObject.SetActive(true);
         if (k1ChoicePanel != null) k1ChoicePanel.SetActive(false);
+        if (legacyBackdropToHide != null) legacyBackdropToHide.SetActive(false);
+        if (legacyVisualAreaToHide != null) legacyVisualAreaToHide.SetActive(false);
+        if (inRunTopBar != null)
+        {
+            if (inRunTopBar.gameObject != gameObject) inRunTopBar.gameObject.SetActive(true);
+            inRunTopBar.Refresh();
+        }
         SetStoveLit(false);
 
         if (campNpcLineText != null)
@@ -64,6 +79,7 @@ public class CampfireUIManager : MonoBehaviour
             {
                 if (actionTaken) return;
                 actionTaken = true;
+                completedActionKey = "REST";
                 runFlow.ExecuteCampfireRestHeal(currentStage);
                 SetStoveLit(true);
                 RefreshButtons(canShowK1);
@@ -76,18 +92,32 @@ public class CampfireUIManager : MonoBehaviour
             upgradeSkillBtn.onClick.AddListener(() =>
             {
                 if (actionTaken || currentStage == null || runFlow == null) return;
-                // P1-Batch2：隐藏营地主面板防穿透，复用统一自选淬招弹窗；取消不扣炭不耗行动权
+                // P1-Batch2 + P2-B：隐藏营地主面板防穿透，复用统一自选淬招弹窗；升级成功接展示卡
                 gameObject.SetActive(false);
-                runFlow.PresentSkillUpgradePicker(currentStage.campfireUpgradeCoalCost, (upgraded, msg) =>
+                runFlow.PresentSkillUpgradePicker(currentStage.campfireUpgradeCoalCost, (upgraded, msg, upgradedSlot) =>
                 {
-                    gameObject.SetActive(true);
                     if (upgraded)
                     {
                         actionTaken = true;
+                        completedActionKey = "UPGRADE";
                         SetStoveLit(true);
                         if (campNpcLineText != null && !string.IsNullOrEmpty(msg))
                             campNpcLineText.text = msg;
+
+                        if (upgradedSlot != null && upgradedSlot.skillData != null)
+                        {
+                            LootRevealPayload payload = LootRevealPayload.FromSkill(
+                                upgradedSlot.skillData, upgradedSlot.level, "炉边淬招",
+                                $"已升至 Lv.{upgradedSlot.level}", runFlow.GetStatusDatabasePublic());
+                            runFlow.ShowLootReveal(payload, () =>
+                            {
+                                gameObject.SetActive(true);
+                                RefreshButtons(canShowK1);
+                            });
+                            return;
+                        }
                     }
+                    gameObject.SetActive(true);
                     RefreshButtons(canShowK1);
                 });
             });
@@ -102,6 +132,7 @@ public class CampfireUIManager : MonoBehaviour
                 if (runFlow.ExecuteCampfireDrinkWater(currentStage))
                 {
                     actionTaken = true;
+                    completedActionKey = "WATER";
                     SetStoveLit(true);
                     RefreshButtons(canShowK1);
                 }
@@ -124,6 +155,16 @@ public class CampfireUIManager : MonoBehaviour
                 runFlow.AdvanceStepAfterNonCombatNode();
             });
         }
+
+        if (quickLeaveBtn != null)
+        {
+            quickLeaveBtn.onClick.RemoveAllListeners();
+            quickLeaveBtn.onClick.AddListener(() =>
+            {
+                gameObject.SetActive(false);
+                runFlow.AdvanceStepAfterNonCombatNode();
+            });
+        }
     }
 
     private void OpenK1SacrificeChoices()
@@ -132,6 +173,7 @@ public class CampfireUIManager : MonoBehaviour
         if (k1ChoicePanel == null || currentStage.k1SacrificeOptions == null || currentStage.k1SacrificeOptions.Count == 0)
         {
             actionTaken = true;
+            completedActionKey = "K1";
             runFlow.ExecuteK1EmberSacrifice(new K1SacrificeOption());
             SetStoveLit(true);
             RefreshButtons(false);
@@ -172,6 +214,7 @@ public class CampfireUIManager : MonoBehaviour
                 if (confirmed)
                 {
                     actionTaken = true;
+                    completedActionKey = "K1";
                     SetStoveLit(true);
                     if (campNpcLineText != null && !string.IsNullOrEmpty(msg)) campNpcLineText.text = msg;
                     RefreshButtons(false);
@@ -185,6 +228,7 @@ public class CampfireUIManager : MonoBehaviour
         }
 
         actionTaken = true;
+        completedActionKey = "K1";
         runFlow.ExecuteK1EmberSacrifice(opt);
         SetStoveLit(true);
         if (campNpcLineText != null) campNpcLineText.text = "余烬种燃起，镇岁剑发出低沉一鸣。";
@@ -195,47 +239,95 @@ public class CampfireUIManager : MonoBehaviour
     {
         if (stoveLitVisual != null) stoveLitVisual.SetActive(lit);
         if (stoveUnlitVisual != null) stoveUnlitVisual.SetActive(!lit);
+        GameManager.Instance?.SetStageVisualMode(GameManager.StageVisualMode.CampfireLaomei, campfireLit: lit);
     }
 
     private void RefreshButtons(bool canShowK1)
     {
         var profile = GameManager.Instance?.playerProfile;
+        if (inRunTopBar != null) inRunTopBar.Refresh();
+
         if (restHealBtn != null)
         {
-            restHealBtn.interactable = !actionTaken;
-            if (profile != null && currentStage != null)
-            {
-                int restHeal = Mathf.Max(5, Mathf.RoundToInt(profile.GetFinalMaxLife() * currentStage.campfireHealPct));
-                SetButtonLabel(restHealBtn, $"烤火喘息（回+{restHeal}HP·修满护甲）");
-            }
+            string baseLabel = profile != null && currentStage != null
+                ? $"烤火喘息（回+{Mathf.Max(5, Mathf.RoundToInt(profile.GetFinalMaxLife() * currentStage.campfireHealPct))}HP·修满护甲）"
+                : "烤火喘息";
+            if (completedActionKey == "REST")
+                SMDButtonVisualStyle.Apply(restHealBtn, SMDButtonVisualState.Completed, "✓ 已完成 · 烤火喘息");
+            else if (actionTaken)
+                SMDButtonVisualStyle.Apply(restHealBtn, SMDButtonVisualState.Unavailable, baseLabel);
+            else
+                SMDButtonVisualStyle.Apply(restHealBtn, SMDButtonVisualState.Available, baseLabel);
         }
+
         if (upgradeSkillBtn != null)
         {
-            upgradeSkillBtn.interactable = !actionTaken && profile != null && currentStage != null &&
-                                           profile.totalGold >= currentStage.campfireUpgradeCoalCost &&
-                                           runFlow != null && runFlow.HasUpgradeableDeckSkill(profile);
-            if (currentStage != null)
-            {
-                SetButtonLabel(upgradeSkillBtn, $"炉边淬招（{currentStage.campfireUpgradeCoalCost}黑炭自选升阶）");
-            }
+            int coalCost = currentStage != null ? currentStage.campfireUpgradeCoalCost : 0;
+            string baseLabel = $"炉边淬招（{coalCost}黑炭自选升阶）";
+            bool hasUpgradeable = runFlow != null && runFlow.HasUpgradeableDeckSkill(profile);
+            bool enoughCoal = profile != null && profile.totalGold >= coalCost;
+
+            if (completedActionKey == "UPGRADE")
+                SMDButtonVisualStyle.Apply(upgradeSkillBtn, SMDButtonVisualState.Completed, "✓ 已完成 · 炉边淬招");
+            else if (actionTaken)
+                SMDButtonVisualStyle.Apply(upgradeSkillBtn, SMDButtonVisualState.Unavailable, baseLabel);
+            else if (!hasUpgradeable)
+                SMDButtonVisualStyle.Apply(upgradeSkillBtn, SMDButtonVisualState.Unavailable, $"{baseLabel} <color=#D93829>已满阶</color>");
+            else if (!enoughCoal)
+                SMDButtonVisualStyle.Apply(upgradeSkillBtn, SMDButtonVisualState.Unavailable, $"{baseLabel} <color=#D93829>差 {coalCost - (profile != null ? profile.totalGold : 0)} 炭</color>");
+            else
+                SMDButtonVisualStyle.Apply(upgradeSkillBtn, SMDButtonVisualState.Available, baseLabel);
         }
+
         if (drinkWaterBtn != null)
         {
-            drinkWaterBtn.interactable = !actionTaken && profile != null && profile.cleanWater >= 1;
-            if (profile != null && currentStage != null)
+            string baseLabel = profile != null && currentStage != null
+                ? $"饮水调息（耗1水回+{Mathf.Max(10, Mathf.RoundToInt(profile.GetFinalMaxLife() * currentStage.campfireWaterHealPct))}HP·修满甲·集中）"
+                : "饮水调息";
+            bool hasWater = profile != null && profile.cleanWater >= 1;
+
+            if (completedActionKey == "WATER")
+                SMDButtonVisualStyle.Apply(drinkWaterBtn, SMDButtonVisualState.Completed, "✓ 已完成 · 饮水调息");
+            else if (actionTaken)
+                SMDButtonVisualStyle.Apply(drinkWaterBtn, SMDButtonVisualState.Unavailable, baseLabel);
+            else if (!hasWater)
+                SMDButtonVisualStyle.Apply(drinkWaterBtn, SMDButtonVisualState.Unavailable, $"{baseLabel} <color=#D93829>净水不足</color>");
+            else
+                SMDButtonVisualStyle.Apply(drinkWaterBtn, SMDButtonVisualState.Available, baseLabel);
+        }
+
+        if (k1EmberSacrificeBtn != null)
+        {
+            if (completedActionKey == "K1")
             {
-                int waterHeal = Mathf.Max(10, Mathf.RoundToInt(profile.GetFinalMaxLife() * currentStage.campfireWaterHealPct));
-                SetButtonLabel(drinkWaterBtn, $"饮水调息（耗1水回+{waterHeal}HP·修满甲·集中）");
+                k1EmberSacrificeBtn.gameObject.SetActive(true);
+                SMDButtonVisualStyle.Apply(k1EmberSacrificeBtn, SMDButtonVisualState.Completed, "✓ 已完成 · 投火点种");
+            }
+            else
+            {
+                k1EmberSacrificeBtn.gameObject.SetActive(canShowK1);
+                if (canShowK1)
+                {
+                    SMDButtonVisualStyle.Apply(
+                        k1EmberSacrificeBtn,
+                        actionTaken ? SMDButtonVisualState.Unavailable : SMDButtonVisualState.Primary,
+                        "投火点种");
+                }
             }
         }
-        if (k1EmberSacrificeBtn != null)
-            k1EmberSacrificeBtn.interactable = !actionTaken && canShowK1;
-    }
 
-    private static void SetButtonLabel(Button btn, string label)
-    {
-        if (btn == null) return;
-        Text txt = btn.GetComponentInChildren<Text>(true);
-        if (txt != null) txt.text = label;
+        if (leaveCampBtn != null)
+        {
+            if (actionTaken)
+                SMDButtonVisualStyle.Apply(leaveCampBtn, SMDButtonVisualState.Primary, "离开营地 · 迎战关底");
+            else
+                SMDButtonVisualStyle.Apply(leaveCampBtn, SMDButtonVisualState.Available, "直接离开");
+        }
+
+        if (quickLeaveBtn != null)
+        {
+            quickLeaveBtn.gameObject.SetActive(!actionTaken);
+            if (!actionTaken) SMDButtonVisualStyle.Apply(quickLeaveBtn, SMDButtonVisualState.Available, "直接离开");
+        }
     }
 }

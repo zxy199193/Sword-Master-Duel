@@ -79,6 +79,11 @@ MonoBehaviour:
   - intentType: 8
     icon: {fileID: 21300000, guid: 17c41c1cac0c2b047100c40d9d0991ed, type: 3}
     tintColor: {r: 1, g: 1, b: 1, a: 1}
+  baseAnchoredY: 940
+  bossFallbackLiftY: 220
+  maxAnchoredY: 1540
+  spriteHeadMarginY: 72
+  tooltipTrigger: {fileID: 5772577287987410746}
 --- !u!1 &200003
 GameObject:
   m_ObjectHideFlags: 0
@@ -90,6 +95,7 @@ GameObject:
   - component: {fileID: 200004}
   - component: {fileID: 200005}
   - component: {fileID: 200006}
+  - component: {fileID: 5772577287987410746}
   m_Layer: 5
   m_Name: IntentRoot
   m_TagString: Untagged
@@ -142,7 +148,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
   m_Color: {r: 0.11, g: 0.09, b: 0.12, a: 0.86}
-  m_RaycastTarget: 0
+  m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
@@ -158,6 +164,21 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &5772577287987410746
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 200003}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 65bfd9d8e7f5e6d4ebdd6832ad454021, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  longPressThreshold: 0.3
+  dragCancelDistance: 18
+  anchorOverride: {fileID: 0}
 --- !u!1 &200007
 GameObject:
   m_ObjectHideFlags: 0
@@ -375,9 +396,9 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_FontData:
-    m_Font: {fileID: 12800000, guid: 76acc3da1e95b9d489c3b3c8073790a6, type: 3}
-    m_FontSize: 30
-    m_FontStyle: 1
+    m_Font: {fileID: 12800000, guid: bddd3c96f77264149b729d700c1d0544, type: 3}
+    m_FontSize: 36
+    m_FontStyle: 0
     m_BestFit: 0
     m_MinSize: 14
     m_MaxSize: 64
@@ -401,7 +422,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_EffectColor: {r: 0.098, g: 0.086, b: 0.118, a: 0.9}
-  m_EffectDistance: {x: 2, y: -2}
+  m_EffectDistance: {x: 1, y: -1}
   m_UseGraphicAlpha: 1
 --- !u!1 &200020
 GameObject:
@@ -470,7 +491,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_FontData:
-    m_Font: {fileID: 12800000, guid: 76acc3da1e95b9d489c3b3c8073790a6, type: 3}
+    m_Font: {fileID: 12800000, guid: 4a6e53f19dfdd2045ad3ce8b730ff3cc, type: 3}
     m_FontSize: 20
     m_FontStyle: 0
     m_BestFit: 0
@@ -496,5 +517,5 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_EffectColor: {r: 0.098, g: 0.086, b: 0.118, a: 0.9}
-  m_EffectDistance: {x: 2, y: -2}
+  m_EffectDistance: {x: 1, y: -1}
   m_UseGraphicAlpha: 1

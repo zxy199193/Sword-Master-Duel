@@ -21,6 +21,10 @@ public class InquiryDialogueUI : MonoBehaviour
     public Button[] choiceButtons = new Button[3];
     public Text[] choiceLabels = new Text[3];
 
+    [Header("P2-B 场景化顶栏与上半屏暗幕")]
+    public InRunTopBarUI inRunTopBar;
+    public GameObject upperSceneDimOverlay;
+
     private List<DialogueLineEntry> activeLines;
     private List<DialogueChoiceEntry> activeChoices;
     private MetaSaveData activeMeta;
@@ -29,6 +33,11 @@ public class InquiryDialogueUI : MonoBehaviour
     private readonly List<Button> runtimeExtraChoiceButtons = new List<Button>();
 
     public void ShowDialogue(DialogueSequenceData sequence, MetaSaveData meta, Action<DialogueChoiceEntry> onComplete)
+    {
+        ShowDialogue(sequence, meta, onComplete, transparentUpperScene: false);
+    }
+
+    public void ShowDialogue(DialogueSequenceData sequence, MetaSaveData meta, Action<DialogueChoiceEntry> onComplete, bool transparentUpperScene)
     {
         if (sequence == null)
         {
@@ -46,6 +55,15 @@ public class InquiryDialogueUI : MonoBehaviour
         if (!gameObject.activeSelf) gameObject.SetActive(true);
         if (dialoguePanelRoot != null && dialoguePanelRoot != gameObject) dialoguePanelRoot.SetActive(true);
         transform.SetAsLastSibling();
+
+        if (upperSceneDimOverlay != null) upperSceneDimOverlay.SetActive(!transparentUpperScene);
+
+        if (inRunTopBar != null)
+        {
+            bool inRun = GameManager.Instance != null && GameManager.Instance.RunSave != null && GameManager.Instance.RunSave.hasActiveRun;
+            if (inRunTopBar.gameObject != gameObject) inRunTopBar.gameObject.SetActive(inRun);
+            if (inRun) inRunTopBar.Refresh();
+        }
 
         if (portraitImage != null)
         {
@@ -173,11 +191,17 @@ public class InquiryDialogueUI : MonoBehaviour
             if (btn == null) continue;
 
             bool unlocked = activeMeta == null || activeMeta.HasClue(choice.requiredClueId);
-            btn.gameObject.SetActive(true);
-            btn.interactable = unlocked;
+            bool blocked = !unlocked || choice.runtimeForceNonInteractable;
+            SMDButtonVisualState visualState = !unlocked ? SMDButtonVisualState.Unavailable : choice.runtimeVisualState;
+            string displayLabel = unlocked ? choice.choiceText : $"[线索未明] {choice.choiceText}";
 
-            // P1-Batch1：5 项以上（如满 5 招替换 6 选单 / 行商 5 选单）自动缩高按钮，防止溢出 ChoiceContainer 400px 高度
-            float targetBtnHeight = activeChoices.Count >= 5 ? 58f : 88f;
+            btn.gameObject.SetActive(true);
+
+            // P1-Batch1 + P2-B-Fix：动态高度适配低位 DialoguePanelRoot(476px) / ChoiceContainer(334px)
+            float targetBtnHeight = activeChoices.Count >= 6 ? 50f
+                                  : activeChoices.Count >= 5 ? 54f
+                                  : activeChoices.Count == 4 ? 68f
+                                  : 76f;
             var btnRect = btn.GetComponent<RectTransform>();
             if (btnRect != null)
             {
@@ -190,18 +214,45 @@ public class InquiryDialogueUI : MonoBehaviour
 
             if (lbl != null)
             {
-                lbl.text = unlocked ? choice.choiceText : $"[线索未明] {choice.choiceText}";
+                lbl.supportRichText = true;
+                lbl.text = displayLabel;
+            }
+
+            SMDButtonVisualStyle.Apply(btn, visualState, displayLabel, keepRaycastForTooltip: choice.runtimeTooltipPayload != null);
+
+            SMDLongPressTooltipTrigger tooltipTrigger = btn.GetComponent<SMDLongPressTooltipTrigger>();
+            if (choice.runtimeTooltipPayload != null)
+            {
+                if (tooltipTrigger == null) tooltipTrigger = btn.gameObject.AddComponent<SMDLongPressTooltipTrigger>();
+                tooltipTrigger.enabled = true;
+                tooltipTrigger.SetPayload(choice.runtimeTooltipPayload);
+            }
+            else if (tooltipTrigger != null)
+            {
+                tooltipTrigger.ClearPayload();
+                tooltipTrigger.enabled = false;
             }
 
             btn.onClick.RemoveAllListeners();
             var captured = choice;
-            btn.onClick.AddListener(() => CloseAndInvoke(captured));
+            var capturedTrigger = tooltipTrigger;
+            bool capturedBlocked = blocked;
+            btn.onClick.AddListener(() =>
+            {
+                if (capturedTrigger != null && capturedTrigger.ConsumeSuppressedClick()) return;
+                if (capturedBlocked) return;
+                CloseAndInvoke(captured);
+            });
         }
     }
 
     private void CloseAndInvoke(DialogueChoiceEntry chosen)
     {
+        SMDDetailTooltipPanel.HideActive();
         CleanupExtraChoiceButtons();
+
+        if (inRunTopBar != null && inRunTopBar.gameObject != gameObject)
+            inRunTopBar.gameObject.SetActive(false);
 
         // #3 安全隐藏：二者同节点或父子节点关系下均可彻底隐藏，且绝不误关挂有 Canvas/核心管理器的上级节点
         if (dialoguePanelRoot != null && dialoguePanelRoot != gameObject)

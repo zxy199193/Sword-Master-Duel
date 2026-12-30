@@ -18,6 +18,10 @@ public class StatusIconUI : MonoBehaviour, IPointerClickHandler
     public Text tooltipNameText;
     public Text tooltipDescText;
 
+    private StatusData cachedData;
+    private int cachedDuration;
+    private bool isDetailTooltipOpen;
+
     // ==========================================
     // 公共接口 (Public API)
     // ==========================================
@@ -28,6 +32,10 @@ public class StatusIconUI : MonoBehaviour, IPointerClickHandler
     public void Setup(StatusData data, int duration)
     {
         if (data == null) return;
+
+        cachedData = data;
+        cachedDuration = duration;
+        isDetailTooltipOpen = false;
 
         if (iconImage != null && data.icon != null)
             iconImage.sprite = data.icon;
@@ -51,6 +59,37 @@ public class StatusIconUI : MonoBehaviour, IPointerClickHandler
 
     public void OnPointerClick(PointerEventData eventData)
     {
+        // P2-B-Fix：优先走全局 SMDDetailTooltipPanel（自带顶边越界向下翻折与四边 24px 防裁切钳位）
+        SMDDetailTooltipPanel detailPanel = SMDDetailTooltipPanel.EnsureOrGetInstance();
+        if (detailPanel != null && cachedData != null)
+        {
+            bool wasOpenForMe = isDetailTooltipOpen ||
+                                (StatusTooltipManager.Instance != null &&
+                                 StatusTooltipManager.Instance.IsDetailTooltipOpenFor(this));
+
+            if (StatusTooltipManager.Instance != null)
+                StatusTooltipManager.Instance.CloseAllStatusIconTooltips();
+            else if (wasOpenForMe)
+                ForceCloseTooltip();
+
+            if (!wasOpenForMe)
+            {
+                var payload = new SMDTooltipPayload
+                {
+                    title = cachedData.statusName,
+                    subtitle = $"剩余 {cachedDuration} 回合",
+                    body = cachedData.description,
+                    titleColor = new Color32(0xF2, 0xC1, 0x4E, 0xFF)
+                };
+                detailPanel.Show(payload, transform as RectTransform);
+                isDetailTooltipOpen = true;
+                if (StatusTooltipManager.Instance != null)
+                    StatusTooltipManager.Instance.RegisterOpenDetailTooltip(this);
+            }
+            return;
+        }
+
+        // 向下兼容：场景无 SMDDetailTooltipPanel 时回退旧内嵌 tooltipNode
         if (tooltipNode == null) return;
 
         bool isOpen = tooltipNode.activeSelf;
@@ -74,6 +113,11 @@ public class StatusIconUI : MonoBehaviour, IPointerClickHandler
     /// </summary>
     public void ForceCloseTooltip()
     {
+        if (isDetailTooltipOpen)
+        {
+            isDetailTooltipOpen = false;
+            SMDDetailTooltipPanel.HideActive();
+        }
         if (tooltipNode != null)
             tooltipNode.SetActive(false);
     }

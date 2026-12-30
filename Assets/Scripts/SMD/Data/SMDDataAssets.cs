@@ -139,6 +139,9 @@ public class DialogueChoiceEntry
     public bool fallbackRareRelicIfValveEquipped = false;
     public string rewardAssetId;
     [TextArea] public string resultLine;
+    [NonSerialized] public SMDTooltipPayload runtimeTooltipPayload;
+    [NonSerialized] public SMDButtonVisualState runtimeVisualState = SMDButtonVisualState.Available;
+    [NonSerialized] public bool runtimeForceNonInteractable = false;
 }
 
 public enum DialogueTriggerContext

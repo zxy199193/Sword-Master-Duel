@@ -54,6 +54,13 @@ public class BattleManager : MonoBehaviour
     public Transform playerActionInfoAnchor;
     public Transform enemyActionInfoAnchor;
 
+    private readonly List<RectTransform> activePlayerPopups = new List<RectTransform>();
+    private readonly List<RectTransform> activeEnemyPopups = new List<RectTransform>();
+    private const float PopupMinVerticalSpacing = 48f;
+    private const float PopupMaxCanvasY = 1520f;
+    private const float PopupBaseHeadLiftY = 96f;
+    private const float PopupBossExtraHeadLiftY = 200f;
+
     [Header("特效预制体 (Effect Prefabs)")]
     public GameObject hitEffectPrefab;
     [Tooltip("不同命中区间的特效，索引 0-6 对应 Level0-Level6。留空则使用默认特效")]
@@ -512,7 +519,11 @@ public class BattleManager : MonoBehaviour
 
     public void NotifyEnemyIntentUpdated()
     {
-        if (enemyIntentUI != null) enemyIntentUI.RefreshIntent(currentEnemyIntent);
+        if (enemyIntentUI != null)
+        {
+            enemyIntentUI.BindEnemyVisual(enemyEntity);
+            enemyIntentUI.RefreshIntent(currentEnemyIntent);
+        }
         OnEnemyIntentUpdated?.Invoke(currentEnemyIntent);
     }
 
@@ -745,14 +756,14 @@ public class BattleManager : MonoBehaviour
         if (targetAnchor == null) return;
 
         GameObject popupObj = Instantiate(prefabToSpawn, targetAnchor);
-        Vector2 randomOffset = UnityEngine.Random.insideUnitCircle * 50f;
-        popupObj.transform.localPosition = new Vector3(randomOffset.x, randomOffset.y, 0);
         DamagePopup popup = popupObj.GetComponent<DamagePopup>();
         if (popup == null)
         {
             Destroy(popupObj);
             return;
         }
+        float jitterX = UnityEngine.Random.Range(-36f, 36f);
+        RegisterAndPositionPopup(isPlayerTakingDamage, targetAnchor, popup, jitterX);
         popup.Setup(textContent);
     }
 
@@ -768,13 +779,13 @@ public class BattleManager : MonoBehaviour
         if (targetAnchor == null) return;
 
         GameObject popupObj = Instantiate(infoPopupPrefab, targetAnchor);
-        popupObj.transform.localPosition = Vector3.zero;
         DamagePopup popup = popupObj.GetComponent<DamagePopup>();
         if (popup == null)
         {
             Destroy(popupObj);
             return;
         }
+        RegisterAndPositionPopup(isPlayer, targetAnchor, popup, 0f);
         popup.Setup(textContent);
     }
 
@@ -790,14 +801,166 @@ public class BattleManager : MonoBehaviour
         if (targetAnchor == null) return;
 
         GameObject popupObj = Instantiate(infoPopupPrefab, targetAnchor);
-        popupObj.transform.localPosition = Vector3.zero;
         DamagePopup popup = popupObj.GetComponent<DamagePopup>();
         if (popup == null)
         {
             Destroy(popupObj);
             return;
         }
+        RegisterAndPositionPopup(isPlayer, targetAnchor, popup, 0f);
         popup.Setup(textContent);
+    }
+
+    /// <summary>
+    /// P2-A #9：将新飘字落位到角色头顶上方（Boss/高立绘动态额外抬高），并把同侧已有旧飘字链式瞬时上推 >= 48px，消除重叠。
+    /// </summary>
+    private void RegisterAndPositionPopup(bool isPlayerSide, Transform targetAnchor, DamagePopup popup, float horizontalJitter)
+    {
+        if (targetAnchor == null || popup == null) return;
+        RectTransform rt = popup.transform as RectTransform;
+        if (rt == null)
+        {
+            popup.transform.localPosition = new Vector3(horizontalJitter, 0f, 0f);
+            return;
+        }
+
+        List<RectTransform> sideList = isPlayerSide ? activePlayerPopups : activeEnemyPopups;
+        sideList.RemoveAll(item => item == null);
+
+        bool anchorHasLayout = targetAnchor.GetComponent<UnityEngine.UI.LayoutGroup>() != null;
+        if (!anchorHasLayout)
+        {
+            BattleEntity entity = isPlayerSide ? playerEntity : enemyEntity;
+            float localSpawnY = ComputePopupHeadLiftLocalY(entity, targetAnchor, isPlayerSide);
+            rt.localPosition = new Vector3(horizontalJitter, localSpawnY, 0f);
+
+            RectTransform commonSpace = targetAnchor.parent as RectTransform;
+            if (commonSpace != null)
+            {
+                float newSpaceY = commonSpace.InverseTransformPoint(rt.position).y;
+                var existing = new List<KeyValuePair<RectTransform, float>>();
+                for (int i = 0; i < sideList.Count; i++)
+                {
+                    RectTransform ex = sideList[i];
+                    if (ex == null) continue;
+                    if (ex.parent != null && ex.parent.GetComponent<UnityEngine.UI.LayoutGroup>() != null) continue;
+                    existing.Add(new KeyValuePair<RectTransform, float>(ex, commonSpace.InverseTransformPoint(ex.position).y));
+                }
+
+                existing.Sort((a, b) => a.Value.CompareTo(b.Value));
+
+                float minRequiredY = newSpaceY + PopupMinVerticalSpacing;
+                bool pushing = false;
+                for (int i = 0; i < existing.Count; i++)
+                {
+                    RectTransform ex = existing[i].Key;
+                    float exY = existing[i].Value;
+                    if (!pushing && exY > newSpaceY - PopupMinVerticalSpacing)
+                        pushing = true;
+
+                    if (pushing)
+                    {
+                        if (exY < minRequiredY)
+                        {
+                            Vector3 spacePos = commonSpace.InverseTransformPoint(ex.position);
+                            spacePos.y = minRequiredY;
+                            ex.position = commonSpace.TransformPoint(spacePos);
+                            exY = minRequiredY;
+                        }
+                        minRequiredY = exY + PopupMinVerticalSpacing;
+                    }
+                }
+            }
+        }
+
+        sideList.Add(rt);
+        popup.onDestroyed += (destroyedRt) => sideList.Remove(destroyedRt);
+    }
+
+    private float ComputePopupHeadLiftLocalY(BattleEntity entity, Transform targetAnchor, bool isPlayerSide)
+    {
+        bool isTallOrBoss = entity != null && entity.roleData != null &&
+                            (entity.roleData.IsAnyBoss || (entity.roleData.roleModel != null && entity.roleData.roleModel.rect.height > 90f));
+        float fallbackLift = isTallOrBoss ? PopupBossExtraHeadLiftY : PopupBaseHeadLiftY;
+
+        Canvas rootCanvas = targetAnchor.GetComponentInParent<Canvas>();
+        RectTransform canvasRt = rootCanvas != null ? rootCanvas.transform as RectTransform : targetAnchor.parent as RectTransform;
+        Camera canvasCam = (rootCanvas != null && rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay)
+            ? rootCanvas.worldCamera
+            : null;
+
+        // P2-A-Polish：敌方飘字避让已抬升的 UI_EnemyIntent_V2 意图框，防止与庞三等头顶意图重叠
+        float minIntentAvoidCanvasY = float.NegativeInfinity;
+        if (!isPlayerSide && enemyIntentUI != null && enemyIntentUI.gameObject.activeInHierarchy &&
+            (enemyIntentUI.intentRoot == null || enemyIntentUI.intentRoot.activeInHierarchy) &&
+            canvasRt != null)
+        {
+            RectTransform intentRt = (enemyIntentUI.intentRoot != null &&
+                                      enemyIntentUI.intentRoot.transform is RectTransform ir &&
+                                      ir.rect.height > 1f)
+                ? ir
+                : (enemyIntentUI.transform as RectTransform);
+            if (intentRt != null)
+            {
+                Vector3 topWorld = intentRt.TransformPoint(new Vector3(0f, intentRt.rect.yMax, 0f));
+                float intentTopCanvasY = canvasRt.InverseTransformPoint(topWorld).y - canvasRt.rect.yMin;
+                minIntentAvoidCanvasY = intentTopCanvasY + 36f;
+            }
+        }
+
+        if (entity != null && Camera.main != null && canvasRt != null)
+        {
+            SpriteRenderer[] renderers = entity.GetComponentsInChildren<SpriteRenderer>(false);
+            SpriteRenderer best = null;
+            float bestHeight = 0f;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                SpriteRenderer sr = renderers[i];
+                if (sr == null || !sr.enabled || sr.sprite == null) continue;
+                string n = sr.gameObject.name;
+                if (n.IndexOf("Shadow", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("VFX", StringComparison.OrdinalIgnoreCase) >= 0)
+                    continue;
+                if (sr.bounds.size.y > bestHeight)
+                {
+                    bestHeight = sr.bounds.size.y;
+                    best = sr;
+                }
+            }
+
+            if (best != null)
+            {
+                Vector3 headWorld = new Vector3(best.bounds.center.x, best.bounds.max.y, best.bounds.center.z);
+                Vector2 screenPos = Camera.main.WorldToScreenPoint(headWorld);
+                if (RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRt, screenPos, canvasCam, out Vector2 canvasLocal))
+                {
+                    float headCanvasY = (canvasLocal.y - canvasRt.rect.yMin) + 48f;
+                    if (!float.IsNegativeInfinity(minIntentAvoidCanvasY))
+                        headCanvasY = Mathf.Max(headCanvasY, minIntentAvoidCanvasY);
+                    headCanvasY = Mathf.Min(PopupMaxCanvasY, headCanvasY);
+                    Vector3 clampedWorld = canvasRt.TransformPoint(new Vector3(canvasLocal.x, canvasRt.rect.yMin + headCanvasY, 0f));
+                    return targetAnchor.InverseTransformPoint(clampedWorld).y;
+                }
+            }
+        }
+
+        if (canvasRt != null)
+        {
+            Vector3 candidateWorld = targetAnchor.TransformPoint(new Vector3(0f, fallbackLift, 0f));
+            Vector3 candidateCanvasLocal = canvasRt.InverseTransformPoint(candidateWorld);
+            float candidateCanvasY = candidateCanvasLocal.y - canvasRt.rect.yMin;
+            float targetCanvasY = candidateCanvasY;
+            if (!float.IsNegativeInfinity(minIntentAvoidCanvasY))
+                targetCanvasY = Mathf.Max(targetCanvasY, minIntentAvoidCanvasY);
+            targetCanvasY = Mathf.Min(PopupMaxCanvasY, targetCanvasY);
+            if (!Mathf.Approximately(targetCanvasY, candidateCanvasY))
+            {
+                Vector3 clampedWorld = canvasRt.TransformPoint(new Vector3(candidateCanvasLocal.x, canvasRt.rect.yMin + targetCanvasY, 0f));
+                return targetAnchor.InverseTransformPoint(clampedWorld).y;
+            }
+        }
+
+        return fallbackLift;
     }
 
     private string GetSkillNameColored(SkillData skill)
@@ -828,6 +991,9 @@ public class BattleManager : MonoBehaviour
 
     public void ClearAllPopups()
     {
+        activePlayerPopups.Clear();
+        activeEnemyPopups.Clear();
+
         Transform[] allAnchors = new Transform[]
         {
             playerGeneralAnchor, enemyGeneralAnchor,

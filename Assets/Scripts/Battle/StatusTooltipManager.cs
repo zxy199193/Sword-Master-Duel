@@ -25,6 +25,8 @@ public class StatusTooltipManager : MonoBehaviour
 
     // 当前已打开内嵌浮窗的 StatusIconUI（同屏同时只允许1个）
     private StatusIconUI openStatusIcon;
+    // P2-B-Fix：当前已打开全局 SMDDetailTooltipPanel 的 StatusIconUI
+    private StatusIconUI openDetailTooltipIcon;
 
     // ==========================================
     // Unity Lifecycle
@@ -59,6 +61,13 @@ public class StatusTooltipManager : MonoBehaviour
         {
             // 将屏幕点击位置进行射线检测：浮窗内点击则保留，外部则关闭
             if (!IsPointerOverObject(openStatusIcon.tooltipNode))
+                CloseAllStatusIconTooltips();
+        }
+
+        // ── 关闭 StatusIconUI 打开的全局 SMDDetailTooltipPanel ──
+        if (openDetailTooltipIcon != null)
+        {
+            if (!IsPointerOverObject(openDetailTooltipIcon.gameObject))
                 CloseAllStatusIconTooltips();
         }
     }
@@ -148,16 +157,34 @@ public class StatusTooltipManager : MonoBehaviour
     }
 
     /// <summary>
+    /// StatusIconUI 点击打开全局 SMDDetailTooltipPanel 时调用，登记当前持有浮窗的图标。
+    /// </summary>
+    public void RegisterOpenDetailTooltip(StatusIconUI icon)
+    {
+        openDetailTooltipIcon = icon;
+    }
+
+    public bool IsDetailTooltipOpenFor(StatusIconUI icon)
+    {
+        return icon != null && openDetailTooltipIcon == icon;
+    }
+
+    /// <summary>
     /// StatusIconUI OnDisable 时调用，取消注册。
     /// </summary>
     public void UnregisterStatusIcon(StatusIconUI icon)
     {
         if (openStatusIcon == icon)
             openStatusIcon = null;
+        if (openDetailTooltipIcon == icon)
+        {
+            openDetailTooltipIcon = null;
+            SMDDetailTooltipPanel.HideActive();
+        }
     }
 
     /// <summary>
-    /// 关闭当前所有已打开的 StatusIconUI 浮窗。
+    /// 关闭当前所有已打开的 StatusIconUI 浮窗（含全局 SMDDetailTooltipPanel）。
     /// </summary>
     public void CloseAllStatusIconTooltips()
     {
@@ -165,6 +192,13 @@ public class StatusTooltipManager : MonoBehaviour
         {
             openStatusIcon.ForceCloseTooltip();
             openStatusIcon = null;
+        }
+        if (openDetailTooltipIcon != null)
+        {
+            StatusIconUI detailIcon = openDetailTooltipIcon;
+            openDetailTooltipIcon = null;
+            detailIcon.ForceCloseTooltip();
+            SMDDetailTooltipPanel.HideActive();
         }
     }
 

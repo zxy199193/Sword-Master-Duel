@@ -28,11 +28,23 @@ public class StageRouteUIManager : MonoBehaviour
     public Button enterSwordGateBtn;
     public Button stopAndClearBtn;
 
+    [Header("P2-A 行囊入口")]
+    public Button openLoadoutBtn;
+
     private Action onEnterSwordGate;
     private Action onStopAndClear;
+    private bool listenersBound;
+
+    private void EnsureListeners()
+    {
+        if (listenersBound) return;
+        listenersBound = true;
+        if (openLoadoutBtn != null) openLoadoutBtn.onClick.AddListener(CharacterLoadoutPanelUI.ToggleOrShow);
+    }
 
     public void ShowRoute()
     {
+        EnsureListeners();
         gameObject.SetActive(true);
         if (swordGateChoicePanel != null) swordGateChoicePanel.SetActive(false);
         RefreshUI();
@@ -45,6 +57,7 @@ public class StageRouteUIManager : MonoBehaviour
 
     public void RefreshUI()
     {
+        EnsureListeners();
         var gm = GameManager.Instance;
         if (gm == null || gm.RunSave == null || gm.RunFlow == null) return;
 
@@ -53,10 +66,10 @@ public class StageRouteUIManager : MonoBehaviour
 
         if (stageTitleText != null)
             stageTitleText.text = stage != null ? $"第 {stage.stageOrder} 关 · {stage.stageName}" : "断剑道";
-        if (coalText != null) coalText.text = profile.totalGold.ToString();
-        if (waterText != null) waterText.text = profile.cleanWater.ToString();
-        if (hpText != null) hpText.text = $"{profile.currentHp}/{profile.GetFinalMaxLife()}";
-        if (armorText != null) armorText.text = profile.currentExtraLife.ToString();
+        if (coalText != null) coalText.text = $"炭 {profile.totalGold}";
+        if (waterText != null) waterText.text = $"水 {profile.cleanWater}";
+        if (hpText != null) hpText.text = $"血 {profile.currentHp}/{profile.GetFinalMaxLife()}";
+        if (armorText != null) armorText.text = $"甲 {profile.currentExtraLife}";
 
         bool showSeeds = gm.MetaSave != null && (gm.MetaSave.hasNormalCleared || gm.MetaSave.swordGatePermanentlyUnlocked);
         if (emberSeedIcons != null)
@@ -78,29 +91,38 @@ public class StageRouteUIManager : MonoBehaviour
             bool isCurrent = (i == activeStep);
             int stepCaptured = i;
 
+            SMDButtonVisualState stepState = i < activeStep
+                ? SMDButtonVisualState.Completed
+                : (isCurrent ? SMDButtonVisualState.Primary : SMDButtonVisualState.Unavailable);
+            string statePrefix = i < activeStep ? "✓ " : (isCurrent ? "▶ " : "");
+
             if (stepButtonsA != null && i < stepButtonsA.Length && stepButtonsA[i] != null)
             {
                 stepButtonsA[i].gameObject.SetActive(cfg != null);
-                stepButtonsA[i].interactable = isCurrent;
                 stepButtonsA[i].onClick.RemoveAllListeners();
-                if (isCurrent) stepButtonsA[i].onClick.AddListener(() => gm.RunFlow.EnterStepNode(stepCaptured, true));
-            }
-            if (stepLabelsA != null && i < stepLabelsA.Length && stepLabelsA[i] != null && cfg != null)
-            {
-                stepLabelsA[i].text = FormatNodeLabel(cfg.nodeTypeA, gm.RunSave.activeStageBossId, gm);
+                if (cfg != null)
+                {
+                    string labelA = statePrefix + FormatNodeLabel(cfg.nodeTypeA, gm.RunSave.activeStageBossId, gm);
+                    SMDButtonVisualStyle.Apply(stepButtonsA[i], stepState, labelA);
+                    if (stepLabelsA != null && i < stepLabelsA.Length && stepLabelsA[i] != null)
+                        stepLabelsA[i].text = labelA;
+                    if (isCurrent) stepButtonsA[i].onClick.AddListener(() => gm.RunFlow.EnterStepNode(stepCaptured, true));
+                }
             }
 
             bool showB = cfg != null && cfg.isBranching;
             if (stepButtonsB != null && i < stepButtonsB.Length && stepButtonsB[i] != null)
             {
                 stepButtonsB[i].gameObject.SetActive(showB);
-                stepButtonsB[i].interactable = isCurrent && showB;
                 stepButtonsB[i].onClick.RemoveAllListeners();
-                if (isCurrent && showB) stepButtonsB[i].onClick.AddListener(() => gm.RunFlow.EnterStepNode(stepCaptured, false));
-            }
-            if (stepLabelsB != null && i < stepLabelsB.Length && stepLabelsB[i] != null && showB)
-            {
-                stepLabelsB[i].text = FormatNodeLabel(cfg.nodeTypeB, gm.RunSave.activeStageBossId, gm);
+                if (showB)
+                {
+                    string labelB = statePrefix + FormatNodeLabel(cfg.nodeTypeB, gm.RunSave.activeStageBossId, gm);
+                    SMDButtonVisualStyle.Apply(stepButtonsB[i], stepState, labelB);
+                    if (stepLabelsB != null && i < stepLabelsB.Length && stepLabelsB[i] != null)
+                        stepLabelsB[i].text = labelB;
+                    if (isCurrent) stepButtonsB[i].onClick.AddListener(() => gm.RunFlow.EnterStepNode(stepCaptured, false));
+                }
             }
         }
     }
@@ -115,6 +137,7 @@ public class StageRouteUIManager : MonoBehaviour
 
         if (enterSwordGateBtn != null)
         {
+            SMDButtonVisualStyle.Apply(enterSwordGateBtn, SMDButtonVisualState.Primary);
             enterSwordGateBtn.onClick.RemoveAllListeners();
             enterSwordGateBtn.onClick.AddListener(() =>
             {
@@ -125,6 +148,7 @@ public class StageRouteUIManager : MonoBehaviour
         }
         if (stopAndClearBtn != null)
         {
+            SMDButtonVisualStyle.Apply(stopAndClearBtn, SMDButtonVisualState.Available);
             stopAndClearBtn.onClick.RemoveAllListeners();
             stopAndClearBtn.onClick.AddListener(() =>
             {

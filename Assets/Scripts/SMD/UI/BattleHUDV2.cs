@@ -32,8 +32,16 @@ public class BattleHUDV2 : MonoBehaviour
     public Sprite emberSeedLitSprite;
     public Sprite emberSeedEmptySprite;
 
+    [Header("P2-A 行囊双入口与双道长按浮窗 (2A / 3A)")]
+    public Button openLoadoutBtn;
+    public Button bottomRelicBagBtn;
+    public Text bottomRelicCountText;
+    public SMDLongPressTooltipTrigger heartFireTooltipTrigger;
+    public SMDLongPressTooltipTrigger furnacePressureTooltipTrigger;
+
     private BattleManager boundBattleManager;
     private BattleEntity boundPlayer;
+    private bool p2aListenersBound;
 
     // L1 锁定四色系
     private static readonly Color ColorIdle = new Color(0.42f, 0.39f, 0.36f);
@@ -45,6 +53,7 @@ public class BattleHUDV2 : MonoBehaviour
     public void BindBattle(BattleManager bm)
     {
         UnbindCurrent();
+        EnsureP2AListeners();
         boundBattleManager = bm;
         if (bm == null) return;
 
@@ -55,7 +64,31 @@ public class BattleHUDV2 : MonoBehaviour
         if (boundPlayer != null) boundPlayer.OnDualPathChanged += OnPlayerDualPathChanged;
         if (GameManager.Instance != null) GameManager.Instance.OnRunCurrencyOrProgressChanged += RefreshRunHeader;
 
+        EnsureDualPathTooltipTriggers();
         RefreshAll();
+    }
+
+    private void EnsureP2AListeners()
+    {
+        if (p2aListenersBound) return;
+        p2aListenersBound = true;
+        if (openLoadoutBtn != null) openLoadoutBtn.onClick.AddListener(CharacterLoadoutPanelUI.ToggleOrShow);
+        if (bottomRelicBagBtn != null) bottomRelicBagBtn.onClick.AddListener(CharacterLoadoutPanelUI.ToggleOrShow);
+    }
+
+    private void EnsureDualPathTooltipTriggers()
+    {
+        if (heartFireTooltipTrigger == null && heartFireSlider != null)
+            heartFireTooltipTrigger = heartFireSlider.GetComponent<SMDLongPressTooltipTrigger>()
+                                      ?? heartFireSlider.gameObject.AddComponent<SMDLongPressTooltipTrigger>();
+        if (heartFireTooltipTrigger != null)
+            heartFireTooltipTrigger.SetPayloadProvider(() => SMDTooltipFormatter.BuildHeartFirePayload(boundPlayer));
+
+        if (furnacePressureTooltipTrigger == null && furnacePressureSlider != null)
+            furnacePressureTooltipTrigger = furnacePressureSlider.GetComponent<SMDLongPressTooltipTrigger>()
+                                            ?? furnacePressureSlider.gameObject.AddComponent<SMDLongPressTooltipTrigger>();
+        if (furnacePressureTooltipTrigger != null)
+            furnacePressureTooltipTrigger.SetPayloadProvider(() => SMDTooltipFormatter.BuildFurnacePressurePayload(boundPlayer));
     }
 
     public void RefreshAll()
@@ -122,10 +155,22 @@ public class BattleHUDV2 : MonoBehaviour
             stageStepText.text = gm.GetCurrentStageStepDisplayText();
 
         if (blackCoalText != null && gm.playerProfile != null)
-            blackCoalText.text = gm.playerProfile.totalGold.ToString();
+            blackCoalText.text = $"炭 {gm.playerProfile.totalGold}";
 
         if (cleanWaterText != null && gm.playerProfile != null)
-            cleanWaterText.text = gm.playerProfile.cleanWater.ToString();
+            cleanWaterText.text = $"水 {gm.playerProfile.cleanWater}";
+
+        if (bottomRelicCountText != null)
+        {
+            int relicCount = 0;
+            var accs = gm.playerProfile != null ? gm.playerProfile.equippedAccessories : null;
+            if (accs != null)
+            {
+                for (int i = 0; i < accs.Count; i++)
+                    if (accs[i] != null) relicCount++;
+            }
+            bottomRelicCountText.text = $"器 {relicCount}";
+        }
 
         bool showSeeds = gm.MetaSave != null && (gm.MetaSave.hasNormalCleared || gm.MetaSave.swordGatePermanentlyUnlocked);
         if (emberSeedSlots != null)
