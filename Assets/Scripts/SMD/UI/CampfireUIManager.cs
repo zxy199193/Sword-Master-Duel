@@ -37,6 +37,16 @@ public class CampfireUIManager : MonoBehaviour
     private bool currentCanShowK1 = false;
     private string completedActionKey = "";
 
+    public void Hide()
+    {
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.StopAmbienceLoop(0.5f);
+            AudioManager.Instance.SetBgmContextDucking(1.0f, 0.4f);
+        }
+        gameObject.SetActive(false);
+    }
+
     public void ShowCampfire(StageNodeMapData stage, bool canShowK1, RunFlowManager flow)
     {
         currentStage = stage;
@@ -55,6 +65,11 @@ public class CampfireUIManager : MonoBehaviour
             inRunTopBar.Refresh();
         }
         SetStoveLit(false);
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.SwitchBGM(AudioManager.BgmType.Default);
+            AudioManager.Instance.SetBgmContextDucking(0.28f, 0.6f);
+        }
 
         if (campNpcLineText != null)
         {
@@ -81,6 +96,7 @@ public class CampfireUIManager : MonoBehaviour
                 actionTaken = true;
                 completedActionKey = "REST";
                 runFlow.ExecuteCampfireRestHeal(currentStage);
+                if (AudioManager.Instance != null) AudioManager.Instance.PlayCampfireIgniteSound();
                 SetStoveLit(true);
                 RefreshButtons(canShowK1);
             });
@@ -100,6 +116,7 @@ public class CampfireUIManager : MonoBehaviour
                     {
                         actionTaken = true;
                         completedActionKey = "UPGRADE";
+                        if (AudioManager.Instance != null) AudioManager.Instance.PlayCampfireIgniteSound();
                         SetStoveLit(true);
                         if (campNpcLineText != null && !string.IsNullOrEmpty(msg))
                             campNpcLineText.text = msg;
@@ -133,6 +150,7 @@ public class CampfireUIManager : MonoBehaviour
                 {
                     actionTaken = true;
                     completedActionKey = "WATER";
+                    if (AudioManager.Instance != null) AudioManager.Instance.PlayWaterDrinkSound();
                     SetStoveLit(true);
                     RefreshButtons(canShowK1);
                 }
@@ -151,7 +169,7 @@ public class CampfireUIManager : MonoBehaviour
             leaveCampBtn.onClick.RemoveAllListeners();
             leaveCampBtn.onClick.AddListener(() =>
             {
-                gameObject.SetActive(false);
+                Hide();
                 runFlow.AdvanceStepAfterNonCombatNode();
             });
         }
@@ -161,7 +179,7 @@ public class CampfireUIManager : MonoBehaviour
             quickLeaveBtn.onClick.RemoveAllListeners();
             quickLeaveBtn.onClick.AddListener(() =>
             {
-                gameObject.SetActive(false);
+                Hide();
                 runFlow.AdvanceStepAfterNonCombatNode();
             });
         }
@@ -175,6 +193,7 @@ public class CampfireUIManager : MonoBehaviour
             actionTaken = true;
             completedActionKey = "K1";
             runFlow.ExecuteK1EmberSacrifice(new K1SacrificeOption());
+            if (AudioManager.Instance != null) AudioManager.Instance.PlayDistantSwordResonanceSound();
             SetStoveLit(true);
             RefreshButtons(false);
             return;
@@ -215,6 +234,7 @@ public class CampfireUIManager : MonoBehaviour
                 {
                     actionTaken = true;
                     completedActionKey = "K1";
+                    if (AudioManager.Instance != null) AudioManager.Instance.PlayDistantSwordResonanceSound();
                     SetStoveLit(true);
                     if (campNpcLineText != null && !string.IsNullOrEmpty(msg)) campNpcLineText.text = msg;
                     RefreshButtons(false);
@@ -230,6 +250,7 @@ public class CampfireUIManager : MonoBehaviour
         actionTaken = true;
         completedActionKey = "K1";
         runFlow.ExecuteK1EmberSacrifice(opt);
+        if (AudioManager.Instance != null) AudioManager.Instance.PlayDistantSwordResonanceSound();
         SetStoveLit(true);
         if (campNpcLineText != null) campNpcLineText.text = "余烬种燃起，镇岁剑发出低沉一鸣。";
         RefreshButtons(false);
@@ -239,6 +260,10 @@ public class CampfireUIManager : MonoBehaviour
     {
         if (stoveLitVisual != null) stoveLitVisual.SetActive(lit);
         if (stoveUnlitVisual != null) stoveUnlitVisual.SetActive(!lit);
+        if (lit && AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlayAmbienceLoop(AudioManager.Instance.campfireLoopClip, 0.6f, 0.60f);
+        }
         GameManager.Instance?.SetStageVisualMode(GameManager.StageVisualMode.CampfireLaomei, campfireLit: lit);
     }
 

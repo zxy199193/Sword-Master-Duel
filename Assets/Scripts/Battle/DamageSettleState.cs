@@ -43,10 +43,17 @@ public class DamageSettleState : BattleState
         }
         else if (attacker != null && attackSkill != null)
         {
-            // 若主角配了独立刀光 VFX，立即触发（按流派自动挑暗红/白汽/双叠）
+            // 若主角配了独立刀光 VFX，立即触发（按流派自动挑亮锋三色/双叠）
             if (attacker.isPlayer && battleManager.playerVisualController != null)
             {
                 battleManager.playerVisualController.PlaySlashVfx(attackSkill.skillPath);
+            }
+
+            // P2-C-Polish2 (2A)：仅显式排汽/耗压/炽汽共鸣重招播长喷汽音；普通蒸汽挥刀不播
+            if (attacker.isPlayer &&
+                (attackSkill.isSteamVentSkill || attackSkill.consumesBlazeSteam || attackSkill.GetFurnacePressureDelta(attackSlot.level) < 0))
+            {
+                if (AudioManager.Instance != null) AudioManager.Instance.PlaySteamVentSound();
             }
 
             if (attacker.animator != null && attacker.animator.runtimeAnimatorController != null)
@@ -55,7 +62,14 @@ public class DamageSettleState : BattleState
             }
             else
             {
-                // 占位静帧尚无 Animator Controller / AnimationEvent 时，直接按节奏逐段触发结算！
+                // 占位静帧尚无 Animator Controller / AnimationEvent 时，触发像素急冲并按节奏逐段结算
+                bool isHeavySwing = attackSkill.skillPath == SkillPath.Hybrid ||
+                                    attackSkill.consumesBlazeSteam ||
+                                    (attacker.roleData != null && attacker.roleData.IsAnyBoss) ||
+                                    (battleManager.currentHitResults.Count > 0 &&
+                                     battleManager.currentHitResults[0].HasValue &&
+                                     (int)battleManager.currentHitResults[0].Value.level >= (int)SectionLevel.Level3);
+                attacker.PlayAnim(isHeavySwing ? "HeavyAttack" : "Attack");
                 battleManager.StartCoroutine(FallbackHitSequenceRoutine());
             }
         }
@@ -291,6 +305,11 @@ public class DamageSettleState : BattleState
 
             if (hitLanded)
             {
+                if (attacker.isPlayer && finalDamage > 0 && GameManager.Instance != null && GameManager.Instance.RunSave != null)
+                {
+                    GameManager.Instance.RunSave.totalDamageDealtThisRun += finalDamage;
+                }
+
                 if (skill.skillType == SkillType.Attack)
                     battleManager.TriggerEquipEffects(defender, EquipTriggerTiming.OnTakeAttackSkillDamage, hit.Value.level);
 
@@ -312,12 +331,25 @@ public class DamageSettleState : BattleState
                 }
 
                 int hitSoundType = (defendSkill != null && defendSkill.skillType == SkillType.Defend) ? 2 : 1;
-                if (AudioManager.Instance != null) AudioManager.Instance.PlayHitSound(hitSoundType);
+                bool isHeavyHit = (int)hit.Value.level >= (int)SectionLevel.Level3 ||
+                                  (!attacker.isPlayer && attacker.roleData != null && attacker.roleData.IsAnyBoss);
+                if (AudioManager.Instance != null)
+                {
+                    if (hitSoundType != 2 && isHeavyHit) AudioManager.Instance.PlayHitHeavySound();
+                    else AudioManager.Instance.PlayHitSound(hitSoundType);
+                }
 
                 battleManager.SpawnHitEffect(defender.transform, hit.Value.level);
                 battleManager.SpawnDamagePopup(isPlayerTakingDamage, finalDamage.ToString(), (int)hit.Value.level >= 3 ? 2 : 1);
 
-                if (hitSoundType != 2 && CameraShake.Instance != null) CameraShake.Instance.Shake();
+                if (hitSoundType != 2)
+                {
+                    battleManager.TriggerHitStop(isHeavyHit ? BattleManager.HitStopHeavy : BattleManager.HitStopLight);
+                    CameraShake.EnsureOnMainCamera()?.ShakePixels(
+                        isHeavyHit ? 0.16f : 0.10f,
+                        isHeavyHit ? 2f : 1f,
+                        new Vector2(1f, 0.35f));
+                }
 
                 if (skill.effects != null)
                 {
@@ -336,10 +368,16 @@ public class DamageSettleState : BattleState
                     foreach (var effect in defendSkill.effects)
                         effect?.OnBeingHit(defender, attacker, battleManager, defendLevel, hit.Value.level);
                 }
-            }
 
-            if (defender.currentBasicLife <= 0) defender.PlayDieAnim();
-            else defender.PlayHitAnim();
+                if (defender.currentBasicLife <= 0) defender.PlayDieAnim();
+                else if (isHeavyHit && hitSoundType != 2) defender.PlayHeavyHitAnim();
+                else defender.PlayHitAnim();
+            }
+            else
+            {
+                if (defender.currentBasicLife <= 0) defender.PlayDieAnim();
+                else defender.PlayHitAnim();
+            }
         }
         else
         {
@@ -350,7 +388,6 @@ public class DamageSettleState : BattleState
             defender.PlayMissAnim();
             battleManager.SpawnGeneralPopup(isPlayerTakingDamage, "MISS");
             battleManager.TriggerEquipEffects(defender, EquipTriggerTiming.OnEvade, null);
-            if (AudioManager.Instance != null) AudioManager.Instance.PlayHitSound(0);
 
             SkillSlot defendSlot = battleManager.isPlayerAttacking ? battleManager.currentEnemySkill : battleManager.currentPlayerSkill;
             SkillData defendSkill = defendSlot != null ? defendSlot.skillData : null;

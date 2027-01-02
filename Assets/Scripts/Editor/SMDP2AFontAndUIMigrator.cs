@@ -518,7 +518,8 @@ namespace SMD.EditorTools
                     (string.Equals(nodeName, "StageStepText", StringComparison.OrdinalIgnoreCase) ||
                      string.Equals(nodeName, "BlackCoalText", StringComparison.OrdinalIgnoreCase) ||
                      string.Equals(nodeName, "CleanWaterText", StringComparison.OrdinalIgnoreCase) ||
-                     hierarchyPath.EndsWith("/OpenLoadoutBtn/Label", StringComparison.OrdinalIgnoreCase)))
+                     hierarchyPath.EndsWith("/OpenLoadoutBtn/Label", StringComparison.OrdinalIgnoreCase) ||
+                     hierarchyPath.EndsWith("/OpenAudioSettingsBtn/Label", StringComparison.OrdinalIgnoreCase)))
                 {
                     return true;
                 }
@@ -589,6 +590,11 @@ namespace SMD.EditorTools
             }
             if (IsInScope(hierarchyPath, "UI_InquiryDialogue_V2") &&
                 string.Equals(nodeName, "SpeakerNameText", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+            if (IsInScope(hierarchyPath, "UI_AudioSettingsModal") &&
+                string.Equals(nodeName, "TitleText", StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }

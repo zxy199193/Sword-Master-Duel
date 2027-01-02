@@ -22,6 +22,7 @@ public class BattleManager : MonoBehaviour
     public FlatActionBarUI flatActionBarUI;
     public ArmDiffVisualController playerVisualController;
     public BossVfxController bossVfxController;
+    public BountyEliteVfxController bountyEliteVfxController;
     [Tooltip("M6-v1.19 关卡轻雾带图层（STG-01 开启 #CABAA8 暖灰轻雾；STG-02 背雾够亮关闭，仅留脚底接触影）")]
     public GameObject stageMistOverlayRoot;
 
@@ -88,9 +89,16 @@ public class BattleManager : MonoBehaviour
     [HideInInspector] public int currentHyperSenseCount = 0;
 
     // ==========================================
+    // P2-C-Polish 真顿帧三档标准时长（轻击 0.055s / 重击与暴击 0.095s / 破甲·完美截招·Boss破盾 0.145s）
+    public const float HitStopLight = 0.055f;
+    public const float HitStopHeavy = 0.095f;
+    public const float HitStopMajor = 0.145f;
+
     // 运行时状态 (Runtime State)
     // ==========================================
     private BattleState currentState;
+    private Coroutine hitStopCoroutine;
+    private float hitStopEndTimeUnscaled;
 
     [HideInInspector] public RoleData pendingPlayerRoleData;
     [HideInInspector] public RoleData pendingEnemyRoleData;
@@ -131,8 +139,19 @@ public class BattleManager : MonoBehaviour
         FindHyperSenseUIElements();
     }
 
+    private void OnDisable()
+    {
+        ResetHitStop();
+    }
+
+    private void OnDestroy()
+    {
+        ResetHitStop();
+    }
+
     private void OnEndGameReturnToMainMenu()
     {
+        ResetHitStop();
         GameManager.Instance?.ReturnToMainMenu();
     }
 
@@ -143,10 +162,85 @@ public class BattleManager : MonoBehaviour
 
     public void ChangeState(BattleState newState)
     {
+        if (newState is BattleEndState)
+        {
+            ResetHitStop();
+        }
         if (currentState != null) currentState.Exit();
         currentState = newState;
         Debug.Log($"<color=#F2C14E>[BattleManager] 进入状态：{newState.GetType().Name}</color>");
         currentState.Enter();
+    }
+
+    public void TriggerHitStop(float seconds)
+    {
+        if (!isActiveAndEnabled) return;
+        float safeSeconds = Mathf.Clamp(seconds, 0.01f, 0.25f);
+        float targetEnd = Time.unscaledTime + safeSeconds;
+        if (hitStopCoroutine != null && targetEnd <= hitStopEndTimeUnscaled)
+        {
+            return;
+        }
+
+        hitStopEndTimeUnscaled = targetEnd;
+        Time.timeScale = 0f;
+        if (hitStopCoroutine == null)
+        {
+            hitStopCoroutine = StartCoroutine(HitStopRoutine());
+        }
+    }
+
+    public void ResetHitStop()
+    {
+        if (hitStopCoroutine != null)
+        {
+            StopCoroutine(hitStopCoroutine);
+            hitStopCoroutine = null;
+        }
+        hitStopEndTimeUnscaled = 0f;
+        if (Time.timeScale != 1f)
+        {
+            Time.timeScale = 1f;
+        }
+    }
+
+    private IEnumerator HitStopRoutine()
+    {
+        while (Time.unscaledTime < hitStopEndTimeUnscaled)
+        {
+            yield return null;
+        }
+        hitStopEndTimeUnscaled = 0f;
+        hitStopCoroutine = null;
+        Time.timeScale = 1f;
+    }
+
+    public Vector3 GetCombatMidpointWorld()
+    {
+        Vector3 playerPos = playerEntity != null ? playerEntity.transform.position : transform.position;
+        if (playerVisualController != null && playerVisualController.bodySpriteRenderer != null)
+        {
+            playerPos = playerVisualController.bodySpriteRenderer.bounds.center;
+        }
+        else if (playerEntity != null)
+        {
+            SpriteRenderer psr = playerEntity.GetComponentInChildren<SpriteRenderer>(false);
+            if (psr != null) playerPos = psr.bounds.center;
+        }
+
+        Vector3 enemyPos = enemyEntity != null ? enemyEntity.transform.position : playerPos + Vector3.right * 4f;
+        bool isBoss = enemyEntity != null && enemyEntity.roleData != null && enemyEntity.roleData.IsAnyBoss;
+        if (isBoss && bossVfxController != null && bossVfxController.targetSpriteRenderer != null)
+        {
+            enemyPos = bossVfxController.targetSpriteRenderer.bounds.center;
+        }
+        else if (enemyEntity != null)
+        {
+            SpriteRenderer esr = enemyEntity.GetComponentInChildren<SpriteRenderer>(false);
+            if (esr != null) enemyPos = esr.bounds.center;
+        }
+
+        return (playerPos + enemyPos) * 0.5f;
     }
 
     public bool IsCurrentBattleBoss()
@@ -195,6 +289,19 @@ public class BattleManager : MonoBehaviour
             currentEnemyIntent.displayTitle = "炉门震裂·破绽";
             currentEnemyIntent.subTagText = "本回跳过";
             NotifyEnemyIntentUpdated();
+        }
+    }
+
+    public void ClearEnemyCombatVisualVfx()
+    {
+        BountyEliteVfxController eliteVfx = bountyEliteVfxController != null
+            ? bountyEliteVfxController
+            : (enemyEntity != null ? enemyEntity.GetComponentInChildren<BountyEliteVfxController>(true) : null);
+        if (eliteVfx != null) eliteVfx.Clear();
+
+        if (bossVfxController != null)
+        {
+            bossVfxController.ResetAll();
         }
     }
 
@@ -991,6 +1098,7 @@ public class BattleManager : MonoBehaviour
 
     public void ClearAllPopups()
     {
+        ResetHitStop();
         activePlayerPopups.Clear();
         activeEnemyPopups.Clear();
 
@@ -1709,8 +1817,13 @@ public class BattleManager : MonoBehaviour
             Destroy(vfx, 2.0f);
         }
 
-        if (hyperSenseSfx != null && AudioManager.Instance != null)
-            AudioManager.Instance.PlaySFX(hyperSenseSfx);
+        if (AudioManager.Instance != null)
+        {
+            if (hyperSenseSfx != null)
+                AudioManager.Instance.PlaySFX(hyperSenseSfx, false, AudioManager.Instance.hyperSenseVolumeScale, 0f);
+            else
+                AudioManager.Instance.PlayHyperSenseSound();
+        }
 
         if (!useFusionModeV2 && hyperSenseTipNode != null && hyperSenseTipText != null)
         {

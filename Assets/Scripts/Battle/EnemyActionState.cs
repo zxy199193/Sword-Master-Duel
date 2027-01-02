@@ -216,9 +216,10 @@ public class EnemyActionState : BattleState
         {
             player.PlayDodgeAnim();
             if (battleManager.playerVisualController != null)
-                battleManager.playerVisualController.PlayPerfectInterceptSparks();
-            if (CameraShake.Instance != null) CameraShake.Instance.Shake();
-            if (AudioManager.Instance != null) AudioManager.Instance.PlayHitSound(0);
+                battleManager.playerVisualController.PlayPerfectInterceptSparks(battleManager.GetCombatMidpointWorld());
+            battleManager.TriggerHitStop(BattleManager.HitStopMajor);
+            CameraShake.EnsureOnMainCamera()?.ShakePixels(0.16f, 3f, new Vector2(1f, 0.5f));
+            if (AudioManager.Instance != null) AudioManager.Instance.PlayPerfectInterceptSound();
 
             battleManager.SpawnGeneralPopup(true, "<color=#F2C14E>完美截招!</color>");
 
@@ -307,6 +308,11 @@ public class EnemyActionState : BattleState
             bool hitLanded = player.TakeDamage(finalDmg);
             if (hitLanded)
             {
+                bool isBossUlt = intent.isBossUltimate;
+                bool isHeavyEnemyHit = isBossUlt ||
+                                       intent.intentType == EnemyIntentType.HeavyAttack ||
+                                       (!enemy.isPlayer && enemy.roleData != null && enemy.roleData.IsAnyBoss);
+
                 if (interceptResult == InterceptResult.SteadyGuard)
                 {
                     if (AudioManager.Instance != null) AudioManager.Instance.PlayHitSound(2);
@@ -315,8 +321,16 @@ public class EnemyActionState : BattleState
                 }
                 else
                 {
-                    if (AudioManager.Instance != null) AudioManager.Instance.PlayHitSound(1);
-                    if (CameraShake.Instance != null) CameraShake.Instance.Shake();
+                    if (AudioManager.Instance != null)
+                    {
+                        if (isHeavyEnemyHit) AudioManager.Instance.PlayHitHeavySound();
+                        else AudioManager.Instance.PlayHitSound(1);
+                    }
+                    battleManager.TriggerHitStop(isBossUlt ? BattleManager.HitStopMajor : (isHeavyEnemyHit ? BattleManager.HitStopHeavy : BattleManager.HitStopLight));
+                    CameraShake.EnsureOnMainCamera()?.ShakePixels(
+                        isBossUlt ? 0.22f : (isHeavyEnemyHit ? 0.16f : 0.10f),
+                        isBossUlt ? 4f : (isHeavyEnemyHit ? 2f : 1f),
+                        isHeavyEnemyHit ? new Vector2(0.35f, 1f) : new Vector2(1f, 0.35f));
                 }
 
                 battleManager.SpawnHitEffect(player.transform, simulatedEnemyHitLvl);
@@ -345,7 +359,11 @@ public class EnemyActionState : BattleState
                 }
 
                 if (player.currentBasicLife <= 0) player.PlayDieAnim();
-                else if (interceptResult != InterceptResult.SteadyGuard) player.PlayHitAnim();
+                else if (interceptResult != InterceptResult.SteadyGuard)
+                {
+                    if (isHeavyEnemyHit) player.PlayHeavyHitAnim();
+                    else player.PlayHitAnim();
+                }
             }
 
             if (hits > 1 && h < hits - 1) yield return new WaitForSeconds(0.28f);

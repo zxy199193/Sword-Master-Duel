@@ -147,6 +147,12 @@ public class RunSaveData
     public List<string> storageEquipmentIds = new List<string>();
     public List<SkillSlotSaveData> storageSkillsAndItems = new List<SkillSlotSaveData>();
 
+    [Header("P2-C-Polish2 单局结算统计 (3A)")]
+    public int enemiesDefeatedThisRun = 0;
+    public int totalTurnsThisRun = 0;
+    public int totalDamageDealtThisRun = 0;
+    public string lastOpponentName = "";
+
     public bool AreAllThreeEmberSeedsLit()
     {
         return emberSeedsLit != null && emberSeedsLit.Length >= 3 &&

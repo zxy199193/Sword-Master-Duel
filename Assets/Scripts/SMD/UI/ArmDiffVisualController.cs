@@ -39,6 +39,11 @@ public class ArmDiffVisualController : MonoBehaviour
     public GameObject basicSlashVfxPrefab;
     public GameObject innerFireSlashVfxPrefab;
     public GameObject steamSlashVfxPrefab;
+    [Tooltip("P2-C 单母板灰度刀光预制体（按流派自动着色，混修双层叠播）")]
+    public GameObject grayscaleSlashVfxPrefab;
+    public Color neutralSlashTint = new Color(0xCF / 255f, 0xC8 / 255f, 0xBA / 255f, 1f);
+    public Color innerForceSlashTint = new Color(0xE8 / 255f, 0x8B / 255f, 0x2E / 255f, 1f);
+    public Color steamSlashTint = new Color(0xE1 / 255f, 0xD6 / 255f, 0xC4 / 255f, 1f);
     public GameObject steamVentBurstVfxPrefab;
     public GameObject perfectInterceptVfxPrefab;
 
@@ -109,6 +114,17 @@ public class ArmDiffVisualController : MonoBehaviour
             if (armDiffImage.gameObject != gameObject) armDiffImage.gameObject.SetActive(currentArmDiffVisible);
             armDiffImage.enabled = currentArmDiffVisible;
         }
+
+        // P2-C：切换性别时将手腕心火特效跟随当前男女活跃喷口锚点
+        if (heartFireOverloadVfx != null)
+        {
+            Transform targetNozzle = GetActiveSteamVentNozzle();
+            if (targetNozzle != null && heartFireOverloadVfx.transform.parent != targetNozzle && heartFireOverloadVfx.transform != targetNozzle)
+            {
+                heartFireOverloadVfx.transform.SetParent(targetNozzle, false);
+                heartFireOverloadVfx.transform.localPosition = Vector3.zero;
+            }
+        }
     }
 
     public Transform GetActiveSteamVentNozzle()
@@ -129,17 +145,25 @@ public class ArmDiffVisualController : MonoBehaviour
     {
         if (path == SkillPath.Hybrid)
         {
-            SpawnVfx(innerFireSlashVfxPrefab ?? basicSlashVfxPrefab, 0.7f);
-            SpawnVfx(steamSlashVfxPrefab, 0.7f);
+            SpawnSlashLayer(innerFireSlashVfxPrefab, innerForceSlashTint, 0, 0.7f);
+            SpawnSlashLayer(steamSlashVfxPrefab, steamSlashTint, 1, 0.7f);
+            PlaySteamVentBurst();
             return;
         }
-        GameObject prefab = path switch
+
+        switch (path)
         {
-            SkillPath.InnerForce => innerFireSlashVfxPrefab ?? basicSlashVfxPrefab,
-            SkillPath.Steam => steamSlashVfxPrefab ?? basicSlashVfxPrefab,
-            _ => basicSlashVfxPrefab
-        };
-        SpawnVfx(prefab, 0.7f);
+            case SkillPath.InnerForce:
+                SpawnSlashLayer(innerFireSlashVfxPrefab, innerForceSlashTint, 0, 0.7f);
+                break;
+            case SkillPath.Steam:
+                SpawnSlashLayer(steamSlashVfxPrefab, steamSlashTint, 0, 0.7f);
+                PlaySteamVentBurst();
+                break;
+            default:
+                SpawnSlashLayer(basicSlashVfxPrefab, neutralSlashTint, 0, 0.7f);
+                break;
+        }
     }
 
     public void PlaySteamVentBurst()
@@ -147,9 +171,55 @@ public class ArmDiffVisualController : MonoBehaviour
         SpawnVfxAt(steamVentBurstVfxPrefab, GetActiveSteamVentNozzle(), 0.9f);
     }
 
-    public void PlayPerfectInterceptSparks()
+    public void PlayPerfectInterceptSparks(Vector3? worldMidpoint = null)
     {
+        if (perfectInterceptVfxPrefab == null) return;
+        if (worldMidpoint.HasValue)
+        {
+            GameObject go = Instantiate(perfectInterceptVfxPrefab, worldMidpoint.Value, Quaternion.identity);
+            Destroy(go, 0.8f);
+            return;
+        }
         SpawnVfx(perfectInterceptVfxPrefab, 0.8f);
+    }
+
+    private void SpawnSlashLayer(GameObject dedicatedPrefab, Color tint, int orderOffset, float lifeTime)
+    {
+        Transform parent = slashVfxAnchor != null ? slashVfxAnchor : transform;
+        GameObject prefabToUse = dedicatedPrefab != null ? dedicatedPrefab : grayscaleSlashVfxPrefab;
+        if (prefabToUse == null) prefabToUse = basicSlashVfxPrefab;
+        if (prefabToUse == null) return;
+
+        GameObject go = Instantiate(prefabToUse, parent != null ? parent : transform);
+        go.transform.localPosition = Vector3.zero;
+
+        bool applyTint = dedicatedPrefab == null && grayscaleSlashVfxPrefab != null;
+        SMDSpriteSheetVfx sheetVfx = go.GetComponent<SMDSpriteSheetVfx>();
+        if (sheetVfx != null)
+        {
+            if (applyTint) sheetVfx.SetTint(tint);
+            if (orderOffset != 0)
+            {
+                SpriteRenderer sr = go.GetComponent<SpriteRenderer>();
+                if (sr != null)
+                {
+                    int baseOrder = sheetVfx.sortingOrderOverride >= 0 ? sheetVfx.sortingOrderOverride : sr.sortingOrder;
+                    sheetVfx.sortingOrderOverride = baseOrder + orderOffset;
+                    sr.sortingOrder = baseOrder + orderOffset;
+                }
+            }
+        }
+        else if (applyTint || orderOffset != 0)
+        {
+            SpriteRenderer sr = go.GetComponent<SpriteRenderer>();
+            if (sr != null)
+            {
+                if (applyTint) sr.color = tint;
+                if (orderOffset != 0) sr.sortingOrder += orderOffset;
+            }
+        }
+
+        Destroy(go, lifeTime);
     }
 
     private void SpawnVfx(GameObject prefab, float lifeTime)

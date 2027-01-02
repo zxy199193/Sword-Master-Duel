@@ -25,6 +25,8 @@ public class SMDLongPressTooltipTrigger : MonoBehaviour,
     private Vector2 pressStartPos;
     private PointerEventData activePointerEvent;
 
+    public static int LastSuppressedClickFrame { get; private set; } = -1;
+
     public bool IsSuppressingClick => suppressNextClick || suppressedFrame == Time.frameCount;
 
     public void SetPayload(SMDTooltipPayload payload)
@@ -55,6 +57,7 @@ public class SMDLongPressTooltipTrigger : MonoBehaviour,
         {
             suppressNextClick = false;
             suppressedFrame = -1;
+            LastSuppressedClickFrame = Time.frameCount;
             return true;
         }
         return false;
@@ -76,6 +79,7 @@ public class SMDLongPressTooltipTrigger : MonoBehaviour,
             longPressTriggered = true;
             suppressNextClick = true;
             suppressedFrame = Time.frameCount;
+            LastSuppressedClickFrame = Time.frameCount;
 
             if (activePointerEvent != null)
             {
@@ -122,6 +126,7 @@ public class SMDLongPressTooltipTrigger : MonoBehaviour,
                 eventData.pointerPress = null;
             }
             suppressedFrame = Time.frameCount;
+            LastSuppressedClickFrame = Time.frameCount;
             SMDDetailTooltipPanel.HideActive();
         }
         isPointerDown = false;
@@ -133,6 +138,7 @@ public class SMDLongPressTooltipTrigger : MonoBehaviour,
     {
         if (suppressNextClick || suppressedFrame == Time.frameCount)
         {
+            LastSuppressedClickFrame = Time.frameCount;
             eventData?.Use();
             suppressNextClick = false;
         }

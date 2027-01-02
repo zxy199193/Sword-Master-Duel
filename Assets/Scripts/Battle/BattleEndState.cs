@@ -17,6 +17,11 @@ public class BattleEndState : BattleState
         bool isPlayerDead = battleManager.playerEntity.currentBasicLife <= 0;
         bool isEnemyDead = battleManager.enemyEntity.currentBasicLife <= 0;
 
+        if (isEnemyDead)
+        {
+            battleManager.ClearEnemyCombatVisualVfx();
+        }
+
         if (isPlayerDead && isEnemyDead)
         {
             Debug.Log("<color=#E88B2E>[BattleEnd] 双方力竭同归，算作败北倒回残年。</color>");

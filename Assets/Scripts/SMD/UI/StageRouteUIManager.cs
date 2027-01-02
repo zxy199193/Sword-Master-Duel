@@ -30,6 +30,7 @@ public class StageRouteUIManager : MonoBehaviour
 
     [Header("P2-A 行囊入口")]
     public Button openLoadoutBtn;
+    public Button openAudioSettingsBtn;
 
     private Action onEnterSwordGate;
     private Action onStopAndClear;
@@ -40,6 +41,7 @@ public class StageRouteUIManager : MonoBehaviour
         if (listenersBound) return;
         listenersBound = true;
         if (openLoadoutBtn != null) openLoadoutBtn.onClick.AddListener(CharacterLoadoutPanelUI.ToggleOrShow);
+        if (openAudioSettingsBtn != null) openAudioSettingsBtn.onClick.AddListener(AudioSettingsModalUI.ToggleOrShow);
     }
 
     public void ShowRoute()

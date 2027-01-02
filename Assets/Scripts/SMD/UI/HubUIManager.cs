@@ -45,6 +45,7 @@ public class HubUIManager : MonoBehaviour
 
     [Header("P2-A 行囊入口")]
     public Button openLoadoutBtn;
+    public Button openAudioSettingsBtn;
 
     [Header("局外升级列表与短句栏 (旧版兼容)")]
     public Transform upgradeListRoot;
@@ -81,6 +82,7 @@ public class HubUIManager : MonoBehaviour
         if (ledgerBtn != null) ledgerBtn.onClick.AddListener(OnOpenLedgerClicked);
         if (departBtn != null) departBtn.onClick.AddListener(OnDepartClicked);
         if (openLoadoutBtn != null) openLoadoutBtn.onClick.AddListener(CharacterLoadoutPanelUI.ToggleOrShow);
+        if (openAudioSettingsBtn != null) openAudioSettingsBtn.onClick.AddListener(AudioSettingsModalUI.ToggleOrShow);
 
         if (modalConfirmBtn != null) modalConfirmBtn.onClick.AddListener(OnModalConfirmClicked);
         if (modalResetBtn != null) modalResetBtn.onClick.AddListener(OnModalResetClicked);

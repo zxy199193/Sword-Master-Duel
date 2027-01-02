@@ -291,7 +291,11 @@ public class RunFlowManager
             runCleanWaterEarned = 0,
             lockedStepIndex = -1,
             lockedEventId = "",
-            lockedMerchantSeed = 0
+            lockedMerchantSeed = 0,
+            enemiesDefeatedThisRun = 0,
+            totalTurnsThisRun = 0,
+            totalDamageDealtThisRun = 0,
+            lastOpponentName = ""
         };
 
         RollBossForCurrentStage();
@@ -483,8 +487,20 @@ public class RunFlowManager
             if (!gm.RunSave.encounteredGuestBossIdsThisRun.Contains(guestId)) gm.RunSave.encounteredGuestBossIdsThisRun.Add(guestId);
         }
 
+        RecordLastOpponentName(guestBoss, isEliteOrBounty: true);
         Debug.Log($"<color=#F2C14E>[哈得三友跨关乱入] 第 {stage.stageOrder} 关遭遇 {guestBoss.roleName} ({guestId})！</color>");
         gm.LaunchSingleBattleV2(guestBoss, inquiryWeakened: false, stageOrder: stage.stageOrder, enableStageMist: stage.enableStageMist);
+    }
+
+    private void RecordLastOpponentName(RoleData enemy, bool isEliteOrBounty)
+    {
+        if (gm == null || gm.RunSave == null || enemy == null) return;
+        string name = !string.IsNullOrEmpty(enemy.roleName) ? enemy.roleName : "无名之敌";
+        if (isEliteOrBounty && name.IndexOf("精英", StringComparison.Ordinal) < 0)
+        {
+            name += "（精英）";
+        }
+        gm.RunSave.lastOpponentName = name;
     }
 
     private void StartEnemyPoolCombat(List<string> enemyPoolIds, StageNodeMapData stage)
@@ -505,6 +521,8 @@ public class RunFlowManager
 
         gm.MetaSave.RecordEnemyEncounter(enemy.GetStableId());
         bool isEliteCombat = (ActiveCombatNodeType == StageNodeType.EliteCombat);
+        bool isEliteOrBounty = isEliteCombat || ActiveCombatNodeType == StageNodeType.BountyCombat;
+        RecordLastOpponentName(enemy, isEliteOrBounty);
         gm.LaunchSingleBattleV2(enemy, inquiryWeakened: false,
             stageOrder: stage != null ? stage.stageOrder : 1,
             enableStageMist: stage == null || stage.enableStageMist,
@@ -528,6 +546,7 @@ public class RunFlowManager
         ActiveCombatIsGuestBoss = false;
 
         gm.MetaSave.RecordEnemyEncounter(boss.GetStableId());
+        RecordLastOpponentName(boss, isEliteOrBounty: false);
         gm.RunSave.currentBossInquirySucceeded = false;
 
         StageNodeMapData stage = GetCurrentStageMap();
@@ -682,6 +701,12 @@ public class RunFlowManager
             gm.SetStageVisualMode(GameManager.StageVisualMode.EventJiarui);
         else
             gm.SetStageVisualMode(GameManager.StageVisualMode.EventProp, eventId: evt.id);
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.SwitchBGM(AudioManager.BgmType.Default);
+            AudioManager.Instance.SetBgmContextDucking(0.60f, 0.5f);
+        }
 
         gm.inquiryDialogueUI.ShowDialogue(seq, gm.MetaSave, (choice) =>
         {
@@ -959,6 +984,12 @@ public class RunFlowManager
 
     private void OpenStageMerchant(StageNodeMapData stage)
     {
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.SwitchBGM(AudioManager.BgmType.Default);
+            AudioManager.Instance.SetBgmContextDucking(0.60f, 0.5f);
+        }
+
         // 优先使用完整版 TravelMerchantUI；若为 M1 切片场景（无 RestUIManager），则复用 InquiryDialogueUI 接通 NPC-04 笑语轻量货架
         if (gm.restUIManager != null && gm.restUIManager.travelMerchantUI != null)
         {
@@ -1763,6 +1794,7 @@ public class RunFlowManager
         }
 
         gm.battleManager?.HideBroadcast();
+        gm.SetBattleCanvasUiActive(false);
 
         var seq = ScriptableObject.CreateInstance<DialogueSequenceData>();
         seq.id = $"DLG-POST-BATTLE-REWARD-DRAFT-{currentRound}";
@@ -1935,7 +1967,6 @@ public class RunFlowManager
     {
         if (gm.RunSave == null || gm.RunSave.currentStageIndex < 0 || gm.RunSave.currentStageIndex >= 3) return;
         gm.RunSave.emberSeedsLit[gm.RunSave.currentStageIndex] = true;
-        if (AudioManager.Instance != null) AudioManager.Instance.PlayLevelUpSound();
         Debug.Log($"<color=#D93829>[K1 投火点种] 第 {gm.RunSave.currentStageIndex + 1} 枚【余烬种】已点亮！远方传来一声镇岁剑低鸣！</color>");
 
         gm.SyncProfileIntoRunSaveAndPersist();
@@ -2161,6 +2192,13 @@ public class RunFlowManager
 
     public void OnBattleResolvedV2(bool isWin, bool wasInquirySurrender)
     {
+        if (gm.RunSave != null)
+        {
+            int battleTurns = gm.battleManager != null ? Mathf.Max(0, gm.battleManager.currentTurnNumber) : 0;
+            gm.RunSave.totalTurnsThisRun += battleTurns;
+            if (isWin) gm.RunSave.enemiesDefeatedThisRun++;
+        }
+
         if (!isWin)
         {
             HandleRunDefeat();
@@ -2294,35 +2332,17 @@ public class RunFlowManager
 
         if (stageIdx < 2)
         {
-            // m-02: 推进下一关前先检查目标 StageNodeMapData 是否已配置（M1 垂直切片仅建表 STG-01），缺关时安全走切片通关结算返回歇炭栈
+            // m-02: 推进下一关前先检查目标 StageNodeMapData 是否已配置（M1 垂直切片仅建表 STG-01），缺关时安全走切片通关结算
             string nextStageId = GetStageIdByIndex(stageIdx + 1);
             StageNodeMapData nextStage = gm.contentRegistry != null ? gm.contentRegistry.GetStage(nextStageId) : null;
             if (nextStage == null)
             {
-                Debug.Log($"<color=#F2C14E>[M1 焦煤关垂直切片通关] 目标关 {nextStageId} 尚未建表，安全进入切片通关结算并返回歇炭栈。</color>");
-                if (gm.inquiryDialogueUI != null)
-                {
-                    var sliceClearSeq = ScriptableObject.CreateInstance<DialogueSequenceData>();
-                    sliceClearSeq.id = "DLG-M1-SLICE-CLEAR";
-                    sliceClearSeq.lines.Add(new DialogueLineEntry
-                    {
-                        speakerId = SMDL1Registry.NPC_JIANGPO,
-                        speakerName = "姜婆",
-                        text = "焦煤关过了，先回歇炭栈歇脚。"
-                    });
-                    sliceClearSeq.choices.Add(new DialogueChoiceEntry { choiceText = "带着收获返回歇炭栈（M1 切片通关）" });
-                    gm.inquiryDialogueUI.ShowDialogue(sliceClearSeq, gm.MetaSave, (_) =>
-                    {
-                        UnityEngine.Object.Destroy(sliceClearSeq);
-                        CompleteNormalRunAndReturnHub();
-                    });
-                }
-                else
-                {
-                    CompleteNormalRunAndReturnHub();
-                }
+                Debug.Log($"<color=#F2C14E>[M1 焦煤关垂直切片通关] 目标关 {nextStageId} 尚未建表，进入通用凯旋结算卡。</color>");
+                CompleteM1SliceVictoryWithSummary();
                 return;
             }
+
+            if (AudioManager.Instance != null) AudioManager.Instance.PlayVictorySound();
 
             // 进入下一道剑关 (STG-02 / STG-03)
             gm.RunSave.currentStageIndex++;
@@ -2333,6 +2353,8 @@ public class RunFlowManager
             gm.ShowStageRouteUI();
             return;
         }
+
+        if (AudioManager.Instance != null) AudioManager.Instance.PlayVictorySound();
 
         // 第 3 关 (STG-03 断云关) Boss 击败 → K1 + S1 青铜剑门核心分支
         if (!gm.MetaSave.swordGatePermanentlyUnlocked && gm.MetaSave.hasNormalCleared && gm.RunSave.AreAllThreeEmberSeedsLit())
@@ -2376,9 +2398,9 @@ public class RunFlowManager
     /// <summary>
     /// M-06: 净水增量精准结算（保留单局全部新赚净水，并按实际局内消耗扣减，杜绝 Mathf.Max 吞收益或无限白嫖）。
     /// </summary>
-    private void SettleRunCleanWaterIntoMeta(float earnRetainRate)
+    private int SettleRunCleanWaterIntoMeta(float earnRetainRate)
     {
-        if (gm.MetaSave == null || gm.playerProfile == null) return;
+        if (gm.MetaSave == null || gm.playerProfile == null) return 0;
         int carried = gm.RunSave != null ? gm.RunSave.runInitialWaterCarried : 1;
         int earned = gm.RunSave != null ? gm.RunSave.runCleanWaterEarned : 0;
         int endWater = Mathf.Max(0, gm.playerProfile.cleanWater);
@@ -2387,6 +2409,111 @@ public class RunFlowManager
         int retainedEarned = Mathf.RoundToInt(earned * Mathf.Clamp01(earnRetainRate));
         int netDelta = retainedEarned - consumed;
         gm.MetaSave.metaCleanWater = Mathf.Max(0, gm.MetaSave.metaCleanWater + netDelta);
+        return netDelta;
+    }
+
+    private RunSummaryPayload BuildRunSummaryPayload(bool isVictory, int coalBefore, float coalRate, int coalRetained, int waterNetDelta)
+    {
+        StageNodeMapData stage = GetCurrentStageMap();
+        string stageName = (stage != null && !string.IsNullOrEmpty(stage.stageName)) ? stage.stageName : "焦煤关";
+        int stepNum = gm.RunSave != null ? Mathf.Clamp(gm.RunSave.currentStepIndex + 1, 1, 6) : 1;
+        string opponent = (gm.RunSave != null && !string.IsNullOrEmpty(gm.RunSave.lastOpponentName))
+            ? gm.RunSave.lastOpponentName
+            : "无名强敌";
+
+        var profile = gm.playerProfile;
+        var buildSb = new System.Text.StringBuilder();
+        if (profile != null)
+        {
+            string weaponName = profile.equippedWeapon != null ? profile.equippedWeapon.equipName : "无";
+            string armorName = profile.equippedArmor != null ? profile.equippedArmor.equipName : "无";
+            string valveName = profile.equippedValve != null ? profile.equippedValve.equipName : "未装配";
+            buildSb.AppendLine($"武器：{weaponName}　护具：{armorName}");
+            buildSb.AppendLine($"气阀：{valveName}");
+
+            var relicNames = new List<string>();
+            if (profile.equippedAccessories != null)
+            {
+                for (int i = 0; i < profile.equippedAccessories.Count; i++)
+                {
+                    if (profile.equippedAccessories[i] != null && !string.IsNullOrEmpty(profile.equippedAccessories[i].equipName))
+                        relicNames.Add(profile.equippedAccessories[i].equipName);
+                }
+            }
+            buildSb.AppendLine($"遗物：{(relicNames.Count > 0 ? string.Join("、", relicNames) : "无")}");
+
+            var skillNames = new List<string>();
+            var deck = profile.GetEffectiveDeckSkills();
+            if (deck != null)
+            {
+                for (int i = 0; i < deck.Count; i++)
+                {
+                    var sl = deck[i];
+                    if (sl != null && sl.skillData != null && sl.skillData.skillType != SkillType.Item)
+                        skillNames.Add($"{sl.skillData.skillName}Lv.{sl.level}");
+                }
+            }
+            buildSb.Append($"招式：{(skillNames.Count > 0 ? string.Join(" / ", skillNames) : "无")}");
+        }
+
+        return new RunSummaryPayload
+        {
+            isVictory = isVictory,
+            headerTitle = isVictory ? "焦煤关破 · 凯旋结算" : "断剑沉炉 · 战败结算",
+            stageStepLine = isVictory ? $"通关节点：{stageName} · 第 {stepNum} 步" : $"止步节点：{stageName} · 第 {stepNum} 步",
+            opponentLine = isVictory ? $"击败对手：{opponent}" : $"击倒你的对手：{opponent}",
+            enemiesDefeated = gm.RunSave != null ? gm.RunSave.enemiesDefeatedThisRun : 0,
+            totalTurns = gm.RunSave != null ? gm.RunSave.totalTurnsThisRun : 0,
+            totalDamageDealt = gm.RunSave != null ? gm.RunSave.totalDamageDealtThisRun : 0,
+            coalCarriedBeforeSettle = coalBefore,
+            coalRetainRate = coalRate,
+            coalRetained = coalRetained,
+            metaCoalAfter = gm.MetaSave != null ? gm.MetaSave.metaBlackCoal : 0,
+            waterNetDelta = waterNetDelta,
+            metaWaterAfter = gm.MetaSave != null ? gm.MetaSave.metaCleanWater : 0,
+            buildSummaryText = buildSb.ToString(),
+            primaryButtonLabel = isVictory ? "携收获返回歇炭栈" : "携余炭返回歇炭栈"
+        };
+    }
+
+    private void CompleteM1SliceVictoryWithSummary()
+    {
+        // 1. 先淡出 BGM 至静音，再完整播一次胜利音（此处不与 OnStageBossVictory 重复播放）
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.SwitchBGM(AudioManager.BgmType.None);
+            AudioManager.Instance.SetBgmContextDucking(1.0f, 0.25f);
+            AudioManager.Instance.PlayVictorySound();
+        }
+        gm.SetBattleCanvasUiActive(false);
+
+        // 2. 先结算持久化 MetaSave 与 ClearRunSave（防强退丢炭/SL），在清空前抓取统计快照
+        var cfg = CombatMath.ActiveConfig;
+        float retainRate = cfg != null ? cfg.coalRetainOnClearRate : 1.0f;
+        int coalBefore = gm.playerProfile != null ? gm.playerProfile.totalGold : 0;
+        int retainedCoal = Mathf.RoundToInt(coalBefore * retainRate);
+        gm.MetaSave.metaBlackCoal += retainedCoal;
+        int waterNetDelta = SettleRunCleanWaterIntoMeta(1.0f);
+        gm.MetaSave.hasNormalCleared = true;
+        gm.MetaSave.totalRunsCleared++;
+
+        RunSummaryPayload payload = BuildRunSummaryPayload(true, coalBefore, retainRate, retainedCoal, waterNetDelta);
+
+        if (gm.RunSave != null) gm.RunSave.hasActiveRun = false;
+        SaveSystem.ClearRunSave();
+        SaveSystem.SaveMeta(gm.MetaSave);
+        Debug.Log($"<color=#F2C14E>[M1 切片凯旋结算] 带回黑炭 +{retainedCoal}，净水净变化 {waterNetDelta}，已落盘等待玩家点击返回歇炭栈。</color>");
+
+        // 3. 弹通用凯旋结算卡，点击主按钮后再回歇炭栈淡入 Default BGM
+        RunSummaryModalUI modal = RunSummaryModalUI.EnsureOrGetInstance();
+        if (modal != null)
+        {
+            modal.Show(payload, () => gm.EnterHubSceneUI());
+        }
+        else
+        {
+            gm.EnterHubSceneUI();
+        }
     }
 
     public void CompleteNormalRunAndReturnHub()
@@ -2406,6 +2533,7 @@ public class RunFlowManager
 
     private void OnFinalBossCleared()
     {
+        if (AudioManager.Instance != null) AudioManager.Instance.PlayVictorySound();
         // E2：弹出结局 A（放开巨剑）/ 结局 B（接替卡剑）二选一，绝不锁档
         if (gm.inquiryDialogueUI != null)
         {
@@ -2450,16 +2578,39 @@ public class RunFlowManager
 
     private void HandleRunDefeat()
     {
-        // 4A 战败折损带回黑炭 + 100% 保留净水（增量结算不吞收益），无倒计时倒回歇炭栈
+        // 1. 先平滑淡出 BGM 至静音，完整播完 2.2s 战败音，隐藏战斗 HUD
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.SwitchBGM(AudioManager.BgmType.None);
+            AudioManager.Instance.SetBgmContextDucking(1.0f, 0.25f);
+            AudioManager.Instance.PlayDefeatSound();
+        }
+        gm.SetBattleCanvasUiActive(false);
+
+        // 2. 先结算持久化 MetaSave 与 ClearRunSave（防强退丢炭/SL），在清空前抓取统计快照
         float retainRate = Mathf.Clamp(CombatMath.ActiveConfig.coalRetainOnDeathBaseRate + SumHubUpgradeEffect(HubUpgradeEffectType.BonusCoalRetainRate), 0.1f, 0.9f);
-        int retainedCoal = Mathf.RoundToInt(gm.playerProfile.totalGold * retainRate);
+        int coalBefore = gm.playerProfile != null ? gm.playerProfile.totalGold : 0;
+        int retainedCoal = Mathf.RoundToInt(coalBefore * retainRate);
 
         gm.MetaSave.metaBlackCoal += retainedCoal;
-        SettleRunCleanWaterIntoMeta(CombatMath.ActiveConfig.waterRetainOnDeathRate);
+        int waterNetDelta = SettleRunCleanWaterIntoMeta(CombatMath.ActiveConfig.waterRetainOnDeathRate);
 
+        RunSummaryPayload payload = BuildRunSummaryPayload(false, coalBefore, retainRate, retainedCoal, waterNetDelta);
+
+        if (gm.RunSave != null) gm.RunSave.hasActiveRun = false;
         SaveSystem.ClearRunSave();
         SaveSystem.SaveMeta(gm.MetaSave);
-        Debug.Log($"<color=#E88B2E>[倒回残年起点] 战死返回歇炭栈：按 {retainRate:P0} 带回黑炭 +{retainedCoal}，净水增量留存（当前 {gm.MetaSave.metaCleanWater}）。</color>");
-        gm.EnterHubSceneUI();
+        Debug.Log($"<color=#E88B2E>[倒回残年起点] 按 {retainRate:P0} 带回黑炭 +{retainedCoal}，净水净变化 {waterNetDelta}（局外余 {gm.MetaSave.metaCleanWater}），等待结算卡确认回歇炭栈。</color>");
+
+        // 3. 弹通用战败结算卡，点击主按钮后再回歇炭栈淡入 Default BGM
+        RunSummaryModalUI modal = RunSummaryModalUI.EnsureOrGetInstance();
+        if (modal != null)
+        {
+            modal.Show(payload, () => gm.EnterHubSceneUI());
+        }
+        else
+        {
+            gm.EnterHubSceneUI();
+        }
     }
 }

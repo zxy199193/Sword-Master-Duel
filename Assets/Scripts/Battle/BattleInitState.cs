@@ -17,6 +17,7 @@ public class BattleInitState : BattleState
         if (battleManager.playerEntity == null || battleManager.enemyEntity == null) return;
 
         battleManager.currentTurnNumber = 0;
+        battleManager.ResetHitStop();
         battleManager.ClearAllPopups();
 
         // 1. 单次实体初始化
@@ -70,6 +71,12 @@ public class BattleInitState : BattleState
         if (battleManager.battleHUDV2 != null) battleManager.battleHUDV2.BindBattle(battleManager);
         if (battleManager.playerVisualController != null) battleManager.playerVisualController.BindEntity(battleManager.playerEntity);
         if (battleManager.bossVfxController != null) battleManager.bossVfxController.ConfigureForRole(battleManager.enemyEntity.roleData);
+        BountyEliteVfxController eliteVfx = battleManager.bountyEliteVfxController != null
+            ? battleManager.bountyEliteVfxController
+            : battleManager.enemyEntity.GetComponentInChildren<BountyEliteVfxController>(true);
+        if (eliteVfx != null) eliteVfx.ConfigureForRole(battleManager.enemyEntity.roleData);
+        battleManager.playerEntity.ResetJuiceVisuals(true);
+        battleManager.enemyEntity.ResetJuiceVisuals(true);
         if (battleManager.enemyIntentUI != null) battleManager.enemyIntentUI.BindEnemyVisual(battleManager.enemyEntity);
 
         // 7. 依据模式进入方向 B+2A 新回合循环 或 兼容旧模式

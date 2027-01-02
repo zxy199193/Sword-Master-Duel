@@ -13,6 +13,7 @@ public class InRunTopBarUI : MonoBehaviour
     public Text coalText;
     public Text waterText;
     public Button openLoadoutBtn;
+    public Button openAudioSettingsBtn;
 
     private static readonly List<InRunTopBarUI> ActiveBars = new List<InRunTopBarUI>();
     private bool listenerBound;
@@ -20,10 +21,11 @@ public class InRunTopBarUI : MonoBehaviour
     private void OnEnable()
     {
         if (!ActiveBars.Contains(this)) ActiveBars.Add(this);
-        if (!listenerBound && openLoadoutBtn != null)
+        if (!listenerBound)
         {
             listenerBound = true;
-            openLoadoutBtn.onClick.AddListener(CharacterLoadoutPanelUI.ToggleOrShow);
+            if (openLoadoutBtn != null) openLoadoutBtn.onClick.AddListener(CharacterLoadoutPanelUI.ToggleOrShow);
+            if (openAudioSettingsBtn != null) openAudioSettingsBtn.onClick.AddListener(AudioSettingsModalUI.ToggleOrShow);
         }
         Refresh();
     }

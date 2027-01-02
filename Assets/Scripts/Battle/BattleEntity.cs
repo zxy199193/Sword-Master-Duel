@@ -455,12 +455,18 @@ public class BattleEntity : MonoBehaviour
     public void ModifyHeartFire(int delta, BattleManager manager = null)
     {
         if (!isPlayer || delta == 0) return;
-        var cfg = CombatMath.ActiveConfig;
+        bool wasBlazing = IsHeartFireBlazing();
         bool wasOverloaded = IsHeartFireOverloaded();
         bool wasBlazeSteam = IsBlazeSteamActive();
 
         heartFire = Mathf.Clamp(heartFire + delta, 0, GetMaxHeartFire());
         SyncDualPathStatuses(wasOverloaded, wasBlazeSteam, manager);
+
+        if (!wasBlazing && IsHeartFireBlazing() && !IsHeartFireOverloaded())
+        {
+            manager?.battleHUDV2?.TriggerDualPathAlert(DualPathAlertKind.HeartFireBlazing);
+        }
+
         OnDualPathChanged?.Invoke();
     }
 
@@ -514,6 +520,8 @@ public class BattleEntity : MonoBehaviour
         AddStatus(StatusType.Overheated, cfg.furnaceOverheatLockTurns, this, true);
 
         manager?.TriggerEquipEffects(this, GlobalBattleRules.EquipTriggerTiming.OnOverheat, null);
+        if (AudioManager.Instance != null) AudioManager.Instance.PlaySteamVentSound();
+        manager?.battleHUDV2?.TriggerDualPathAlert(DualPathAlertKind.FurnaceOverheat);
         if (manager != null && manager.playerVisualController != null)
             manager.playerVisualController.PlaySteamVentBurst();
     }
@@ -574,6 +582,13 @@ public class BattleEntity : MonoBehaviour
             ModifyHeartFire(-cfg.ventSteamHeartFireReduce, manager);
             manager?.SpawnGeneralPopup(true, "<color=#EAE6DC>泄汽平心</color>");
         }
+
+        // P2-C-Polish2 (2A)：非攻击类显式排汽/耗压重招直接在此播长喷汽音（攻击类在 DamageSettleState 挥刀处播放，同帧自动去重）
+        if (skill.skillType != SkillType.Attack &&
+            (skill.isSteamVentSkill || skill.consumesBlazeSteam || fpDelta < 0))
+        {
+            if (AudioManager.Instance != null) AudioManager.Instance.PlaySteamVentSound();
+        }
     }
 
     private void ApplyPassiveFurnacePressureGain(int gain, BattleManager manager)
@@ -618,6 +633,7 @@ public class BattleEntity : MonoBehaviour
         ModifyFurnacePressure(-cfg.waterBattlePressureReduce, manager);
 
         OnHpChanged?.Invoke();
+        if (AudioManager.Instance != null) AudioManager.Instance.PlayWaterDrinkSound();
         manager?.SpawnRecoverPopup(true, $"<color=#EAE6DC>饮净水 +{gained}HP · 降火冷却</color>", true);
         manager?.TriggerEquipEffects(this, GlobalBattleRules.EquipTriggerTiming.OnWaterUsed, null);
         Debug.Log($"<color=#EAE6DC>[应急净水] 消耗 1 净水：HP +{gained}，心火 -{cfg.waterBattleHeartFireReduce}，炉压 -{cfg.waterBattlePressureReduce}</color>");
@@ -634,8 +650,10 @@ public class BattleEntity : MonoBehaviour
             activeStatuses[StatusType.HeartFireOverload] = 99;
             if (!wasOverloaded)
             {
+                if (AudioManager.Instance != null) AudioManager.Instance.PlayHeartFireIgniteSound();
                 manager?.SpawnGeneralPopup(true, "<color=#D93829>[心火过旺]</color>");
                 manager?.TriggerEquipEffects(this, GlobalBattleRules.EquipTriggerTiming.OnHeartFireOverload, null);
+                manager?.battleHUDV2?.TriggerDualPathAlert(DualPathAlertKind.HeartFireOverload);
             }
         }
         else if (activeStatuses.ContainsKey(StatusType.HeartFireOverload))
@@ -648,8 +666,10 @@ public class BattleEntity : MonoBehaviour
             activeStatuses[StatusType.BlazeSteam] = 99;
             if (!wasBlazeSteam)
             {
+                if (AudioManager.Instance != null) AudioManager.Instance.PlayHeartFireIgniteSound();
                 manager?.SpawnGeneralPopup(true, "<color=#F2C14E>[炽汽共鸣!]</color>");
                 manager?.TriggerEquipEffects(this, GlobalBattleRules.EquipTriggerTiming.OnBlazeSteam, null);
+                manager?.battleHUDV2?.TriggerDualPathAlert(DualPathAlertKind.BlazeSteam);
             }
         }
         else if (activeStatuses.ContainsKey(StatusType.BlazeSteam))
@@ -1040,6 +1060,9 @@ public class BattleEntity : MonoBehaviour
 
     private void HandleArmorBroken(BattleManager bm)
     {
+        if (AudioManager.Instance != null) AudioManager.Instance.PlayArmorBreakSound();
+        bm?.TriggerHitStop(BattleManager.HitStopMajor);
+        CameraShake.EnsureOnMainCamera()?.ShakePixels(0.18f, 3f, new Vector2(1f, 0.6f));
         bm?.SpawnGeneralPopup(isPlayer, "<color=#D93829>破甲!</color>");
         Debug.Log($"<color=#D93829>[{roleData?.roleName}] 护甲耐久归零（破甲）！</color>");
 
@@ -1497,15 +1520,114 @@ public class BattleEntity : MonoBehaviour
     public void TriggerHitPoint() => OnAnimHitPoint?.Invoke();
     public void PlayAnim(string animName)
     {
-        if (animator != null && !string.IsNullOrEmpty(animName))
+        if (animator != null && animator.runtimeAnimatorController != null && !string.IsNullOrEmpty(animName))
+        {
             animator.SetTrigger(animName);
+            return;
+        }
+
+        SMDPixelJuiceController juice = ResolveActiveJuiceController();
+        if (juice == null || string.IsNullOrEmpty(animName)) return;
+
+        switch (animName)
+        {
+            case "Attack":
+                juice.PlayAttackLunge(false);
+                break;
+            case "HeavyAttack":
+                juice.PlayAttackLunge(true);
+                break;
+            case "Defend":
+                juice.PlayDefendBrace();
+                break;
+            case "Dodge":
+            case "Miss":
+                juice.PlayDodgeStep();
+                break;
+            case "Hit":
+                juice.PlayHitRecoil(false);
+                break;
+            case "HeavyHit":
+                juice.PlayHitRecoil(true);
+                break;
+            case "Die":
+                juice.PlayDeathCollapse();
+                break;
+            default:
+                if (animName.IndexOf("Heavy", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    juice.PlayAttackLunge(true);
+                else if (animName.IndexOf("Attack", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                         animName.IndexOf("Slash", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    juice.PlayAttackLunge(false);
+                break;
+        }
     }
     public void PlayHitAnim() => PlayAnim("Hit");
+    public void PlayHeavyHitAnim() => PlayAnim("HeavyHit");
     public void PlayMissAnim() => PlayAnim("Miss");
     public void PlayDefendAnim() => PlayAnim("Defend");
     public void PlayDodgeAnim() => PlayAnim("Dodge");
     public void PlayDieAnim() => PlayAnim("Die");
-    private void Die() { OnDeath?.Invoke(); }
+
+    public void ResetJuiceVisuals(bool refreshBase = false)
+    {
+        SMDPixelJuiceController[] all = GetComponentsInChildren<SMDPixelJuiceController>(true);
+        for (int i = 0; i < all.Length; i++)
+        {
+            if (all[i] == null) continue;
+            if (refreshBase) all[i].RefreshBasePosition();
+            all[i].ResetVisualState();
+        }
+
+        SMDPixelJuiceController active = ResolveActiveJuiceController();
+        if (active != null)
+        {
+            if (refreshBase) active.RefreshBasePosition();
+            active.ResetVisualState();
+        }
+    }
+
+    private SMDPixelJuiceController ResolveActiveJuiceController()
+    {
+        BattleManager bm = GetBattleManager();
+        if (!isPlayer && bm != null && bm.bossVfxController != null && roleData != null && roleData.IsAnyBoss)
+        {
+            if (bm.bossVfxController.targetSpriteRenderer != null)
+            {
+                SMDPixelJuiceController srJuice = bm.bossVfxController.targetSpriteRenderer.GetComponent<SMDPixelJuiceController>();
+                if (srJuice != null && srJuice.isActiveAndEnabled) return srJuice;
+            }
+            if (bm.bossVfxController.bossVisualRoot != null)
+            {
+                SMDPixelJuiceController rootJuice = bm.bossVfxController.bossVisualRoot.GetComponentInChildren<SMDPixelJuiceController>(false);
+                if (rootJuice != null && rootJuice.isActiveAndEnabled) return rootJuice;
+            }
+            SMDPixelJuiceController bossJuice = bm.bossVfxController.GetComponentInChildren<SMDPixelJuiceController>(false);
+            if (bossJuice != null && bossJuice.isActiveAndEnabled) return bossJuice;
+        }
+
+        SMDPixelJuiceController selfJuice = GetComponent<SMDPixelJuiceController>();
+        if (selfJuice != null && selfJuice.isActiveAndEnabled) return selfJuice;
+
+        SMDPixelJuiceController activeChild = GetComponentInChildren<SMDPixelJuiceController>(false);
+        if (activeChild != null && activeChild.isActiveAndEnabled) return activeChild;
+
+        if (isPlayer && bm != null && bm.playerVisualController != null && bm.playerVisualController.bodySpriteRenderer != null)
+        {
+            SMDPixelJuiceController bodyJuice = bm.playerVisualController.bodySpriteRenderer.GetComponent<SMDPixelJuiceController>();
+            if (bodyJuice != null && bodyJuice.isActiveAndEnabled) return bodyJuice;
+        }
+
+        return null;
+    }
+    private void Die()
+    {
+        if (!isPlayer)
+        {
+            GetBattleManager()?.ClearEnemyCombatVisualVfx();
+        }
+        OnDeath?.Invoke();
+    }
 
     private bool CheckRebirth()
     {

@@ -357,6 +357,7 @@ public class GameManager : MonoBehaviour
     public InquiryDialogueUI inquiryDialogueUI;
     public CharacterLoadoutPanelUI characterLoadoutPanelUI;
     public LootRevealCardUI lootRevealCardUI;
+    public AudioSettingsModalUI audioSettingsModalUI;
     public Transform inRunNpcStageLayer;
 
     private Transform cachedStageRoot;
@@ -732,6 +733,7 @@ public class GameManager : MonoBehaviour
             // 修复基线隐患 #3：按 RoleData.IsAnyBoss 切换 Boss 音乐，消除硬编码 currentMainLevelIndex == 7
             bool isBossBattle = (currentEnemyData != null && currentEnemyData.IsAnyBoss) ||
                                 (currentMainLevelIndex == 7 && currentNodeIndex == 2 && !isDoingTask);
+            AudioManager.Instance.SetBgmContextDucking(1.0f, 0.45f);
             AudioManager.Instance.SwitchBGM(isBossBattle ? AudioManager.BgmType.Boss : AudioManager.BgmType.Battle);
         }
     }
@@ -961,10 +963,6 @@ public class GameManager : MonoBehaviour
             if (battleResultUI != null)
             {
                 battleResultUI.ShowResult(oldLevel, oldExp, config.expReward, config.goldReward, extra);
-                if (AudioManager.Instance != null)
-                {
-                    AudioManager.Instance.PlayRewardPopupSound();
-                }
             }
             else
             {
@@ -1382,7 +1380,7 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    private void SetBattleCanvasUiActive(bool active)
+    public void SetBattleCanvasUiActive(bool active)
     {
         if (battleManager == null) return;
 
@@ -1582,7 +1580,7 @@ public class GameManager : MonoBehaviour
     {
         if (hubUIManager != null) hubUIManager.HideHub();
         if (stageRouteUIManager != null) stageRouteUIManager.HideRoute();
-        if (campfireUIManager != null) campfireUIManager.gameObject.SetActive(false);
+        if (campfireUIManager != null) campfireUIManager.Hide();
         if (levelUIManager != null) levelUIManager.gameObject.SetActive(false);
         if (restUIManager != null) restUIManager.gameObject.SetActive(false);
     }
@@ -1594,7 +1592,12 @@ public class GameManager : MonoBehaviour
         HideAllRunOverlays();
         RunFlow?.RefreshBlacksmithPresenceForHub();
         if (hubUIManager != null) hubUIManager.ShowHub();
-        if (AudioManager.Instance != null) AudioManager.Instance.SwitchBGM(AudioManager.BgmType.Default);
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.StopAmbienceLoop(0.5f);
+            AudioManager.Instance.SetBgmContextDucking(1.0f, 0.45f);
+            AudioManager.Instance.SwitchBGM(AudioManager.BgmType.Default);
+        }
     }
 
     public void ShowStageRouteUI()
@@ -1603,7 +1606,12 @@ public class GameManager : MonoBehaviour
         if (battleManager != null) battleManager.gameObject.SetActive(false);
         HideAllRunOverlays();
         if (stageRouteUIManager != null) stageRouteUIManager.ShowRoute();
-        if (AudioManager.Instance != null) AudioManager.Instance.SwitchBGM(AudioManager.BgmType.None);
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.StopAmbienceLoop(0.5f);
+            AudioManager.Instance.SetBgmContextDucking(1.0f, 0.45f);
+            AudioManager.Instance.SwitchBGM(AudioManager.BgmType.Battle);
+        }
     }
 
     public void LaunchSingleBattleV2(RoleData enemyData, bool inquiryWeakened, int stageOrder = 1, bool enableStageMist = true, bool isEliteCombat = false)
@@ -1623,6 +1631,8 @@ public class GameManager : MonoBehaviour
 
         if (AudioManager.Instance != null)
         {
+            AudioManager.Instance.StopAmbienceLoop(0.5f);
+            AudioManager.Instance.SetBgmContextDucking(1.0f, 0.45f);
             AudioManager.Instance.SwitchBGM(enemyData.IsAnyBoss ? AudioManager.BgmType.Boss : AudioManager.BgmType.Battle);
         }
     }
@@ -1929,11 +1939,6 @@ public class GameManager : MonoBehaviour
                 EnterRestFromBattleResult();
             });
             battleResultUI.ShowResult(oldLevel, oldExp, finalExp, finalGold, extra);
-            
-            if (AudioManager.Instance != null)
-            {
-                AudioManager.Instance.PlayRewardPopupSound();
-            }
         }
         else
         {
